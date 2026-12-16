@@ -1,0 +1,199 @@
+.staff-tool-switch {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+}
+
+.staff-tool-switch button {
+  min-width: 0;
+  padding-inline: 0.45rem;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.staff-tool-switch button:not(:disabled):hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.staff-tool-switch button[aria-pressed="true"] {
+  border-color: var(--control-line);
+  background: var(--surface);
+  color: var(--accent);
+}
+
+.staff-tool-switch svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  flex: none;
+}
+
+.attendance-panel {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  gap: 0.85rem;
+}
+
+.attendance-heading,
+.attendance-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7rem 1rem;
+}
+
+.attendance-date,
+.tap-select {
+  max-width: 16rem;
+}
+
+.attendance-help {
+  color: var(--muted);
+}
+
+.attendance-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.attendance-row {
+  padding-block: 0.85rem;
+  border-top: 1px solid var(--line);
+}
+
+.attendance-name {
+  font-weight: 680;
+}
+
+.attendance-conflict {
+  color: var(--notice-text);
+  font-size: 0.9rem;
+}
+
+.attendance-choices {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.attendance-legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.attendance-choices label {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  gap: 0.4rem;
+  padding-inline: 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.attendance-choices input[type="radio"] {
+  width: 1rem;
+  height: 1rem;
+  min-height: 0;
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+}
+
+.attendance-choices:not(:disabled) label {
+  cursor: pointer;
+}
+
+.attendance-choices label:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.attendance-choices label:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.attendance-choices input:focus-visible {
+  outline: none;
+}
+
+.attendance-choices input,
+.tap-select {
+  scroll-margin-block-end: 11rem;
+}
+
+.attendance-pagination {
+  padding-block-start: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.attendance-save {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.attendance-save-pending {
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+@media (max-width: 36rem) {
+  .staff-tool-switch button {
+    flex-direction: column;
+    gap: 0.25rem;
+    padding-block: 0.4rem;
+    font-size: 0.8rem;
+  }
+
+  .attendance-date,
+  .tap-select {
+    max-width: none;
+  }
+
+  .attendance-choices {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .attendance-choices label {
+    min-width: 0;
+    justify-content: center;
+    gap: 0.25rem;
+    padding-inline: 0.25rem;
+    font-size: 0.8rem;
+  }
+}
+
+@media (min-height: 40rem) {
+  .attendance-save-pending:not(:has([role="alert"])) {
+    position: sticky;
+    z-index: 1;
+    bottom: max(0.5rem, env(safe-area-inset-bottom), var(--workspace-dock-space, 0px));
+  }
+}

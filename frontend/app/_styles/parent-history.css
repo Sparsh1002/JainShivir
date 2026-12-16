@@ -1,0 +1,88 @@
+.linked-children,
+.parent-history {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  justify-items: start;
+  gap: 0.75rem;
+}
+
+.linked-child-picker,
+.parent-claim .form-field {
+  max-width: 27rem;
+}
+
+.linked-child-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.65rem;
+}
+
+.linked-child-name span,
+.parent-history-empty,
+.parent-history-days dt {
+  color: var(--muted);
+}
+
+.parent-history {
+  padding-block-start: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.parent-history-empty {
+  width: 100%;
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+}
+
+.parent-history-days {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  list-style: none;
+}
+
+.parent-history-days li {
+  display: grid;
+  gap: 0.4rem 1rem;
+  padding: 0.75rem;
+}
+
+.parent-history-days li + li {
+  border-top: 1px solid var(--line);
+}
+
+.parent-history-days time {
+  font-weight: 700;
+}
+
+.parent-history-days dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.3rem 0.75rem;
+  margin: 0;
+}
+
+.parent-history-days dt {
+  font-size: 0.85rem;
+}
+
+.parent-history-days dd {
+  margin: 0;
+  font-weight: 650;
+}
+
+.parent-claim {
+  padding-block-start: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+@media (min-width: 40rem) {
+  .parent-history-days li {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
+}

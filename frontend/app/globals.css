@@ -1,0 +1,85 @@
+@import "./_styles/tokens.css";
+@import "./_styles/layout.css";
+@import "./_styles/forms.css";
+@import "./_styles/attendance.css";
+@import "./_styles/parent-history.css";
+@import "./_styles/workspace.css";
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  display: flex;
+  min-height: 100vh;
+  min-height: 100svh;
+  flex-direction: column;
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+  font-family: system-ui, sans-serif;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+html[lang="hi"] body {
+  font-family: "Nirmala UI", "Noto Sans Devanagari", system-ui, sans-serif;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+h2,
+h3 {
+  line-height: 1.35;
+}
+
+h2 {
+  font-size: 1.25rem;
+  font-weight: 720;
+}
+
+h3 {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+button,
+input,
+select {
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+:is(a, button, input, select, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.theme-options input,
+.skip-link:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.skip-link {
+  position: absolute;
+  inset: 0.65rem auto auto 1rem;
+  z-index: 4;
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--accent);
+}

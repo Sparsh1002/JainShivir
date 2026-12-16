@@ -1,0 +1,29 @@
+node_modules/
+.next/
+out/
+dist/
+coverage/
+.local-otp/
+*.tsbuildinfo
+next-env.d.ts
+.env
+.env.*
+!.env.example
+*.log
+
+# Local editor, OS, and test output
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+playwright-report/
+test-results/
+
+# Database exports and local credentials
+*.dump
+*.backup
+*.pem
+*.key
+*.pfx
+*.p12
+backups/

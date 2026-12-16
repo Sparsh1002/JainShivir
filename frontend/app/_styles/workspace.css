@@ -1,0 +1,116 @@
+.workspace-shell {
+  display: grid;
+  min-width: 0;
+  gap: 1.25rem;
+}
+
+.workspace-content,
+.workspace-anchor {
+  min-width: 0;
+}
+
+.workspace-nav {
+  display: flex;
+  gap: 0.3rem;
+  padding: 0.35rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.workspace-nav a {
+  display: flex;
+  min-height: 48px;
+  min-width: 0;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.35rem 0.55rem;
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  text-decoration: none;
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
+.workspace-nav a:hover,
+.workspace-nav a:focus-visible {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.workspace-nav svg {
+  flex: 0 0 1.2rem;
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
+.session-loading {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.session-loading::before {
+  width: 0.7rem;
+  height: 0.7rem;
+  flex: none;
+  border: 2px solid var(--control-line);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: session-loading 0.8s linear infinite;
+  content: "";
+}
+
+@keyframes session-loading {
+  to { transform: rotate(1turn); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .session-loading::before { animation: none; }
+}
+
+@media (width < 52rem) {
+  body:has(.workspace-shell) {
+    --workspace-dock-space: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+    padding-bottom: var(--workspace-dock-space);
+  }
+
+  .workspace-nav {
+    position: fixed;
+    z-index: 4;
+    inset: auto 0 0;
+    justify-content: center;
+    padding-bottom: max(0.35rem, env(safe-area-inset-bottom, 0px));
+    border-radius: 0;
+  }
+
+  .workspace-nav a {
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.2rem;
+    padding-inline: 0.25rem;
+    text-align: center;
+    font-size: 0.8rem;
+  }
+
+  .workspace-nav svg { flex-basis: auto; }
+}
+
+@media (min-width: 52rem) {
+  .workspace-shell { grid-template-columns: minmax(9rem, 0.23fr) minmax(0, 1fr); }
+  .workspace-nav {
+    position: sticky;
+    top: 1rem;
+    flex-direction: column;
+    align-self: start;
+  }
+}
+
+@media (pointer: coarse) {
+  .workspace-nav a {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}

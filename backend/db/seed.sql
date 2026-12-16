@@ -1,0 +1,39 @@
+INSERT INTO shivirs (id, slug, name)
+VALUES
+    ('10000000-0000-4000-8000-000000000001', 'demo-shivir-one', 'Demo Shivir One'),
+    ('10000000-0000-4000-8000-000000000002', 'demo-shivir-two', 'डेमो शिविर दो')
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO accounts (id, display_name)
+VALUES
+    ('20000000-0000-4000-8000-000000000001', 'Sample Organizer'),
+    ('20000000-0000-4000-8000-000000000002', 'Sample Parent')
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO auth_email_identities (email, account_id)
+VALUES
+    ('organizer@example.test', '20000000-0000-4000-8000-000000000001'),
+    ('parent@example.test', '20000000-0000-4000-8000-000000000002')
+ON CONFLICT (email) DO NOTHING;
+
+INSERT INTO auth_phone_identities (phone, account_id)
+VALUES
+    ('+12025550114', '20000000-0000-4000-8000-000000000001'),
+    ('+12025550115', '20000000-0000-4000-8000-000000000002')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO memberships (shivir_id, account_id, role)
+VALUES
+    ('10000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', 'organizer'),
+    ('10000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000002', 'parent')
+ON CONFLICT (shivir_id, account_id, role) DO NOTHING;
+
+INSERT INTO children (id, shivir_id, display_name)
+VALUES
+    ('30000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 'Sample Child One'),
+    ('30000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000002', 'Sample Child Two')
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO parent_child_links (shivir_id, child_id, parent_account_id)
+VALUES ('10000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000002')
+ON CONFLICT (shivir_id, child_id, parent_account_id) DO NOTHING;

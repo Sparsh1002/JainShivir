@@ -1,0 +1,62 @@
+import type { Locale } from "./messages";
+
+const en = {
+  chooseChild: "Choose a child",
+  reference: "Ref",
+  heading: "Attendance and Tap history",
+  attendance: "Attendance",
+  tap: "Daily Tap",
+  present: "Present",
+  absent: "Absent",
+  notRecorded: "Not recorded",
+  empty: "No attendance or Tap records yet.",
+  older: "Older dates",
+  newer: "Newer dates",
+  loading: "Loading history...",
+  retry: "Try again",
+  unavailable: "Could not load history. Try again.",
+  linkUnavailable: "This child’s history is unavailable. Refresh your linked children to check your access.",
+  refreshLinks: "Refresh linked children",
+};
+
+export type ParentHistoryMessages = typeof en;
+
+export const parentHistoryMessages: Record<Locale, ParentHistoryMessages> = {
+  en,
+  hi: {
+    chooseChild: "बच्चा चुनें",
+    reference: "संदर्भ",
+    heading: "उपस्थिति और तप का रिकॉर्ड",
+    attendance: "उपस्थिति",
+    tap: "दैनिक तप",
+    present: "उपस्थित",
+    absent: "अनुपस्थित",
+    notRecorded: "दर्ज नहीं",
+    empty: "अभी उपस्थिति या तप का कोई रिकॉर्ड नहीं है।",
+    older: "पुरानी तारीखें",
+    newer: "नई तारीखें",
+    loading: "रिकॉर्ड लोड हो रहा है...",
+    retry: "फिर कोशिश करें",
+    unavailable: "रिकॉर्ड लोड नहीं हुआ। फिर कोशिश करें।",
+    linkUnavailable: "इस बच्चे का रिकॉर्ड उपलब्ध नहीं है। अपनी अनुमति जाँचने के लिए जुड़े बच्चों की सूची फिर लोड करें।",
+    refreshLinks: "जुड़े बच्चों की सूची फिर लोड करें",
+  },
+  hinglish: {
+    chooseChild: "Bachcha chunein",
+    reference: "Ref",
+    heading: "Attendance aur Tap ka record",
+    attendance: "Attendance",
+    tap: "Daily Tap",
+    present: "Present",
+    absent: "Absent",
+    notRecorded: "Record nahi hai",
+    empty: "Abhi attendance ya Tap ka koi record nahi hai.",
+    older: "Purani tareekhein",
+    newer: "Nayi tareekhein",
+    loading: "Record load ho raha hai...",
+    retry: "Dobara try karein",
+    unavailable: "Record load nahi hua. Dobara try karein.",
+    linkUnavailable: "Is bachche ka record available nahi hai. Access check karne ke liye linked bachchon ki list refresh karein.",
+    refreshLinks: "Linked bachchon ki list refresh karein",
+  },
+};

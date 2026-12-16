@@ -1,0 +1,256 @@
+import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
+import type { StaffAccess } from "../staff-roles/service.js";
+import { calendarDateSchema, isAdultBirthDate } from "../calendar-date.js";
+import { normalizeAccountName, normalizeEmail, type AuthMode } from "./email.js";
+import { normalizePhone } from "./phone.js";
+import { demoOtp, profileSeconds, sessionSeconds, signupNoticeVersion, type AuthService, type StartResult } from "./service.js";
+import { signupLocations, validateSignupProfile } from "./signup-profile.js";
+
+type AuthOptions = { auth: AuthService; webOrigins: string[]; staffAccess?: StaffAccess };
+export const sessionCookieName = (mode: AuthMode) => mode === "email" ? "__Host-shivir_session" : "shivir_session";
+const uuid = "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$";
+const emailField = { type: "string", minLength: 1, maxLength: 254 };
+const phoneBody = { type: "object", required: ["phone"], properties: { phone: { type: "string", minLength: 1, maxLength: 32 } } };
+const otpBody = {
+  type: "object",
+  required: ["challengeId", "code"],
+  properties: {
+    challengeId: { type: "string", pattern: uuid },
+    code: { type: "string", pattern: "^[0-9]{6}$" },
+  },
+};
+type Registration = {
+  email?: string;
+  phone?: string;
+  birthDate: string;
+  displayName: string;
+  invitationCode?: string;
+  adultConfirmed: true;
+  noticeVersion: string;
+};
+
+function sendOtpStart(reply: FastifyReply, { challengeId, retryAfterSeconds }: StartResult) {
+  if (challengeId) return reply.code(202).send({ challengeId, retryAfterSeconds });
+  return reply.header("Retry-After", String(retryAfterSeconds)).code(429).send({ error: "try_later", retryAfterSeconds });
+}
+
+function requireStrings(...fields: string[]) {
+  return async (request: FastifyRequest, reply: FastifyReply) => {
+    const body = request.body as Record<string, unknown> | null;
+    if (!body || typeof body !== "object" || Array.isArray(body) || fields.some((field) => typeof body[field] !== "string")) {
+      return reply.code(400).send({ error: "bad_request" });
+    }
+  };
+}
+
+export const authRoutes: FastifyPluginAsync<AuthOptions> = async (app, { auth, webOrigins, staffAccess }) => {
+  const sessionCookie = sessionCookieName(auth.mode);
+  const profileCookie = auth.mode === "email" ? "__Host-shivir_signup" : "shivir_signup";
+  const cookieOptions = { path: "/", httpOnly: true, sameSite: "strict", secure: auth.mode === "email" } as const;
+  const emailMode = auth.fixedDemoOtp ? "email" : auth.mode;
+  const emailError = emailMode === "local" ? "demo_email_required" : "invalid_email";
+
+  function signIn(reply: FastifyReply, result: { token: string; invitationNotLinked: boolean }) {
+    reply.setCookie(sessionCookie, result.token, { ...cookieOptions, maxAge: sessionSeconds });
+    if (result.invitationNotLinked) return reply.send({ childLink: "not_linked" });
+    return reply.code(204).send();
+  }
+
+  app.addHook("onRequest", async (request, reply) => {
+    reply.header("Cache-Control", "no-store");
+    if (request.method === "POST" && !webOrigins.includes(request.headers.origin ?? "")) {
+      return reply.code(403).send({ error: "forbidden" });
+    }
+  });
+
+  app.setErrorHandler((error, request, reply) => {
+    if (typeof error === "object" && error !== null && "statusCode" in error
+      && typeof error.statusCode === "number" && error.statusCode >= 400 && error.statusCode < 500) {
+      return reply.code(error.statusCode).send({ error: "bad_request" });
+    }
+    request.log.error("Authentication operation failed.");
+    return reply.code(503).send({ error: "unavailable" });
+  });
+
+  app.post<{ Body: { email: string } }>("/otp/start", {
+    bodyLimit: 1024,
+    preValidation: requireStrings("email"),
+    schema: {
+      body: {
+        type: "object",
+        required: ["email"],
+        properties: { email: emailField },
+      },
+    },
+  }, async (request, reply) => {
+    const email = normalizeEmail(request.body.email, emailMode);
+    if (!email) return reply.code(400).send({ error: emailError });
+    return sendOtpStart(reply, await auth.start(email, { source: request.ip }));
+  });
+
+  app.post<{ Body: { phone: string } }>("/phone/otp/start", {
+    bodyLimit: 1024, preValidation: requireStrings("phone"), schema: { body: phoneBody },
+  }, async (request, reply) => {
+    if (!auth.phoneEnabled) return reply.code(404).send({ error: "phone_unavailable" });
+    const phone = normalizePhone(request.body.phone);
+    if (!phone) return reply.code(400).send({ error: "invalid_phone" });
+    return sendOtpStart(reply, await auth.start(phone, { source: request.ip, channel: "phone" }));
+  });
+
+  app.post<{ Body: { phone: string } }>("/phone/link/start", {
+    bodyLimit: 1024, preValidation: requireStrings("phone"), schema: { body: phoneBody },
+  }, async (request, reply) => {
+    if (!auth.phoneEnabled) return reply.code(404).send({ error: "phone_unavailable" });
+    const access = await auth.phoneLinkAccess(request.cookies[sessionCookie]);
+    if (!access) return reply.code(401).send({ error: "sign_in_required" });
+    if (!access.recentEmail) return reply.code(403).send({ error: "email_reauth_required" });
+    const phone = normalizePhone(request.body.phone);
+    if (!phone) return reply.code(400).send({ error: "invalid_phone" });
+    return sendOtpStart(reply, await auth.start(phone, { source: request.ip, channel: "phone", linkAccountId: access.accountId }));
+  });
+
+  app.post<{ Body: { challengeId: string; code: string } }>("/phone/link/verify", {
+    bodyLimit: 1024, preValidation: requireStrings("challengeId", "code"), schema: { body: otpBody },
+  }, async (request, reply) => {
+    if (!auth.phoneEnabled) return reply.code(404).send({ error: "phone_unavailable" });
+    const access = await auth.phoneLinkAccess(request.cookies[sessionCookie]);
+    if (!access) return reply.code(401).send({ error: "sign_in_required" });
+    if (!access.recentEmail) return reply.code(403).send({ error: "email_reauth_required" });
+    const result = await auth.verify(request.body.challengeId, request.body.code, access.accountId);
+    if (!result || !("linkedPhone" in result)) return reply.code(401).send({ error: "invalid_code" });
+    return reply.code(204).send();
+  });
+
+  app.post<{ Body: Registration }>("/registration/start", {
+    bodyLimit: 2048,
+    preValidation: async (request, reply) => {
+      if (request.body?.adultConfirmed !== true || request.body.noticeVersion !== signupNoticeVersion) {
+        return reply.code(400).send({ error: "signup_notice_required" });
+      }
+      if ((typeof request.body.email === "string") === (typeof request.body.phone === "string") ||
+        (request.body.email !== undefined && typeof request.body.email !== "string") ||
+        (request.body.phone !== undefined && typeof request.body.phone !== "string") ||
+        (request.body.birthDate !== undefined && typeof request.body.birthDate !== "string") ||
+        typeof request.body.displayName !== "string" ||
+        (request.body.invitationCode !== undefined && typeof request.body.invitationCode !== "string")) {
+        return reply.code(400).send({ error: "bad_request" });
+      }
+    },
+    schema: {
+      body: {
+        type: "object",
+        required: ["displayName", "adultConfirmed", "noticeVersion", "birthDate"],
+        properties: {
+          email: emailField,
+          phone: phoneBody.properties.phone,
+          birthDate: calendarDateSchema,
+          displayName: { type: "string", minLength: 1, maxLength: 120 },
+          invitationCode: { type: "string", maxLength: 80 },
+          adultConfirmed: { const: true },
+          noticeVersion: { const: signupNoticeVersion },
+        },
+      },
+    },
+  }, async (request, reply) => {
+    const { email, phone, birthDate } = request.body;
+    if (phone !== undefined && !auth.phoneEnabled) return reply.code(404).send({ error: "phone_unavailable" });
+    const destination = phone !== undefined ? normalizePhone(phone) : normalizeEmail(email!, emailMode);
+    if (!destination) return reply.code(400).send({
+      error: phone !== undefined ? "invalid_phone" : emailError,
+    });
+    if (!isAdultBirthDate(birthDate)) {
+      return reply.code(400).send({ error: "invalid_birth_date" });
+    }
+    const displayName = normalizeAccountName(request.body.displayName);
+    if (!displayName) return reply.code(400).send({ error: "bad_request" });
+    const result = await auth.start(destination, {
+      source: request.ip,
+      channel: phone === undefined ? "email" : "phone",
+      registration: {
+        invitationCode: phone === undefined ? request.body.invitationCode?.trim() : undefined,
+        displayName, noticeVersion: request.body.noticeVersion, birthDate,
+      },
+    });
+    return sendOtpStart(reply, result);
+  });
+
+  app.post<{ Body: { email?: string; phone?: string; invitationCode?: string } }>("/registration/contact/start", {
+    bodyLimit: 1024,
+    preValidation: async (request, reply) => {
+      const body = request.body;
+      if (!body || (typeof body.email === "string") === (typeof body.phone === "string") ||
+        (body.email !== undefined && typeof body.email !== "string") ||
+        (body.phone !== undefined && typeof body.phone !== "string") ||
+        (body.invitationCode !== undefined && typeof body.invitationCode !== "string")) {
+        return reply.code(400).send({ error: "bad_request" });
+      }
+    },
+    schema: {
+      body: { type: "object", properties: { email: emailField, phone: phoneBody.properties.phone, invitationCode: { type: "string", maxLength: 80 } } },
+    },
+  }, async (request, reply) => {
+    const { email, phone, invitationCode } = request.body;
+    if (phone !== undefined && !auth.phoneEnabled) return reply.code(404).send({ error: "phone_unavailable" });
+    const destination = phone !== undefined ? normalizePhone(phone) : normalizeEmail(email!, emailMode);
+    if (!destination) return reply.code(400).send({ error: phone !== undefined ? "invalid_phone" : emailError });
+    return sendOtpStart(reply, await auth.start(destination, {
+      source: request.ip, channel: phone === undefined ? "email" : "phone",
+      verifiedSignup: { invitationCode: phone === undefined ? invitationCode?.trim() : undefined },
+    }));
+  });
+
+  app.get<{ Querystring: { state?: string } }>("/registration/locations", {
+    schema: { querystring: { type: "object", properties: { state: { type: "string", pattern: "^[A-Z]{2}$" } } } },
+  }, async (request, reply) => {
+    const locations = signupLocations(request.query.state);
+    if (!locations) return reply.code(400).send({ error: "invalid_location" });
+    return locations;
+  });
+
+  app.post<{ Body: Record<string, unknown> }>("/registration/profile", {
+    bodyLimit: 2048,
+  }, async (request, reply) => {
+    if (!request.body || request.body.adultConfirmed !== true || request.body.noticeVersion !== signupNoticeVersion) {
+      return reply.code(400).send({ error: "signup_notice_required" });
+    }
+    const validation = validateSignupProfile(request.body);
+    if ("error" in validation) return reply.code(400).send(validation);
+    if (await auth.getSession(request.cookies[sessionCookie])) return reply.code(409).send({ error: "already_signed_in" });
+    const result = await auth.finishProfile(request.cookies[profileCookie], validation.profile);
+    if (!result) return reply.code(401).send({ error: "profile_verification_expired" });
+    if (typeof result === "string") return reply.code(400).send({ error: result });
+    reply.clearCookie(profileCookie, cookieOptions);
+    return signIn(reply, result);
+  });
+
+  app.post<{ Body: { challengeId: string; code: string } }>("/otp/verify", {
+    bodyLimit: 1024,
+    preValidation: requireStrings("challengeId", "code"),
+    schema: { body: otpBody },
+  }, async (request, reply) => {
+    const result = await auth.verify(request.body.challengeId, request.body.code);
+    if (result && "profileToken" in result) {
+      return reply.setCookie(profileCookie, result.profileToken, { ...cookieOptions, maxAge: profileSeconds })
+        .send({ next: "profile" });
+    }
+    if (!result || !("token" in result)) return reply.code(401).send({ error: "invalid_code" });
+    return signIn(reply, result);
+  });
+
+  app.get("/session", async (request) => {
+    const user = await auth.getSession(request.cookies[sessionCookie]);
+    const canManageStaff = user && staffAccess && await staffAccess.canManage(user.id);
+    return {
+      user,
+      ...(auth.mode === "email" && { mode: auth.mode }),
+      ...(auth.fixedDemoOtp && { demoOtp }),
+      ...(canManageStaff && { canManageStaff: true }),
+      ...(auth.phoneEnabled && { phoneEnabled: true, ...(user && { phoneLinked: await auth.hasPhone(user.id) }) }),
+    };
+  });
+
+  app.post("/sign-out", async (request, reply) => {
+    await auth.signOut(request.cookies[sessionCookie]);
+    return reply.clearCookie(sessionCookie, cookieOptions).clearCookie(profileCookie, cookieOptions).code(204).send();
+  });
+};

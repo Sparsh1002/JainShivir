@@ -1,0 +1,42 @@
+{
+  "name": "shivir-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^24.0.0"
+  },
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=.env src/server.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node --env-file-if-exists=.env dist/server.js",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test",
+    "db:migrate": "node --env-file-if-exists=.env db/tasks.mjs migrate",
+    "db:seed": "node --env-file-if-exists=.env db/tasks.mjs seed",
+    "db:organizer:provision": "node --env-file-if-exists=.env db/provision-organizer.mjs",
+    "db:super-admin:provision": "node --env-file-if-exists=.env db/provision-super-admin.mjs",
+    "db:verify": "node --env-file-if-exists=.env --test db/verify.mjs",
+    "db:auth:verify": "node --env-file-if-exists=.env --test db/auth-verify.mjs",
+    "db:attendance:verify": "node --env-file-if-exists=.env --test db/attendance-verify.mjs",
+    "db:pilot:verify": "node --env-file-if-exists=.env --test db/pilot-verify.mjs",
+    "db:integration:verify": "node --env-file-if-exists=.env --test --test-concurrency=1 db/verify.mjs db/auth-verify.mjs db/attendance-verify.mjs db/parent-history-verify.mjs db/pilot-verify.mjs db/onboarding-verify.mjs db/phone-signin-verify.mjs db/signup-profile-verify.mjs"
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.1.5",
+    "@fastify/cors": "^11.0.0",
+    "@vishivish18/india-states-cities": "0.2.0",
+    "fastify": "^5.0.0",
+    "libphonenumber-js": "1.12",
+    "node-pg-migrate": "^8.0.4",
+    "nodemailer": "^10.6.5",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/nodemailer": "^8.0.2",
+    "@types/pg": "^8.23.1",
+    "tsx": "^4.0.0",
+    "typescript": "^5.9.0"
+  }
+}

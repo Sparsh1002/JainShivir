@@ -1,0 +1,9 @@
+node_modules
+.next
+out
+coverage
+.git
+.env*
+next-env.d.ts
+*.log
+*.tsbuildinfo
