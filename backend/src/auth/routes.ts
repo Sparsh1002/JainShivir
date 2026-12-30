@@ -112,9 +112,11 @@ export const authRoutes: FastifyPluginAsync<AuthOptions> = async (app, { auth, w
     if (!auth.phoneEnabled) return reply.code(404).send({ error: "phone_unavailable" });
     const access = await auth.phoneLinkAccess(request.cookies[sessionCookie]);
     if (!access) return reply.code(401).send({ error: "sign_in_required" });
-    if (!access.recentEmail) return reply.code(403).send({ error: "email_reauth_required" });
     const phone = normalizePhone(request.body.phone);
     if (!phone) return reply.code(400).send({ error: "invalid_phone" });
+    const current = await auth.currentContacts(access.accountId);
+    if (current.phones.includes(phone)) return reply.code(400).send({ error: "same_contact" });
+    if (await auth.contactOwnedByOther("phone", phone, access.accountId)) return reply.code(409).send({ error: "contact_taken" });
     return sendOtpStart(reply, await auth.start(phone, { source: request.ip, channel: "phone", linkAccountId: access.accountId }));
   });
 
@@ -124,9 +126,52 @@ export const authRoutes: FastifyPluginAsync<AuthOptions> = async (app, { auth, w
     if (!auth.phoneEnabled) return reply.code(404).send({ error: "phone_unavailable" });
     const access = await auth.phoneLinkAccess(request.cookies[sessionCookie]);
     if (!access) return reply.code(401).send({ error: "sign_in_required" });
-    if (!access.recentEmail) return reply.code(403).send({ error: "email_reauth_required" });
     const result = await auth.verify(request.body.challengeId, request.body.code, access.accountId);
-    if (!result || !("linkedPhone" in result)) return reply.code(401).send({ error: "invalid_code" });
+    if (!result || (!("linkedPhone" in result) && !("linkedContact" in result))) return reply.code(401).send({ error: "invalid_code" });
+    await remember(request, request.cookies[sessionCookie]);
+    return reply.code(204).send();
+  });
+
+  // Add or replace the signed-in email / WhatsApp number after the person enters the code sent there.
+  app.post<{ Body: { email?: string; phone?: string } }>("/contact/start", {
+    bodyLimit: 1024,
+    preValidation: async (request, reply) => {
+      const body = request.body as { email?: unknown; phone?: unknown } | null;
+      if (!body || (typeof body.email === "string") === (typeof body.phone === "string") ||
+        (body.email !== undefined && typeof body.email !== "string") ||
+        (body.phone !== undefined && typeof body.phone !== "string")) {
+        return reply.code(400).send({ error: "bad_request" });
+      }
+    },
+    schema: { body: { type: "object", properties: { email: emailField, phone: phoneBody.properties.phone } } },
+  }, async (request, reply) => {
+    const access = await auth.contactChangeAccess(request.cookies[sessionCookie]);
+    if (!access) return reply.code(401).send({ error: "sign_in_required" });
+    const { email, phone } = request.body;
+    if (phone !== undefined) {
+      if (!auth.phoneEnabled) return reply.code(404).send({ error: "phone_unavailable" });
+      const destination = normalizePhone(phone);
+      if (!destination) return reply.code(400).send({ error: "invalid_phone" });
+      const current = await auth.currentContacts(access.accountId);
+      if (current.phones.includes(destination)) return reply.code(400).send({ error: "same_contact" });
+      if (await auth.contactOwnedByOther("phone", destination, access.accountId)) return reply.code(409).send({ error: "contact_taken" });
+      return sendOtpStart(reply, await auth.start(destination, { source: request.ip, channel: "phone", linkAccountId: access.accountId }));
+    }
+    const destination = normalizeEmail(email!, emailMode);
+    if (!destination) return reply.code(400).send({ error: emailError });
+    const current = await auth.currentContacts(access.accountId);
+    if (current.emails.includes(destination)) return reply.code(400).send({ error: "same_contact" });
+    if (await auth.contactOwnedByOther("email", destination, access.accountId)) return reply.code(409).send({ error: "contact_taken" });
+    return sendOtpStart(reply, await auth.start(destination, { source: request.ip, channel: "email", linkAccountId: access.accountId }));
+  });
+
+  app.post<{ Body: { challengeId: string; code: string } }>("/contact/verify", {
+    bodyLimit: 1024, preValidation: requireStrings("challengeId", "code"), schema: { body: otpBody },
+  }, async (request, reply) => {
+    const access = await auth.contactChangeAccess(request.cookies[sessionCookie]);
+    if (!access) return reply.code(401).send({ error: "sign_in_required" });
+    const result = await auth.verify(request.body.challengeId, request.body.code, access.accountId);
+    if (!result || (!("linkedContact" in result) && !("linkedPhone" in result))) return reply.code(401).send({ error: "invalid_code" });
     await remember(request, request.cookies[sessionCookie]);
     return reply.code(204).send();
   });

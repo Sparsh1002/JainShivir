@@ -57,7 +57,7 @@ button.phone-country:not(:disabled):hover { background: none; filter: none; }
 
 /* The main button of a card has its own row; the plain links share the next one. */
 .learning-card .form-actions:has(> .auth-link) > :not(.auth-link):first-child { flex: 1 0 100%; }
-.auth-footer .auth-link { text-align: start; }
+.auth-footer .auth-link { justify-content: flex-start; text-align: start; }
 .thought-card .form-actions .glass-chip { gap: 0.3rem; padding-inline: 0.3rem; }
 .thought-card .form-actions .glass-chip svg { width: 1rem; height: 1rem; }
 

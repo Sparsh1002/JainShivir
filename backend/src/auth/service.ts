@@ -26,14 +26,16 @@ type StartOptions = {
 };
 export type StartResult = { challengeId?: string; retryAfterSeconds: number };
 type SignedIn = { token: string };
-type VerifyResult = SignedIn | { linkedPhone: true } | { profileToken: string };
+type VerifyResult = SignedIn | { linkedPhone: true } | { linkedContact: true } | { profileToken: string };
 
 // Reserve the destination while delivery runs. If a worker stops, the reservation expires with the OTP.
 const startChallengeSql = `
   WITH eligibility AS (
     SELECT CASE
-      WHEN $7::text = 'phone' AND $8::uuid IS NOT NULL THEN
-        NOT EXISTS (SELECT 1 FROM auth_phone_identities WHERE phone = $1 OR account_id = $8)
+      WHEN $8::uuid IS NOT NULL AND $7::text = 'phone' THEN
+        NOT EXISTS (SELECT 1 FROM auth_phone_identities WHERE phone = $1 AND account_id IS DISTINCT FROM $8)
+      WHEN $8::uuid IS NOT NULL AND $7::text = 'email' THEN
+        NOT EXISTS (SELECT 1 FROM auth_email_identities WHERE email = $1 AND account_id IS DISTINCT FROM $8)
       WHEN $7 = 'phone' THEN $10::boolean OR $6::text IS NOT NULL OR EXISTS (SELECT 1 FROM auth_phone_identities WHERE phone = $1)
       ELSE $10::boolean OR $6::text IS NOT NULL OR EXISTS (SELECT 1 FROM auth_email_identities WHERE email = $1)
     END AS deliver
@@ -112,6 +114,16 @@ export function createAuthService(database: Pool, deliver: DeliverCode, options:
       VALUES ($1, $2, now() + make_interval(secs => $3), CASE WHEN $4::text = 'email' THEN now() END)
     `, [tokenHash(token), accountId, sessionSeconds, channel]);
     return token;
+  }
+
+  async function sessionFor(token: string | undefined) {
+    if (!validToken(token)) return null;
+    const { rows } = await database.query<SessionUser>(`
+      SELECT a.id, a.display_name AS "displayName"
+      FROM auth_sessions s JOIN accounts a ON a.id = s.account_id
+      WHERE s.token_hash = $1 AND s.expires_at > now()
+    `, [tokenHash(token)]);
+    return rows[0] ?? null;
   }
 
   return {
@@ -206,15 +218,33 @@ export function createAuthService(database: Pool, deliver: DeliverCode, options:
         }
 
         if (linkAccountId) {
-          const linked = await client.query(`
-            INSERT INTO auth_phone_identities (phone, account_id) VALUES ($1, $2) ON CONFLICT DO NOTHING
-          `, [challenge.destination, linkAccountId]);
-          if (linked.rowCount) await noteParentLinks(client, challenge.destination);
+          if (challenge.channel === "phone") {
+            await client.query("DELETE FROM auth_phone_identities WHERE account_id = $1", [linkAccountId]);
+            const linked = await client.query(`
+              INSERT INTO auth_phone_identities (phone, account_id) VALUES ($1, $2) ON CONFLICT DO NOTHING
+            `, [challenge.destination, linkAccountId]);
+            if (!linked.rowCount) {
+              await client.query("ROLLBACK");
+              return null;
+            }
+            await noteParentLinks(client, challenge.destination);
+            await client.query("UPDATE account_profiles SET contact_phone = NULL WHERE account_id = $1", [linkAccountId]);
+          } else {
+            await client.query("DELETE FROM auth_email_identities WHERE account_id = $1", [linkAccountId]);
+            const linked = await client.query(`
+              INSERT INTO auth_email_identities (email, account_id, verified_at) VALUES ($1, $2, now()) ON CONFLICT DO NOTHING
+            `, [challenge.destination, linkAccountId]);
+            if (!linked.rowCount) {
+              await client.query("ROLLBACK");
+              return null;
+            }
+            await client.query("UPDATE account_profiles SET contact_email = NULL WHERE account_id = $1", [linkAccountId]);
+          }
           await client.query(`
             UPDATE auth_otp_challenges SET consumed_at = now(), link_account_id = NULL WHERE id = $1
           `, [id]);
           await client.query("COMMIT");
-          return linked.rowCount ? { linkedPhone: true } : null;
+          return challenge.channel === "phone" ? { linkedPhone: true, linkedContact: true } : { linkedContact: true };
         }
 
         let accountId: string | null;
@@ -337,13 +367,7 @@ export function createAuthService(database: Pool, deliver: DeliverCode, options:
     },
 
     async getSession(token: string | undefined) {
-      if (!validToken(token)) return null;
-      const { rows } = await database.query<SessionUser>(`
-        SELECT a.id, a.display_name AS "displayName"
-        FROM auth_sessions s JOIN accounts a ON a.id = s.account_id
-        WHERE s.token_hash = $1 AND s.expires_at > now()
-      `, [tokenHash(token)]);
-      return rows[0] ?? null;
+      return sessionFor(token);
     },
 
     async hasPhone(accountId: string) {
@@ -352,13 +376,28 @@ export function createAuthService(database: Pool, deliver: DeliverCode, options:
     },
 
     async phoneLinkAccess(token: string | undefined) {
-      if (!validToken(token)) return null;
-      const { rows } = await database.query<{ accountId: string; recentEmail: boolean }>(`
-        SELECT account_id AS "accountId",
-          COALESCE(email_verified_at > now() - interval '10 minutes', false) AS "recentEmail"
-        FROM auth_sessions WHERE token_hash = $1 AND expires_at > now()
-      `, [tokenHash(token)]);
-      return rows[0] ?? null;
+      const session = await sessionFor(token);
+      return session ? { accountId: session.id, recentEmail: true } : null;
+    },
+
+    async contactChangeAccess(token: string | undefined) {
+      const session = await sessionFor(token);
+      return session ? { accountId: session.id } : null;
+    },
+
+    async currentContacts(accountId: string) {
+      const [{ rows: emails }, { rows: phones }] = await Promise.all([
+        database.query<{ email: string }>("SELECT email FROM auth_email_identities WHERE account_id = $1", [accountId]),
+        database.query<{ phone: string }>("SELECT phone FROM auth_phone_identities WHERE account_id = $1", [accountId]),
+      ]);
+      return { emails: emails.map(({ email }) => email), phones: phones.map(({ phone }) => phone) };
+    },
+
+    async contactOwnedByOther(channel: "email" | "phone", destination: string, accountId: string) {
+      const { rowCount } = channel === "phone"
+        ? await database.query("SELECT 1 FROM auth_phone_identities WHERE phone = $1 AND account_id <> $2", [destination, accountId])
+        : await database.query("SELECT 1 FROM auth_email_identities WHERE email = $1 AND account_id <> $2", [destination, accountId]);
+      return Boolean(rowCount);
     },
 
     // A session's end is fixed at sign-in, so this counts a code by email and by phone alike.

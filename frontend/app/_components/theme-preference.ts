@@ -1,6 +1,6 @@
 export const themeStorageKey = "shivir-theme";
 export const themeOptions = ["system", "light", "dark"] as const;
-type ThemePreference = (typeof themeOptions)[number];
+export type ThemePreference = (typeof themeOptions)[number];
 
 const systemQuery = "(prefers-color-scheme: dark)";
 const changeEvent = "shivir:theme";
@@ -37,7 +37,7 @@ function applyTheme(preference: ThemePreference) {
     : preference;
 }
 
-export function setThemePreference(preference: ThemePreference) {
+export function setThemePreference(preference: ThemePreference, options?: { sync?: boolean }) {
   applyTheme(preference);
   try {
     localStorage.setItem(themeStorageKey, preference);
@@ -45,6 +45,9 @@ export function setThemePreference(preference: ThemePreference) {
     // The chosen theme can still apply on this page when storage is disabled.
   }
   window.dispatchEvent(new Event(changeEvent));
+  if (options?.sync !== false) {
+    void import("./account-sync").then(({ schedulePreferencesPush }) => schedulePreferencesPush()).catch(() => undefined);
+  }
 }
 
 export function subscribeToTheme(onChange: () => void) {

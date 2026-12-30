@@ -35,7 +35,6 @@ import { LibraryShelf, loadReader } from "./library";
 import { forgetBooks } from "./offline-books";
 import { checkNow, netNow, useBack, useNet } from "./net";
 import { NoticeCenter, useBoard } from "./notice-board";
-import { PhoneLink } from "./phone-link";
 import { useProfile } from "./profile";
 import { readPlaces } from "./places";
 import type { GroupRequest, ProfileEditor } from "./profile-panel";
@@ -51,6 +50,7 @@ import { ShivirHome } from "./shivir-home";
 import { Bone, Loading, type SkeletonShape } from "./skeleton";
 import type { StaffTool } from "./staff-registration";
 import { SunCard } from "./sun-card";
+import { useAccountSync } from "./account-sync";
 import { openedPage, trackAccount } from "./track";
 import { wordsOf } from "./teacher";
 import { MemoryRow } from "./teacher-memory";
@@ -180,6 +180,7 @@ export function Workspace({
   // Runs for every page change, so a sample started in Settings stops too.
   useEffect(() => allowMusic(musicPage), [musicPage, chosenView]);
   useEffect(() => trackAccount(accountId), [accountId]);
+  useAccountSync(accountId);
   useEffect(() => openedPage(chosenView), [chosenView]);
 
   useEffect(() => {
@@ -463,11 +464,8 @@ export function Workspace({
         <Section active={view === "profile"} shape="profile" {...section}>
           <ProfilePanel copy={experience} locale={locale} accountId={user.id} account={account} learningDays={learned.data?.days ?? 0} active={view === "profile"} request={groupRequest} editor={editor} onEditor={setEditor}
             extra={overflowViews(views ?? [])} memory={<MemoryRow locale={locale} close={shell.close} active={view === "profile"} />} onOpen={openView}
-            signOutLabel={copy.signOut} signOutDisabled={leaving || rosterLocked} onSignOut={() => void signOut()}>
-            {phoneEnabled && !phoneLinked && !account.profile?.phone && <PhoneLink copy={phoneCopy} auth={copy} locale={locale}
-              localDemo={localDemo} demoOtp={demoOtp} onLinked={refreshAccess}
-              key={`phone-${user.id}`} />}
-          </ProfilePanel>
+            signOutLabel={copy.signOut} signOutDisabled={leaving || rosterLocked} onSignOut={() => void signOut()}
+            auth={copy} localDemo={localDemo} demoOtp={demoOtp} phoneEnabled={phoneEnabled} onContactSaved={refreshAccess} />
         </Section>
       </div>
       {view !== "guide" && !askOpen && (

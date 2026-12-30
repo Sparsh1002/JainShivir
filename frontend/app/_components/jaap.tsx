@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ExtraMessages } from "../_i18n/extra-messages";
+import { readPractice, saveJaapCount, subscribePractice } from "./account-sync";
 import { stopMusic, useMusic } from "./ambience";
 import { shivirToday } from "./attendance-state";
 import { buzz, play } from "./feedback";
@@ -12,28 +13,11 @@ import { fill } from "./resource";
 import { Sadhak, type Look } from "./sadhak";
 import { useScreenOn } from "./samayik-timer";
 import { Sheet } from "./sheet";
+import { track } from "./track";
 
 const beadsInMala = 108;
-const storageKey = "shivir-jaap";
 
-function restoreJaap(saved: string | null, accountId: string, day: string) {
-  try {
-    const value = JSON.parse(saved ?? "null") as { accountId?: string; day?: string; count?: number } | null;
-    return value?.accountId === accountId && value.day === day && Number.isSafeInteger(value.count) && Number(value.count) > 0 ? Number(value.count) : 0;
-  } catch {
-    return 0;
-  }
-}
-
-function read(accountId: string) {
-  try {
-    return restoreJaap(localStorage.getItem(`${storageKey}:${accountId}`), accountId, shivirToday());
-  } catch {
-    return 0;
-  }
-}
-
-// Counts today's beads on this device. A new day starts from zero.
+// Counts today's beads for this account. Progress follows the person across devices.
 export function Jaap({ copy, close, back, look, accountId, active }: { copy: ExtraMessages["jaap"]; close: string; back: string; look: Look; accountId: string; active: boolean }) {
   const [focused, setFocused] = useState(false);
   const [listening, setListening] = useState(false);
@@ -41,9 +25,10 @@ export function Jaap({ copy, close, back, look, accountId, active }: { copy: Ext
   if (listening && !active) setListening(false);
   const { awake } = useDevicePreferences();
   useScreenOn(focused && awake);
-  const [saved, setSaved] = useState(() => ({ day: shivirToday(), count: read(accountId) }));
-  const countOn = (day: string) => saved.day === day ? saved.count : 0;
-  const count = countOn(shivirToday());
+  const [jaapDays, setJaapDays] = useState(() => readPractice(accountId).jaapDays);
+  useEffect(() => subscribePractice(accountId, () => setJaapDays(readPractice(accountId).jaapDays)), [accountId]);
+  const day = shivirToday();
+  const count = jaapDays[day] ?? 0;
   const reciting = useMusic() === "navkar";
   const malas = Math.floor(count / beadsInMala);
   const bead = count % beadsInMala;
@@ -53,22 +38,23 @@ export function Jaap({ copy, close, back, look, accountId, active }: { copy: Ext
   const undoTo = count > 0 ? count - 1 : cleared;
 
   function save(next: number) {
-    const day = shivirToday();
-    setSaved({ day, count: next });
     setCleared(0);
-    try {
-      localStorage.setItem(`${storageKey}:${accountId}`, JSON.stringify({ accountId, day, count: next }));
-    } catch {
-      // The count still works on this page when storage is disabled.
-    }
+    setJaapDays((prev) => {
+      const days = { ...prev };
+      if (next > 0) days[day] = next;
+      else delete days[day];
+      return days;
+    });
+    saveJaapCount(accountId, day, next);
   }
 
   function add() {
-    const next = countOn(shivirToday()) + 1;
+    const next = count + 1;
     save(next);
     const complete = next % beadsInMala === 0;
     play(complete ? "complete" : "bead");
     buzz(complete ? [60, 80, 60] : 12);
+    if (complete) track("jaap_mala");
   }
 
   const shown = justDone ? beadsInMala : bead;

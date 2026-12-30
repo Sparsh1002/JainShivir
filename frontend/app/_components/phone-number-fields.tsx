@@ -3,13 +3,13 @@
 import { useMemo, useState } from "react";
 import type { Locale } from "../_i18n/messages";
 import type { PhoneMessages } from "../_i18n/phone-messages";
-import { phoneCountries, phoneDraftAfterInput, type PhoneDraft } from "./phone-number";
+import { normalizeSignInPhone, phoneCountries, phoneDigitLimit, phoneDraftAfterInput, type PhoneDraft } from "./phone-number";
 import { Sheet } from "./sheet";
 
 // Where most Jain families live. The rest follow in alphabetical order.
 const common = ["IN", "US", "GB", "AE", "CA", "AU", "SG", "KE"];
 
-export function PhoneNumberFields({ id, locale, copy, value, disabled, error, required = true, onChange }: {
+export function PhoneNumberFields({ id, locale, copy, value, disabled, error, required = true, onChange, onInvalid }: {
   id: string;
   locale: Locale;
   copy: PhoneMessages;
@@ -18,10 +18,13 @@ export function PhoneNumberFields({ id, locale, copy, value, disabled, error, re
   error?: string | null;
   required?: boolean;
   onChange: (value: PhoneDraft) => void;
+  onInvalid?: () => void;
 }) {
   const countries = useMemo(() => phoneCountries(locale), [locale]);
   const [choosing, setChoosing] = useState(false);
+  const [localError, setLocalError] = useState(false);
   const dialCode = countries.find(({ country }) => country === value.country)?.dialCode;
+  const shownError = error || (localError ? copy.invalid : null);
 
   return (
     <div className="form-field phone-number-fields">
@@ -30,15 +33,24 @@ export function PhoneNumberFields({ id, locale, copy, value, disabled, error, re
         <button type="button" className="phone-country" disabled={disabled} aria-haspopup="dialog" aria-label={`${copy.country}: ${dialCode}`} onClick={() => setChoosing(true)}>
           <span className="phone-country-display"><bdi>{dialCode}</bdi></span>
         </button>
-        <input id={`${id}-number`} type="tel" enterKeyHint="done" autoComplete="tel-national" dir="ltr" maxLength={32}
-          aria-describedby={`${id}-hint${error ? ` ${id}-error` : ""}`} aria-invalid={Boolean(error)}
+        <input id={`${id}-number`} type="tel" inputMode="numeric" enterKeyHint="done" autoComplete="tel-national" dir="ltr"
+          maxLength={phoneDigitLimit} pattern={`[0-9]{${phoneDigitLimit}}`}
+          aria-describedby={`${id}-hint${shownError ? ` ${id}-error` : ""}`} aria-invalid={Boolean(shownError) || undefined}
           value={value.number} readOnly={disabled} required={required}
-          onChange={(event) => onChange(phoneDraftAfterInput(value, event.target.value))} />
+          onChange={(event) => {
+            setLocalError(false);
+            onChange(phoneDraftAfterInput(value, event.target.value));
+          }}
+          onBlur={() => {
+            if (!value.number.trim() || normalizeSignInPhone(value)) return;
+            setLocalError(true);
+            onInvalid?.();
+          }} />
       </div>
       <small id={`${id}-hint`} className="phone-number-hint">{copy.hint}</small>
-      {error && <p id={`${id}-error`} role="alert">{error}</p>}
+      {shownError && <p id={`${id}-error`} role="alert">{shownError}</p>}
       {choosing && <CountrySheet copy={copy} countries={countries} chosen={value.country} onClose={() => setChoosing(false)}
-        onChoose={(country) => { setChoosing(false); onChange({ ...value, country }); }} />}
+        onChoose={(country) => { setChoosing(false); setLocalError(false); onChange({ ...value, country }); }} />}
     </div>
   );
 }

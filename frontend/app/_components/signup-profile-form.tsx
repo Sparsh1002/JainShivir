@@ -7,6 +7,7 @@ import type { Locale } from "../_i18n/messages";
 import { phoneMessages } from "../_i18n/phone-messages";
 import { profileMessages } from "../_i18n/profile-messages";
 import { signupNoticeVersion, signupPolicy } from "../_i18n/signup-policy";
+import { normalizeEmail } from "./email";
 import { emptyPhoneDraft, normalizeSignInPhone } from "./phone-number";
 import { PhoneNumberFields } from "./phone-number-fields";
 import { PrivacyNotice } from "./privacy-notice";
@@ -38,6 +39,7 @@ export function SignupProfileForm({ locale, copy, chosen, phoneVerified, working
   const [phone, setPhone] = useState(emptyPhoneDraft);
   const [confirmed, setConfirmed] = useState(false);
   const [phoneError, setPhoneError] = useState(false);
+  const [emailError, setEmailError] = useState(false);
   const states = useLocations<State[]>("", "states");
   const cities = useLocations<string[]>(state ? `?state=${encodeURIComponent(state)}` : "", "cities");
   const selectedCity = Array.isArray(cities.data) && cities.data.includes(city) ? city : "";
@@ -54,9 +56,12 @@ export function SignupProfileForm({ locale, copy, chosen, phoneVerified, working
     if (working || expired || !confirmed || !selectedCity || !person) return;
     const contactPhone = phoneVerified ? null : normalizeSignInPhone(phone);
     if (!phoneVerified && !contactPhone) { setPhoneError(true); return; }
+    const trimmedEmail = email.trim();
+    const contactEmail = phoneVerified && trimmedEmail ? normalizeEmail(trimmedEmail) : null;
+    if (phoneVerified && trimmedEmail && !contactEmail) { setEmailError(true); return; }
     onSave({
       displayName: name.trim(), birthDate, avatar: writeLook({ person }, "home"), state, city: selectedCity,
-      ...(contactPhone && { contactPhone }), ...(phoneVerified && email.trim() && { contactEmail: email.trim() }),
+      ...(contactPhone && { contactPhone }), ...(contactEmail && { contactEmail }),
       adultConfirmed: true, noticeVersion: signupNoticeVersion,
     });
   }
@@ -101,8 +106,12 @@ export function SignupProfileForm({ locale, copy, chosen, phoneVerified, working
       {phoneVerified ? (
         <div className="form-field">
           <label htmlFor="signup-contact-email">{labels.email}</label>
-          <input id="signup-contact-email" type="email" enterKeyHint="done" autoCapitalize="none" autoComplete="email" maxLength={254} aria-describedby="signup-alternate-hint"
-            value={email} readOnly={working} onChange={(event) => setEmail(event.target.value)} />
+          <input id="signup-contact-email" type="email" inputMode="email" enterKeyHint="done" autoCapitalize="none" autoComplete="email" spellCheck={false} maxLength={254}
+            aria-describedby={`signup-alternate-hint${emailError ? " signup-email-error" : ""}`} aria-invalid={emailError || undefined}
+            value={email} readOnly={working}
+            onChange={(event) => { setEmail(event.target.value); setEmailError(false); }}
+            onBlur={() => { if (email.trim() && !normalizeEmail(email)) setEmailError(true); }} />
+          {emailError && <p id="signup-email-error" role="alert">{copy.invalidEmail}</p>}
         </div>
       ) : (
         <PhoneNumberFields id="signup-contact-phone" locale={locale} copy={{ ...phoneMessages[locale], number: labels.phone }}

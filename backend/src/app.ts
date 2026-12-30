@@ -21,6 +21,7 @@ import type { ShivirSetup } from "./shivir-setup/service.js";
 import type { Companion } from "./companion/service.js";
 import type { Ear } from "./companion/listen.js";
 import type { Speech } from "./companion/speech.js";
+import type { Practice } from "./practice/service.js";
 import type { Profiles } from "./profile/service.js";
 import type { StaffAccess } from "./staff-roles/service.js";
 import type { Tap } from "./tap/service.js";
@@ -38,6 +39,7 @@ type AppOptions = {
   tap?: Tap;
   modules?: Modules;
   profiles?: Profiles;
+  practice?: Practice;
   companion?: Companion;
   speech?: Speech;
   ear?: Ear;
@@ -49,7 +51,7 @@ type AppOptions = {
 };
 
 export function buildApp({
-  webOrigins, logger = false, trustedProxies, checkDatabase, auth, childAccess, parentLinks, staffAccess, attendance, tap, modules, profiles, companion, speech, ear, programme, rosterExport, setup, feedback, logs,
+  webOrigins, logger = false, trustedProxies, checkDatabase, auth, childAccess, parentLinks, staffAccess, attendance, tap, modules, profiles, practice, companion, speech, ear, programme, rosterExport, setup, feedback, logs,
 }: AppOptions) {
   const app = Fastify({
     trustProxy: trustedProxies?.length ? trustedProxies : false,
@@ -82,7 +84,7 @@ export function buildApp({
     app.register(authRoutes, { prefix: "/auth", auth, webOrigins, staffAccess, audited: Boolean(modules?.audit) });
     if (logs) app.register(logRoutes, { auth, logs, webOrigins });
     if (childAccess) app.register(childRoutes, {
-      auth, access: childAccess, webOrigins, parentLinks, staffAccess, attendance, tap, modules, profiles, companion, speech, ear, programme, rosterExport, setup, feedback,
+      auth, access: childAccess, webOrigins, parentLinks, staffAccess, attendance, tap, modules, profiles, practice, companion, speech, ear, programme, rosterExport, setup, feedback,
     });
   }
 

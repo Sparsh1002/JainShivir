@@ -5,9 +5,10 @@ import { authMessages } from "../_i18n/auth-messages";
 import { deleteAccountMessages } from "../_i18n/delete-account-messages";
 import type { Locale } from "../_i18n/messages";
 import { profileMessages } from "../_i18n/profile-messages";
-import { formatWait, normalizeOtp, retrySeconds, secondsRemaining } from "./account-flow";
+import { formatWait, isCompleteOtp, normalizeOtp, retrySeconds, secondsRemaining } from "./account-flow";
 import { DemoOtpFile } from "./demo-otp-file";
 import { forgetBooks } from "./offline-books";
+import { OtpBoxes } from "./otp-boxes";
 import type { Profile } from "./profile";
 import { send, useResource } from "./resource";
 import { Sheet } from "./sheet";
@@ -69,10 +70,15 @@ export function DeleteAccount({ profile, locale, close, onDeleted, onClose }: {
     } else setProblem(status === 409 ? "lastAdmin" : "unavailable");
   }
 
-  async function submit() {
+  async function submit(entered = code) {
     if (codeNeeded) {
-      const { ok, status } = await send("/auth/otp/verify", { challengeId: challenge, code });
-      if (!ok) return setProblem(status === 400 || status === 401 ? "wrongCode" : "unavailable");
+      const cleaned = normalizeOtp(entered);
+      if (!isCompleteOtp(cleaned)) return;
+      const { ok, status } = await send("/auth/otp/verify", { challengeId: challenge, code: cleaned });
+      if (!ok) {
+        setCode("");
+        return setProblem(status === 400 || status === 401 ? "wrongCode" : "unavailable");
+      }
       setCodeNeeded(false);
       setChallenge(null);
       setCode("");
@@ -96,12 +102,10 @@ export function DeleteAccount({ profile, locale, close, onDeleted, onClose }: {
             <p>{text.codeNeeded} <bdi>{profile.email ?? profile.phone}</bdi></p>
             {challenge && (session?.demoOtp ? <p>{profileMessages[locale].demoCode} <code>{session.demoOtp}</code></p>
               : session && session.mode !== "email" && <DemoOtpFile key={challenge} challenge={challenge} copy={authMessages[locale]} />)}
-            <div className="form-field">
-              <label htmlFor="delete-account-code">{text.code}</label>
-              <input id="delete-account-code" inputMode="numeric" enterKeyHint="done" autoComplete="one-time-code" dir="ltr" pattern="[0-9]{6}" maxLength={6} required readOnly={working}
-                aria-invalid={problem === "wrongCode"} aria-describedby={problem ? "delete-account-problem" : undefined}
-                value={code} onChange={(event) => { setCode(normalizeOtp(event.target.value)); setProblem(null); }} />
-            </div>
+            <OtpBoxes key={challenge} id="delete-account-code" label={text.code} value={code} disabled={working}
+              enterKeyHint="done" invalid={problem === "wrongCode"} describedBy={problem ? "delete-account-problem" : undefined}
+              onChange={(next) => { setCode(next); setProblem(null); }}
+              onComplete={(next) => void run(() => submit(next))} />
             {waiting ? <p>{text.wait} <bdi>{formatWait(wait)}</bdi></p>
               : <button type="button" className="auth-link" disabled={working} onClick={() => void run(requestCode)}>{text.resend}</button>}
           </>
@@ -118,7 +122,7 @@ export function DeleteAccount({ profile, locale, close, onDeleted, onClose }: {
         {problem && <p className="inline-notice" role="alert" id="delete-account-problem">{problem === "unavailable" ? <Unsaved>{text[problem]}</Unsaved> : text[problem]}</p>}
         <div className="sheet-actions">
           <button type="button" className="secondary" disabled={working} onClick={onClose}>{text.keep}</button>
-          <button type="submit" aria-busy={working} disabled={working || !confirmed || (codeNeeded && !challenge)}>{working ? text.working : text.remove}</button>
+          <button type="submit" aria-busy={working} disabled={working || !confirmed || (codeNeeded && (!challenge || !isCompleteOtp(code)))}>{working ? text.working : text.remove}</button>
         </div>
       </form>
     </Sheet>

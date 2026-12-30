@@ -9,6 +9,13 @@ const sounds = {
 } satisfies Record<string, [number, number][]>;
 let audio: AudioContext | null = null;
 
+// A gentle repeating chime after Samayik (or similar). Stops itself after about a minute.
+const ringMs = 60_000;
+const ringGapMs = 2_400;
+let ringUntil = 0;
+let ringTimer: ReturnType<typeof setInterval> | null = null;
+let ringDone: (() => void) | null = null;
+
 export function play(name: keyof typeof sounds) {
   if (!getPreferences().sound || !("AudioContext" in window)) return;
   try {
@@ -30,6 +37,48 @@ export function play(name: keyof typeof sounds) {
   } catch {
     // Sound is a bonus. Nothing depends on it.
   }
+}
+
+export function ringing() {
+  return ringUntil > Date.now();
+}
+
+export function stopRing() {
+  if (ringTimer !== null) {
+    clearInterval(ringTimer);
+    ringTimer = null;
+  }
+  ringUntil = 0;
+  const done = ringDone;
+  ringDone = null;
+  done?.();
+  if ("vibrate" in navigator) navigator.vibrate(0);
+}
+
+// Plays the complete chime every few seconds until stopped or the minute is up.
+export function ringComplete(onDone?: () => void) {
+  stopRing();
+  const prefs = getPreferences();
+  if (!prefs.sound && !prefs.vibration) return false;
+  ringDone = onDone ?? null;
+  ringUntil = Date.now() + ringMs;
+  const chime = () => {
+    if (!ringing()) {
+      stopRing();
+      return;
+    }
+    play("complete");
+    buzz([80, 120, 80, 120, 160]);
+  };
+  chime();
+  ringTimer = setInterval(chime, ringGapMs);
+  return true;
+}
+
+// After the phone muted AudioContext behind another app, bring the chime back if time remains.
+export function resumeRing() {
+  if (!ringing()) return;
+  play("complete");
 }
 
 // Tells the hand and the ear whether an answer was right.

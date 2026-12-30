@@ -6,7 +6,7 @@ import type { ShellMessages } from "../_i18n/shell-messages";
 import { stopMusic } from "./ambience";
 import { useDevicePreferences } from "./device-preferences";
 import { timeText } from "./dates";
-import { buzz, play } from "./feedback";
+import { play, resumeRing, ringComplete, ringing, stopRing } from "./feedback";
 import { fill } from "./resource";
 import { Ring } from "./ring";
 import { Sadhak, type Look } from "./sadhak";
@@ -37,6 +37,20 @@ function keepSeen(key: string, endsAt: number) {
     if (localStorage.getItem(key) !== null) save(key, endsAt);
   } catch {
     // As above.
+  }
+}
+
+// Only when notifications are already allowed. Never asks here.
+async function tellDone(title: string, body: string) {
+  if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+  if (document.visibilityState === "visible") return;
+  try {
+    const registration = "serviceWorker" in navigator ? await navigator.serviceWorker.getRegistration() : null;
+    const options = { body, tag: "samayik-complete", data: { path: "/" }, icon: "/brand/icon-180.png", badge: "/brand/icon-64.png" };
+    if (registration) await registration.showNotification(title, options);
+    else new Notification(title, options);
+  } catch {
+    // A missed notice is fine; the chime still runs when the page is open.
   }
 }
 
@@ -74,6 +88,7 @@ export function SamayikTimer({ copy, text, close, look, accountId }: { copy: Exp
   const wasRunning = useRef(false);
   const [focused, setFocused] = useState(false);
   const [ending, setEnding] = useState(false);
+  const [alarm, setAlarm] = useState(false);
   const { awake } = useDevicePreferences();
   useScreenOn(running && awake);
 
@@ -81,11 +96,23 @@ export function SamayikTimer({ copy, text, close, look, accountId }: { copy: Exp
     if (complete && wasRunning.current) {
       save(key, null);
       track("samayik_finished");
-      play("complete");
-      buzz([80, 120, 80, 120, 160]);
+      void tellDone(copy.doneTitle, copy.doneBody);
+      setAlarm(!!ringComplete(() => setAlarm(false)));
     }
     wasRunning.current = running;
-  }, [complete, running, key]);
+  }, [complete, running, key, copy.doneTitle, copy.doneBody]);
+
+  useEffect(() => () => stopRing(), []);
+
+  useEffect(() => {
+    if (!alarm) return;
+    const wake = () => {
+      if (document.visibilityState !== "visible" || !ringing()) return;
+      resumeRing();
+    };
+    document.addEventListener("visibilitychange", wake);
+    return () => document.removeEventListener("visibilitychange", wake);
+  }, [alarm]);
 
   useEffect(() => {
     if (!running) return;
@@ -114,6 +141,8 @@ export function SamayikTimer({ copy, text, close, look, accountId }: { copy: Exp
   }, [running, endsAt, key]);
 
   function change(next: number | null) {
+    stopRing();
+    setAlarm(false);
     setNow(Date.now());
     setEndsAt(next);
     setEnding(false);
@@ -135,13 +164,15 @@ export function SamayikTimer({ copy, text, close, look, accountId }: { copy: Exp
       <div className="calm-buttons">
         {running
           ? <button type="button" className="gold" onClick={() => setEnding(!asking)}>{asking ? text.stay : copy.end}</button>
-          : <button type="button" className="gold" aria-label={complete ? undefined : copy.start} onClick={() => { stopMusic(); play("bead"); change(startSamayik(Date.now())); track("samayik_started"); }}>{complete ? copy.again : text.begin}</button>}
+          : alarm
+            ? <button type="button" className="gold" onClick={() => { stopRing(); setAlarm(false); }}>{copy.silence}</button>
+            : <button type="button" className="gold" aria-label={complete ? undefined : copy.start} onClick={() => { stopMusic(); play("bead"); change(startSamayik(Date.now())); track("samayik_started"); }}>{complete ? copy.again : text.begin}</button>}
         <button type="button" className="glass-chip" onClick={(event) => { if (asking) change(null); else if (full) event.currentTarget.closest("dialog")?.close(); else setFocused(true); }}>{asking ? text.stop : full ? text.back : text.focus}</button>
       </div>
     </>
   );
   return (
-    <section className="samayik calm-card" data-running={running} aria-labelledby="samayik-heading">
+    <section className="samayik calm-card" data-running={running} data-alarm={alarm || undefined} aria-labelledby="samayik-heading">
       {parts(false)}
       {focused && (
         <Sheet title={copy.heading} close={close} full onClose={() => setFocused(false)}>

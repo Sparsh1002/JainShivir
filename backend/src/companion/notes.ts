@@ -16,6 +16,18 @@ export const sources = {
   agam: { title: "आगमों की संख्या, जैन सिद्धांत", url: "https://janchaupal.com/blog/%E0%A4%86%E0%A4%97%E0%A4%AE%E0%A5%8B-%E0%A4%95%E0%A5%80-%E0%A4%B8%E0%A4%82%E0%A4%96%E0%A5%8D%E0%A4%AF%E0%A4%BE" },
 };
 
+/**
+ * Short welcome-chip list for the empty chat. Full `notes` stay available for AI, memory lotus, and practice;
+ * only these ids appear as starting topic chips so the first screen stays calm.
+ */
+export const welcomeTopicIds = [
+  "navkar", "ahimsa", "mahavir", "vows", "karma", "samayik",
+] as const;
+
+const welcomeSet = new Set<string>(welcomeTopicIds);
+
+export const isWelcomeTopic = (id: string) => welcomeSet.has(id);
+
 // Written from the sources above. A qualified person still has to approve the wording before families rely on it.
 export const notes: Note[] = [
   {

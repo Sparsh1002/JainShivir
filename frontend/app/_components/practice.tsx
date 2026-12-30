@@ -19,7 +19,7 @@ import { CouldNotLoad } from "./trouble";
 
 export type PracticeQuestion = { prompt: string; options: string[]; correctOption: number; explanation: string; noteId: string | null };
 type PracticeSet = { mode: "ai" | "notes"; questions: PracticeQuestion[]; picks: number[]; position: number };
-export type Topic = { id: string; title: string; source: { title: string; url: string } };
+export type Topic = { id: string; title: string; source: { title: string; url: string }; welcome?: boolean };
 
 function PracticeSheet({ topics, mode, copy, onStart, onClose }: {
   topics: Topic[]; mode: PracticeSet["mode"]; copy: CompanionMessages; onStart: (topic: string, count: number) => void; onClose: () => void;

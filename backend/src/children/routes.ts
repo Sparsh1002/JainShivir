@@ -21,6 +21,8 @@ import { programmeRoutes } from "../programme/routes.js";
 import type { Programme } from "../programme/service.js";
 import { shivirSetupRoutes } from "../shivir-setup/routes.js";
 import type { ShivirSetup } from "../shivir-setup/service.js";
+import { practiceRoutes } from "../practice/routes.js";
+import type { Practice } from "../practice/service.js";
 import { profileRoutes } from "../profile/routes.js";
 import type { Profiles } from "../profile/service.js";
 import { staffRoleRoutes } from "../staff-roles/routes.js";
@@ -40,6 +42,7 @@ type Options = {
   tap?: Tap;
   modules?: Modules;
   profiles?: Profiles;
+  practice?: Practice;
   companion?: Companion;
   speech?: Speech;
   ear?: Ear;
@@ -60,7 +63,7 @@ function cleanDisplayName(value: string) {
 // Up to today in India.
 const isPastDate = (value: string) => isCalendarDate(value) && value >= "1900-01-01" && value <= new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
 
-export const childRoutes: FastifyPluginAsync<Options> = async (app, { auth, access, webOrigins, parentLinks, staffAccess, attendance, tap, modules, profiles, companion, speech, ear, programme, rosterExport, setup, feedback }) => {
+export const childRoutes: FastifyPluginAsync<Options> = async (app, { auth, access, webOrigins, parentLinks, staffAccess, attendance, tap, modules, profiles, practice, companion, speech, ear, programme, rosterExport, setup, feedback }) => {
   app.decorateRequest("viewer", null);
   const sessionCookie = sessionCookieName(auth.mode);
 
@@ -97,6 +100,7 @@ export const childRoutes: FastifyPluginAsync<Options> = async (app, { auth, acce
   if (tap) app.register(tapRoutes, { tap });
   if (modules) app.register(moduleRoutes, modules);
   if (profiles) app.register(profileRoutes, { profiles, auth });
+  if (practice) app.register(practiceRoutes, { practice });
   if (companion) app.register(companionRoutes, { companion, speech, ear });
   if (programme) app.register(programmeRoutes, { programme });
   if (rosterExport) app.register(rosterExportRoutes, { rosterExport });

@@ -3,9 +3,13 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import type { AccountMessages } from "../_i18n/account-messages";
 import type { Locale } from "../_i18n/messages";
+import { phoneMessages } from "../_i18n/phone-messages";
 import { profileMessages } from "../_i18n/profile-messages";
 import { firstBirthDate, latestBirthDate } from "./birth-date";
 import { DateField } from "./date-field";
+import { normalizeEmail } from "./email";
+import { normalizeSignInPhone, phoneDraftFromSaved, type PhoneDraft } from "./phone-number";
+import { PhoneNumberFields } from "./phone-number-fields";
 import type { Profile } from "./profile";
 import { fill, send } from "./resource";
 import { Sheet } from "./sheet";
@@ -17,21 +21,27 @@ export type DetailSection = DetailField | "all";
 type Problem = keyof AccountMessages["errors"] | "unavailable";
 const aboutLimit = 160;
 
+type Draft = {
+  displayName: string; about: string; birthDate: string; state: string; city: string;
+  contactEmail: string; contactPhone: PhoneDraft;
+};
+
 // One detail at a time from its own row, or all of them together.
 export function DetailsSheet({ profile, section, copy, locale, verifyPhone, onSaved, onClose }: {
   profile: Profile; section: DetailSection; copy: AccountMessages; locale: Locale; verifyPhone?: ReactNode; onSaved: (profile: Profile) => void; onClose: () => void;
 }) {
-  const [draft, setDraft] = useState({
+  const [draft, setDraft] = useState<Draft>({
     displayName: profile.displayName, about: profile.about, birthDate: profile.birthDate ?? "", state: profile.state ?? "", city: profile.city ?? "",
-    contactEmail: profile.contactEmail ?? "", contactPhone: profile.contactPhone ?? "",
+    contactEmail: profile.contactEmail ?? "", contactPhone: phoneDraftFromSaved(profile.contactPhone),
   });
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
   const labels = profileMessages[locale];
+  const phoneCopy = phoneMessages[locale];
   const shows = (field: DetailField) => section === field || section === "all";
   const states = useLocations<State[]>("", "states");
   const cities = useLocations<string[]>(draft.state ? `?state=${encodeURIComponent(draft.state)}` : "", "cities");
-  const change = (part: Partial<typeof draft>) => {
+  const change = (part: Partial<Draft>) => {
     setDraft((current) => ({ ...current, ...part }));
     setProblem(null);
   };
@@ -44,10 +54,24 @@ export function DetailsSheet({ profile, section, copy, locale, verifyPhone, onSa
     if (saving) return;
     setSaving(true);
     setProblem(null);
+    const trimmedEmail = draft.contactEmail.trim();
+    const contactEmail = trimmedEmail ? normalizeEmail(trimmedEmail) : null;
+    if (trimmedEmail && !contactEmail) {
+      setSaving(false);
+      setProblem("invalid_email");
+      return;
+    }
+    const typedPhone = draft.contactPhone.number.trim();
+    const contactPhone = typedPhone ? normalizeSignInPhone(draft.contactPhone) : null;
+    if (typedPhone && !contactPhone) {
+      setSaving(false);
+      setProblem("invalid_phone");
+      return;
+    }
     const { ok, data } = await send<Profile & { error?: string }>("/profile", {
       displayName: draft.displayName.trim(), about: draft.about.trim(), birthDate: draft.birthDate || null,
       state: draft.state || null, city: draft.city || null,
-      contactEmail: draft.contactEmail.trim() || null, contactPhone: draft.contactPhone.trim() || null,
+      contactEmail, contactPhone,
     });
     setSaving(false);
     if (ok && data) {
@@ -110,14 +134,24 @@ export function DetailsSheet({ profile, section, copy, locale, verifyPhone, onSa
             if (cities.data === "error") cities.retry();
           }}>{copy.failed}</CouldNotLoad>
         )}
-        {hasContact && (
+        {hasContact && missingContact === "contactEmail" && (
           <div className="form-field">
-            <label htmlFor="profile-contact">{copy.fields[missingContact === "contactPhone" ? "phone" : "email"]}</label>
-            <input id="profile-contact" enterKeyHint="done" autoCapitalize="none" dir="ltr" aria-describedby="profile-contact-hint" value={draft[missingContact]} readOnly={saving}
-              {...(missingContact === "contactPhone" ? { type: "tel", autoComplete: "tel", maxLength: 32 } : { type: "email", autoComplete: "email", maxLength: 254 })}
-              onChange={(event) => change({ [missingContact]: event.target.value })} />
+            <label htmlFor="profile-contact">{copy.fields.email}</label>
+            <input id="profile-contact" type="email" inputMode="email" enterKeyHint="done" autoCapitalize="none" autoComplete="email" spellCheck={false} dir="ltr" maxLength={254}
+              aria-describedby="profile-contact-hint" aria-invalid={problem === "invalid_email" || undefined}
+              value={draft.contactEmail} readOnly={saving}
+              onChange={(event) => change({ contactEmail: event.target.value })}
+              onBlur={() => {
+                if (draft.contactEmail.trim() && !normalizeEmail(draft.contactEmail)) setProblem("invalid_email");
+              }} />
             <p className="auth-hint" id="profile-contact-hint">{copy.hints.contact}</p>
           </div>
+        )}
+        {hasContact && missingContact === "contactPhone" && (
+          <PhoneNumberFields id="profile-contact" locale={locale} copy={{ ...phoneCopy, number: copy.fields.phone, hint: copy.hints.contact }}
+            value={draft.contactPhone} disabled={saving} required={false}
+            error={problem === "invalid_phone" ? copy.errors.invalid_phone : null}
+            onChange={(contactPhone) => change({ contactPhone })} />
         )}
         {problem && <p role="alert">{problem === "unavailable" ? <Unsaved>{copy.unavailable}</Unsaved> : copy.errors[problem]}</p>}
         <div className="sheet-actions">

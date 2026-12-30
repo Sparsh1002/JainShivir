@@ -55,10 +55,11 @@ export const privacyText: Record<Locale, Policy> = {
             ["Quiz registrations, answers, times, scores, and when you joined or lost the connection in a live quiz", "To run quizzes fairly and show results."],
             ["Feedback you send: the topic, your text, the time, the app’s version, the page, phone or web, language, and light or dark. After an error, also its number", "To repair faults and improve the app. No chat, location, or picture is sent along."],
             ["Days you practised, and how many AI replies you used", "To show your streak and share AI replies fairly."],
+            ["Your sadhana ticks, tapasya notes, Navkar jaap counts, and the settings you choose (language, theme, comfort)", "So your practice and preferences follow you when you sign in on another device. Only you can see them."],
             ["What Sadhu ji and Sadhvi ji (AI) remember: which topics you talked about, how deeply to explain, and the name you want to be called", "To continue where you stopped. You can see it, turn it off, or erase it at any time."],
             ["Your daily reminder times and your browser’s notification address", "To send the notifications you turned on."],
-            ["Important actions, such as signing in, saving attendance, opening a library item, or asking the AI", "To keep records safe and find mistakes. The log has the action, name, and time, never what you typed."],
-            ["Which parts of the app are used, such as a page, a quiz, or a book being opened, and the kind of browser", "To see what helps people and what to improve. We never note which book it was, or what was searched for or asked. We note your account only if your date of birth says you are 18 or older and you are not a parent in a Shivir. For everyone else we only count, without saying who it was."],
+            ["Important actions, such as signing in, changing a verified contact, saving attendance, opening a library item, or asking the AI", "To keep records safe and find mistakes. The log has the action, name, and time, never what you typed."],
+            ["Which parts of the app are used, such as a page, a quiz, a book being opened, finishing sadhana, or completing a mala, and the kind of browser", "To see what helps people and what to improve. We never note which book it was, or what was searched for or asked. We note your account only if your date of birth says you are 18 or older and you are not a parent in a Shivir. For everyone else we only count, without saying who it was."],
             ["Faults, slow answers, and refused requests: what happened, on which page, the app’s version, and the kind of browser", "To find and repair faults and to notice attacks. If you were signed in, your account can be noted. What you typed is not."],
             ["A shortened form of your internet address, after a wrong code or a refused request", "To notice attacks. Many phones share the same shortened form."],
             ["A scrambled form of your internet address", "To stop people from requesting too many codes."],
@@ -70,7 +71,7 @@ export const privacyText: Record<Locale, Policy> = {
       {
         id: "seen", heading: "Who can see what", body: [
           { columns: ["Who", "What they see"], rows: [
-            ["Only you, in the app", "Your photo, about line, date of birth, place, and daily reminders."],
+            ["Only you, in the app", "Your photo, about line, date of birth, place, daily reminders, sadhana, tapasya, jaap counts, and settings."],
             ["Other players", "Your avatar, your short name, and your score or place. You can hide your name in the ranking of all quizzes."],
             ["The quiz team (the maker and colleagues with the same role) and super admins", "Your full name, times, answers, and score, also in files they download. These files have no phone numbers or birth dates."],
             ["Organizers", "The children of their own Shivir, the parent’s number, and those children’s records. They can download attendance and Tap with the children’s names."],
@@ -123,7 +124,7 @@ export const privacyText: Record<Locale, Policy> = {
       },
       {
         id: "device", heading: "What stays on your phone", body: [
-          "Your theme, language, settings, sadhana list, tapasya record, jaap count, Samayik timer, saved books, reading place, and rounded location stay in your browser. Clearing the browser’s data removes them. Anyone who uses the same phone and browser may see them.",
+          "A copy of your theme, language, settings, sadhana, tapasya, and jaap count also stays in your browser so the app works offline. When you are signed in, the same records are kept with your account and restored on your other devices. The Samayik timer, saved books, reading place, and rounded location stay only in this browser. Clearing the browser’s data removes the local copies. Anyone who uses the same phone and browser may see them.",
           "Books you download are saved in this browser for your account only. They are removed when you sign out, delete your account, or may no longer open them, and when someone else signs in. Without internet they open for up to 7 days after the app last confirmed your login. Your name is kept with them so the app can greet you.",
           "Feedback you have not sent yet stays on this phone until you send it, clear it, or delete your account here. Signing out does not remove it.",
           "We use only the cookies needed to sign you in. There are no tracking cookies. Counts and faults that could not be sent yet wait in this browser for up to 7 days.",
@@ -135,7 +136,7 @@ export const privacyText: Record<Locale, Policy> = {
             ["Sign-in code", "Works for 5 minutes. We keep only a scrambled form."],
             ["Record that a code was sent to your email or number", "Until you delete your account. If you never finished making one, ask us to remove it."],
             ["Login", "24 hours, or until you sign out."],
-            ["Profile, photo, and quiz answers", "Until you change them or delete your account."],
+            ["Profile, photo, quiz answers, sadhana, tapasya, jaap counts, and settings", "Until you change them or delete your account."],
             ["Feedback you sent", "Up to a year, or until you delete your account."],
             ["What Sadhu ji and Sadhvi ji (AI) remember", "Until you erase it, turn it off, or delete your account."],
             ["Child’s attendance and Tap", "As long as the Shivir needs them. A parent can ask for deletion."],
@@ -179,10 +180,11 @@ export const privacyText: Record<Locale, Policy> = {
             ["प्रश्नोत्तरी के पंजीकरण, उत्तर, समय और अंक, और लाइव प्रश्नोत्तरी में आप कब जुड़े या इंटरनेट कब टूटा", "प्रश्नोत्तरी ठीक से चलाने और परिणाम दिखाने के लिए।"],
             ["आपके भेजे सुझाव या समस्या: विषय, आपका लिखा हुआ, समय, ऐप का संस्करण, पेज, फ़ोन या वेब, भाषा और हल्का या गहरा रूप। गड़बड़ी के बाद उसकी संख्या भी", "गड़बड़ी ठीक करने और ऐप को बेहतर बनाने के लिए। साथ में चैट, जगह या तस्वीर नहीं जाती।"],
             ["आपने किन दिनों अभ्यास किया और कितने AI उत्तर लिए", "आपके लगातार दिन दिखाने और AI उत्तर सबमें बराबर बाँटने के लिए।"],
+            ["आपकी साधना, तपस्या, नवकार जाप की गिनती और चुनी हुई सेटिंग्स (भाषा, रंग, आराम)", "ताकि साधना और सेटिंग्स दूसरे डिवाइस पर साइन-इन करने पर भी आपके साथ रहें। इन्हें केवल आप देख सकते हैं।"],
             ["साधु जी और साध्वी जी (AI) क्या याद रखते हैं: किन विषयों पर बात हुई, कितनी गहराई से समझाना है और आपको क्या कहकर बुलाना है", "ताकि बात वहीं से आगे बढ़े जहाँ रुकी थी। आप इसे कभी भी देख सकते हैं, बंद कर सकते हैं या मिटा सकते हैं।"],
             ["रोज़ के रिमाइंडर का समय और ब्राउज़र का नोटिफ़िकेशन पता", "जो नोटिफ़िकेशन आपने चालू किए हैं, उन्हें भेजने के लिए।"],
-            ["ज़रूरी काम, जैसे लॉगिन, उपस्थिति सहेजना, पुस्तकालय की चीज़ खोलना या AI से पूछना", "रिकॉर्ड सुरक्षित रखने और गलती ढूँढने के लिए। लॉग में काम, नाम और समय होता है, आपका लिखा हुआ कभी नहीं।"],
-            ["ऐप के कौन से हिस्से काम में आते हैं, जैसे कोई पेज, प्रश्नोत्तरी या पुस्तक खुलना, और ब्राउज़र का प्रकार", "यह जानने के लिए कि लोगों के क्या काम आता है और क्या सुधारना है। कौन सी पुस्तक खुली, क्या खोजा या क्या पूछा, यह हम कभी दर्ज नहीं करते। आपका खाता तभी दर्ज होता है जब जन्मतिथि के अनुसार आप 18 साल या उससे बड़े हों और किसी शिविर में अभिभावक न हों। बाकी सबकी केवल गिनती होती है, यह लिखे बिना कि वह कौन था।"],
+            ["ज़रूरी काम, जैसे लॉगिन, सत्यापित संपर्क बदलना, उपस्थिति सहेजना, पुस्तकालय की चीज़ खोलना या AI से पूछना", "रिकॉर्ड सुरक्षित रखने और गलती ढूँढने के लिए। लॉग में काम, नाम और समय होता है, आपका लिखा हुआ कभी नहीं।"],
+            ["ऐप के कौन से हिस्से काम में आते हैं, जैसे कोई पेज, प्रश्नोत्तरी, पुस्तक खुलना, साधना पूरी होना या माला पूरी होना, और ब्राउज़र का प्रकार", "यह जानने के लिए कि लोगों के क्या काम आता है और क्या सुधारना है। कौन सी पुस्तक खुली, क्या खोजा या क्या पूछा, यह हम कभी दर्ज नहीं करते। आपका खाता तभी दर्ज होता है जब जन्मतिथि के अनुसार आप 18 साल या उससे बड़े हों और किसी शिविर में अभिभावक न हों। बाकी सबकी केवल गिनती होती है, यह लिखे बिना कि वह कौन था।"],
             ["गड़बड़ियाँ, धीमे उत्तर और अस्वीकार हुए अनुरोध: क्या हुआ, किस पेज पर, ऐप का संस्करण और ब्राउज़र का प्रकार", "गड़बड़ी ढूँढकर ठीक करने और हमले पहचानने के लिए। लॉगिन होने पर आपका खाता दर्ज हो सकता है। आपका लिखा हुआ दर्ज नहीं होता।"],
             ["गलत कोड या अस्वीकार हुए अनुरोध के बाद, आपके इंटरनेट पते का छोटा किया हुआ रूप", "हमले पहचानने के लिए। यह छोटा रूप बहुत से फ़ोन का एक जैसा होता है।"],
             ["आपके इंटरनेट पते का बदला हुआ गुप्त रूप", "ताकि कोई बहुत ज़्यादा कोड न मँगा सके।"],
@@ -194,7 +196,7 @@ export const privacyText: Record<Locale, Policy> = {
       {
         id: "seen", heading: "किसे क्या दिखता है", body: [
           { columns: ["किसे", "क्या दिखता है"], rows: [
-            ["ऐप में केवल आपको", "आपकी फ़ोटो, परिचय, जन्मतिथि, जगह और रोज़ के रिमाइंडर।"],
+            ["ऐप में केवल आपको", "आपकी फ़ोटो, परिचय, जन्मतिथि, जगह, रोज़ के रिमाइंडर, साधना, तपस्या, जाप की गिनती और सेटिंग्स।"],
             ["दूसरे खिलाड़ियों को", "आपका अवतार, छोटा नाम और अंक या स्थान। सभी प्रश्नोत्तरी की रैंकिंग में आप अपना नाम छिपा सकते हैं।"],
             ["प्रश्नोत्तरी की टीम (बनाने वाले और उसी ज़िम्मेदारी वाले साथी) और मुख्य व्यवस्थापक को", "आपका पूरा नाम, समय, उत्तर और अंक, उनकी डाउनलोड की हुई फ़ाइलों में भी। इन फ़ाइलों में फ़ोन नंबर या जन्मतिथि नहीं होती।"],
             ["आयोजकों को", "अपने शिविर के बच्चे, अभिभावक का नंबर और बच्चों के रिकॉर्ड। वे उपस्थिति और तप बच्चों के नाम के साथ डाउनलोड कर सकते हैं।"],
@@ -247,7 +249,7 @@ export const privacyText: Record<Locale, Policy> = {
       },
       {
         id: "device", heading: "आपके फ़ोन में क्या रहता है", body: [
-          "रंग, भाषा, सेटिंग्स, साधना सूची, तपस्या का रिकॉर्ड, जाप की गिनती, सामायिक का टाइमर, सहेजी पुस्तकें, पढ़ने की जगह और मोटे तौर पर आपकी जगह आपके ब्राउज़र में रहती है। ब्राउज़र का डेटा मिटाने पर ये हट जाते हैं। उसी फ़ोन और ब्राउज़र को चलाने वाला व्यक्ति इन्हें देख सकता है।",
+          "रंग, भाषा, सेटिंग्स, साधना, तपस्या और जाप की गिनती की एक कॉपी आपके ब्राउज़र में भी रहती है, ताकि ऐप बिना इंटरनेट के चले। साइन-इन होने पर वही रिकॉर्ड आपके खाते में रहते हैं और दूसरे डिवाइस पर वापस आ जाते हैं। सामायिक का टाइमर, सहेजी पुस्तकें, पढ़ने की जगह और मोटे तौर पर आपकी जगह केवल इसी ब्राउज़र में रहती है। ब्राउज़र का डेटा मिटाने पर स्थानीय कॉपी हट जाती है। उसी फ़ोन और ब्राउज़र को चलाने वाला व्यक्ति इन्हें देख सकता है।",
           "डाउनलोड की हुई पुस्तकें इस ब्राउज़र में केवल आपके खाते के लिए रहती हैं। लॉगआउट करने, खाता मिटाने, पुस्तक खोलने का अधिकार हटने या किसी और के लॉगिन करने पर वे हट जाती हैं। आपका लॉगिन आख़िरी बार जाँचे जाने के 7 दिन बाद तक वे बिना इंटरनेट के खुलती हैं। उनके साथ आपका नाम भी रखा जाता है, ताकि ऐप आपको पहचान सके।",
           "जो सुझाव आपने अभी नहीं भेजा, वह इसी फ़ोन में रहता है, जब तक आप उसे भेजें, हटाएँ या यहाँ अपना खाता मिटाएँ। लॉगआउट करने पर वह नहीं हटता।",
           "हम केवल लॉगिन के लिए ज़रूरी कुकी रखते हैं। नज़र रखने वाली कोई कुकी नहीं है। जो गिनती और गड़बड़ियाँ अभी भेजी नहीं जा सकीं, वे 7 दिन तक इस ब्राउज़र में रुकी रहती हैं।",
@@ -259,7 +261,7 @@ export const privacyText: Record<Locale, Policy> = {
             ["लॉगिन कोड", "5 मिनट चलता है। हम केवल उसका बदला हुआ गुप्त रूप रखते हैं।"],
             ["आपके ईमेल या नंबर पर कोड भेजने का रिकॉर्ड", "आपके खाता मिटाने तक। खाता बनाना पूरा न किया हो, तो हमसे इसे हटाने को कहें।"],
             ["लॉगिन", "24 घंटे, या आपके लॉगआउट करने तक।"],
-            ["प्रोफ़ाइल, फ़ोटो और प्रश्नोत्तरी के उत्तर", "जब तक आप उन्हें न बदलें या खाता न मिटाएँ।"],
+            ["प्रोफ़ाइल, फ़ोटो, प्रश्नोत्तरी के उत्तर, साधना, तपस्या, जाप की गिनती और सेटिंग्स", "जब तक आप उन्हें न बदलें या खाता न मिटाएँ।"],
             ["आपके भेजे सुझाव", "एक साल तक, या आपके खाता मिटाने तक।"],
             ["साधु जी और साध्वी जी (AI) जो याद रखते हैं", "जब तक आप उसे न मिटाएँ, बंद न करें या खाता न मिटाएँ।"],
             ["बच्चे की उपस्थिति और तप", "जब तक शिविर को ज़रूरत हो। अभिभावक मिटाने को कह सकते हैं।"],
@@ -303,10 +305,11 @@ export const privacyText: Record<Locale, Policy> = {
             ["Quiz ke registrations, answers, time aur scores, aur live quiz mein aap kab jude ya internet kab toota", "Quiz theek se chalane aur results dikhane ke liye."],
             ["Aapka bheja feedback: vishay, aapka likha hua, time, app ka version, page, phone ya web, bhasha aur light ya dark. Error ke baad uska number bhi", "Fault theek karne aur app ko behtar banane ke liye. Saath mein chat, location ya tasveer nahi jaati."],
             ["Aapne kin dinon practice ki aur kitne AI replies liye", "Aapki streak dikhane aur AI replies sabme barabar baantne ke liye."],
+            ["Aapki sadhana, tapasya, Navkar jaap ki ginti aur chuni hui settings (bhasha, theme, comfort)", "Taaki aapki practice aur preferences doosre device par sign-in karne par bhi aapke saath rahein. Inhe sirf aap dekh sakte hain."],
             ["Sadhu ji aur Sadhvi ji (AI) kya yaad rakhte hain: kin topics par baat hui, kitni gehraai se samjhana hai aur aapko kya kehkar bulana hai", "Taaki baat wahin se aage badhe jahan ruki thi. Aap ise kabhi bhi dekh sakte hain, band kar sakte hain ya mita sakte hain."],
             ["Roz ke reminders ka time aur browser ka notification address", "Jo notifications aapne on kiye hain, unhe bhejne ke liye."],
-            ["Zaroori kaam, jaise sign-in, attendance save karna, library ki cheez kholna ya AI se poochna", "Records safe rakhne aur galti dhoondhne ke liye. Log mein kaam, naam aur time hota hai, aapka likha hua kabhi nahi."],
-            ["App ke kaun se hisse use hote hain, jaise koi page, quiz ya book khulna, aur browser ka type", "Yeh jaanne ke liye ki logon ke kya kaam aata hai aur kya sudhaarna hai. Kaun si book khuli, kya search kiya ya kya poocha, yeh hum kabhi record nahi karte. Aapka account tabhi record hota hai jab date of birth ke hisaab se aap 18 saal ya usse bade hon aur kisi Shivir mein parent na hon. Baaki sabki sirf ginti hoti hai, yeh likhe bina ki woh kaun tha."],
+            ["Zaroori kaam, jaise sign-in, verified contact badalna, attendance save karna, library ki cheez kholna ya AI se poochna", "Records safe rakhne aur galti dhoondhne ke liye. Log mein kaam, naam aur time hota hai, aapka likha hua kabhi nahi."],
+            ["App ke kaun se hisse use hote hain, jaise koi page, quiz, book khulna, sadhana poori hona ya mala poori hona, aur browser ka type", "Yeh jaanne ke liye ki logon ke kya kaam aata hai aur kya sudhaarna hai. Kaun si book khuli, kya search kiya ya kya poocha, yeh hum kabhi record nahi karte. Aapka account tabhi record hota hai jab date of birth ke hisaab se aap 18 saal ya usse bade hon aur kisi Shivir mein parent na hon. Baaki sabki sirf ginti hoti hai, yeh likhe bina ki woh kaun tha."],
             ["Faults, slow answers aur refuse hui requests: kya hua, kis page par, app ka version aur browser ka type", "Fault dhoondhkar theek karne aur attacks pehchaanne ke liye. Sign-in hone par aapka account record ho sakta hai. Aapka likha hua record nahi hota."],
             ["Galat code ya refuse hui request ke baad, aapke internet address ka chhota kiya hua roop", "Attacks pehchaanne ke liye. Yeh chhota roop bahut se phones ka ek jaisa hota hai."],
             ["Aapke internet address ka badla hua secret roop", "Taaki koi bahut zyada codes na manga sake."],
@@ -318,7 +321,7 @@ export const privacyText: Record<Locale, Policy> = {
       {
         id: "seen", heading: "Kise kya dikhta hai", body: [
           { columns: ["Kise", "Kya dikhta hai"], rows: [
-            ["App mein sirf aapko", "Aapki photo, parichay, date of birth, jagah aur roz ke reminders."],
+            ["App mein sirf aapko", "Aapki photo, parichay, date of birth, jagah, roz ke reminders, sadhana, tapasya, jaap ki ginti aur settings."],
             ["Doosre players ko", "Aapka avatar, chhota naam aur score ya rank. Sabhi quizzes ki ranking mein aap apna naam chhupa sakte hain."],
             ["Quiz team (banane wale aur usi role wale saathi) aur super admins ko", "Aapka poora naam, time, answers aur score, unki download ki hui files mein bhi. In files mein phone number ya date of birth nahi hoti."],
             ["Organizers ko", "Apne Shivir ke bachche, parent ka number aur bachchon ke records. Woh attendance aur Tap bachchon ke naam ke saath download kar sakte hain."],
@@ -371,7 +374,7 @@ export const privacyText: Record<Locale, Policy> = {
       },
       {
         id: "device", heading: "Aapke phone mein kya rehta hai", body: [
-          "Theme, bhasha, settings, sadhana list, tapasya ka record, jaap ki ginti, Samayik ka timer, saved books, padhne ki jagah aur mote taur par aapki location aapke browser mein rehti hai. Browser ka data clear karne par yeh hat jaate hain. Usi phone aur browser ko chalane wala vyakti inhe dekh sakta hai.",
+          "Theme, bhasha, settings, sadhana, tapasya aur jaap ki ginti ki ek copy aapke browser mein bhi rehti hai, taaki app offline chale. Sign-in hone par wahi records aapke account mein rehte hain aur doosre devices par wapas aa jaate hain. Samayik ka timer, saved books, padhne ki jagah aur mote taur par aapki location sirf is browser mein rehti hai. Browser ka data clear karne par local copies hat jaati hain. Usi phone aur browser ko chalane wala vyakti inhe dekh sakta hai.",
           "Download ki hui books is browser mein sirf aapke account ke liye rehti hain. Sign out karne, account delete karne, book kholne ka adhikaar hatne ya kisi aur ke sign in karne par woh hat jaati hain. Aapka login aakhri baar check hone ke 7 din baad tak woh bina internet ke khulti hain. Unke saath aapka naam bhi rakha jaata hai, taaki app aapko pehchaan sake.",
           "Jo feedback aapne abhi nahi bheja, woh isi phone mein rehta hai, jab tak aap use bhejein, hatayein ya yahan apna account delete karein. Sign out karne par woh nahi hatta.",
           "Hum sirf sign-in ke liye zaroori cookies rakhte hain. Nazar rakhne wali koi cookie nahi hai. Jo ginti aur faults abhi bheje nahi ja sake, woh 7 din tak is browser mein ruke rehte hain.",
@@ -383,7 +386,7 @@ export const privacyText: Record<Locale, Policy> = {
             ["Sign-in code", "5 minute chalta hai. Hum sirf uska badla hua secret roop rakhte hain."],
             ["Aapke email ya number par code bhejne ka record", "Aapke account delete karne tak. Account banana poora na kiya ho, to humse ise hatane ko kahein."],
             ["Login", "24 ghante, ya aapke sign out karne tak."],
-            ["Profile, photo aur quiz ke answers", "Jab tak aap unhe na badlein ya account delete na karein."],
+            ["Profile, photo, quiz answers, sadhana, tapasya, jaap counts aur settings", "Jab tak aap unhe na badlein ya account delete na karein."],
             ["Aapka bheja feedback", "Ek saal tak, ya aapke account delete karne tak."],
             ["Sadhu ji aur Sadhvi ji (AI) jo yaad rakhte hain", "Jab tak aap use na mitayein, off na karein ya account delete na karein."],
             ["Bachche ki attendance aur Tap", "Jab tak Shivir ko zaroorat ho. Parent delete karne ko keh sakte hain."],
@@ -420,7 +423,7 @@ export const deletionText: Record<Locale, Policy> = {
     sections: [
       { id: "steps", heading: "Do it yourself", body: [["Open this website and sign in with your email or mobile number.", "Open your Profile. It is behind your picture at the top right.", "Choose “Delete my account” and follow the steps. If you signed in more than 10 minutes ago, you enter a new code first, so we know it is you."], "Want to remove only your photo? Tap your picture in your Profile and choose “Remove photo”. You keep your account."] },
       { id: "ask", heading: "If you can’t sign in", body: ["Write to the contact below from the email address of your account, or give the mobile number you used. Ask us to delete your Jinalya account. We will first check that it is yours. Never send your sign-in code."] },
-      { id: "deleted", heading: "What is deleted", body: [["Your profile, contacts, date of birth, place, and photo", "Your logins on all devices", "Your quiz registrations, answers, and scores", "Your links to children, and your number where it is saved with a child", "Your feedback messages", "What Sadhu ji and Sadhvi ji (AI) remember", "Your notifications and reminders", "The records of which parts of the app you used"], "This happens at once and can’t be undone. Your sadhana list, tapasya record, jaap count, downloads, and unsent feedback are also removed from the phone you use to delete the account. On other phones, clear the browser’s data."] },
+      { id: "deleted", heading: "What is deleted", body: [["Your profile, contacts, date of birth, place, and photo", "Your logins on all devices", "Your quiz registrations, answers, and scores", "Your sadhana, tapasya, jaap counts, and synced settings", "Your links to children, and your number where it is saved with a child", "Your feedback messages", "What Sadhu ji and Sadhvi ji (AI) remember", "Your notifications and reminders", "The records of which parts of the app you used"], "This happens at once and can’t be undone. Downloads and unsent feedback are also removed from the phone you use to delete the account. On other phones, clear the browser’s data."] },
       { id: "kept", heading: "What stays", body: [["Work you did for a Shivir, such as attendance you saved or a quiz you wrote. Your name is removed from it.", "Entries in the activity log, without your name, for up to 365 days from when they were made.", "Records of faults and refused requests, without your account, for up to 30 days, and daily counts that name nobody.", "A child’s record. It belongs to the Shivir, so ask its organizer to correct or delete it.", "Copies in backups, until those backups are replaced.", "Result files that the quiz team already downloaded."], "The last super admin can’t delete their account. The person who runs the server must add another one first."] },
       { id: "contact", heading: "Contact", body: ["Write here if you need help."] },
     ],
@@ -431,7 +434,7 @@ export const deletionText: Record<Locale, Policy> = {
     sections: [
       { id: "steps", heading: "खुद मिटाएँ", body: [["यह वेबसाइट खोलें और अपने ईमेल या मोबाइल नंबर से लॉगिन करें।", "प्रोफ़ाइल खोलें। वह ऊपर दाईं ओर आपकी तस्वीर के पीछे है।", "“मेरा खाता मिटाएँ” चुनें और आगे के चरण पूरे करें। लॉगिन किए 10 मिनट से ज़्यादा हो गए हों, तो पहले नया कोड डालें, ताकि पक्का हो कि यह आप ही हैं।"], "केवल फ़ोटो हटानी है? प्रोफ़ाइल में अपनी तस्वीर दबाएँ और “फ़ोटो हटाएँ” चुनें। आपका खाता बना रहेगा।"] },
       { id: "ask", heading: "अगर लॉगिन नहीं हो रहा", body: ["अपने खाते वाले ईमेल से नीचे दिए संपर्क पर लिखें, या वह मोबाइल नंबर बताएँ जिससे खाता बनाया था। लिखें कि आपका जिनालय खाता मिटाना है। हम पहले जाँचेंगे कि खाता आपका ही है। लॉगिन कोड कभी न भेजें।"] },
-      { id: "deleted", heading: "क्या मिट जाता है", body: [["आपकी प्रोफ़ाइल, संपर्क, जन्मतिथि, जगह और फ़ोटो", "सभी डिवाइस पर आपका लॉगिन", "प्रश्नोत्तरी के पंजीकरण, उत्तर और अंक", "बच्चों से आपका जुड़ाव, और बच्चे के साथ लिखा आपका नंबर", "आपके भेजे सुझाव", "साधु जी और साध्वी जी (AI) की याद रखी बातें", "आपके नोटिफ़िकेशन और रिमाइंडर", "आपने ऐप के कौन से हिस्से खोले, इसका रिकॉर्ड"], "यह तुरंत होता है और वापस नहीं आ सकता। जिस फ़ोन से खाता मिटाएँगे, उससे साधना सूची, तपस्या का रिकॉर्ड, जाप की गिनती, डाउनलोड और न भेजे हुए सुझाव भी हट जाते हैं। दूसरे फ़ोन पर ब्राउज़र का डेटा मिटाएँ।"] },
+      { id: "deleted", heading: "क्या मिट जाता है", body: [["आपकी प्रोफ़ाइल, संपर्क, जन्मतिथि, जगह और फ़ोटो", "सभी डिवाइस पर आपका लॉगिन", "प्रश्नोत्तरी के पंजीकरण, उत्तर और अंक", "आपकी साधना, तपस्या, जाप की गिनती और सहेजी सेटिंग्स", "बच्चों से आपका जुड़ाव, और बच्चे के साथ लिखा आपका नंबर", "आपके भेजे सुझाव", "साधु जी और साध्वी जी (AI) की याद रखी बातें", "आपके नोटिफ़िकेशन और रिमाइंडर", "आपने ऐप के कौन से हिस्से खोले, इसका रिकॉर्ड"], "यह तुरंत होता है और वापस नहीं आ सकता। जिस फ़ोन से खाता मिटाएँगे, उससे डाउनलोड और न भेजे हुए सुझाव भी हट जाते हैं। दूसरे फ़ोन पर ब्राउज़र का डेटा मिटाएँ।"] },
       { id: "kept", heading: "क्या रहता है", body: [["शिविर के लिए किया आपका काम, जैसे सहेजी हुई उपस्थिति या बनाई हुई प्रश्नोत्तरी। उससे आपका नाम हट जाता है।", "गतिविधि लॉग की बातें, आपके नाम के बिना, दर्ज होने से 365 दिन तक।", "गड़बड़ियों और अस्वीकार हुए अनुरोधों के रिकॉर्ड, आपके खाते के बिना, 30 दिन तक, और रोज़ की गिनती जिसमें किसी का नाम नहीं होता।", "बच्चे का रिकॉर्ड। वह शिविर का है, इसलिए उसे सुधारने या मिटाने के लिए आयोजक से कहें।", "बैकअप की कॉपी, जब तक वह बैकअप बदला न जाए।", "परिणाम की वे फ़ाइलें जो प्रश्नोत्तरी की टीम पहले ही डाउनलोड कर चुकी है।"], "आखिरी मुख्य व्यवस्थापक अपना खाता नहीं मिटा सकते। पहले सर्वर सँभालने वाले व्यक्ति को एक और मुख्य व्यवस्थापक जोड़ना होगा।"] },
       { id: "contact", heading: "संपर्क", body: ["मदद चाहिए तो यहाँ लिखें।"] },
     ],
@@ -442,7 +445,7 @@ export const deletionText: Record<Locale, Policy> = {
     sections: [
       { id: "steps", heading: "Khud delete karein", body: [["Yeh website kholein aur apne email ya mobile number se sign-in karein.", "Profile kholein. Woh upar daayin taraf aapki tasveer ke peeche hai.", "“Mera account delete karein” chunein aur aage ke steps poore karein. Sign-in kiye 10 minute se zyada ho gaye hon, to pehle naya code daalein, taaki pakka ho ki yeh aap hi hain."], "Sirf photo hatani hai? Profile mein apni tasveer dabayein aur “Photo hataayein” chunein. Aapka account bana rahega."] },
       { id: "ask", heading: "Agar sign-in nahi ho raha", body: ["Apne account wale email se neeche diye contact par likhein, ya woh mobile number batayein jisse account banaya tha. Likhein ki aapka Jinalya account delete karna hai. Hum pehle check karenge ki account aapka hi hai. Sign-in code kabhi na bhejein."] },
-      { id: "deleted", heading: "Kya delete ho jaata hai", body: [["Aapki profile, contacts, date of birth, jagah aur photo", "Sabhi devices par aapka login", "Quiz ke registrations, answers aur scores", "Bachchon se aapka link, aur bachche ke saath likha aapka number", "Aapke feedback messages", "Sadhu ji aur Sadhvi ji (AI) ki yaad rakhi baatein", "Aapke notifications aur reminders", "Aapne app ke kaun se hisse khole, iska record"], "Yeh turant hota hai aur wapas nahi aa sakta. Jis phone se account delete karenge, usse sadhana list, tapasya ka record, jaap ki ginti, downloads aur na bheja hua feedback bhi hat jaate hain. Doosre phone par browser ka data clear karein."] },
+      { id: "deleted", heading: "Kya delete ho jaata hai", body: [["Aapki profile, contacts, date of birth, jagah aur photo", "Sabhi devices par aapka login", "Quiz ke registrations, answers aur scores", "Aapki sadhana, tapasya, jaap counts aur synced settings", "Bachchon se aapka link, aur bachche ke saath likha aapka number", "Aapke feedback messages", "Sadhu ji aur Sadhvi ji (AI) ki yaad rakhi baatein", "Aapke notifications aur reminders", "Aapne app ke kaun se hisse khole, iska record"], "Yeh turant hota hai aur wapas nahi aa sakta. Jis phone se account delete karenge, usse downloads aur na bheja hua feedback bhi hat jaate hain. Doosre phone par browser ka data clear karein."] },
       { id: "kept", heading: "Kya rehta hai", body: [["Shivir ke liye kiya aapka kaam, jaise save ki hui attendance ya banaya hua quiz. Usse aapka naam hat jaata hai.", "Activity log ki entries, aapke naam ke bina, record hone se 365 din tak.", "Faults aur refuse hui requests ke records, aapke account ke bina, 30 din tak, aur roz ki ginti jisme kisi ka naam nahi hota.", "Bachche ka record. Woh Shivir ka hai, isliye use sudhaarne ya delete karne ke liye organizer se kahein.", "Backup ki copy, jab tak woh backup badla na jaaye.", "Results ki woh files jo quiz team pehle hi download kar chuki hai."], "Aakhri super admin apna account delete nahi kar sakte. Pehle server sambhalne wale vyakti ko ek aur super admin jodna hoga."] },
       { id: "contact", heading: "Contact", body: ["Madad chahiye to yahan likhein."] },
     ],

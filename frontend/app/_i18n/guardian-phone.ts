@@ -1,11 +1,11 @@
 import type { Locale } from "./messages";
 
 const en = {
-  label: "Parent’s mobile number",
-  hint: "The parent signs in with this number and sees this child there.",
+  label: "Parent’s WhatsApp number",
+  hint: "Use a 10-digit WhatsApp number. The parent signs in with a code sent there and sees this child.",
   check: "Read this number to the parent",
   confirm: "I checked this number with the parent.",
-  invalid: "Enter the parent’s mobile number. It is needed to register a child.",
+  invalid: "Enter the parent’s 10-digit WhatsApp number. It is needed to register a child.",
   add: "Add parent’s number", edit: "Change parent’s number", save: "Save number", saved: "Parent’s number saved.",
   remove: "Remove number", removeConfirm: "Remove the parent’s number of {name}? The parent then no longer sees this child.",
   missing: "Parent’s number missing", signedIn: "Parent has signed in", notYet: "Parent has not signed in yet",
@@ -19,11 +19,11 @@ const en = {
 export const guardianPhoneMessages: Record<Locale, typeof en> = {
   en,
   hi: {
-    label: "अभिभावक का मोबाइल नंबर",
-    hint: "अभिभावक इसी नंबर से लॉगिन करके बच्चे को देखते हैं।",
+    label: "अभिभावक का व्हाट्सऐप नंबर",
+    hint: "10 अंकों का व्हाट्सऐप नंबर डालें। अभिभावक वहाँ आए कोड से लॉगिन करके बच्चे को देखते हैं।",
     check: "यह नंबर अभिभावक को पढ़कर सुनाएँ",
     confirm: "मैंने यह नंबर अभिभावक से जाँच लिया है।",
-    invalid: "अभिभावक का मोबाइल नंबर लिखें। पंजीकरण के लिए यह ज़रूरी है।",
+    invalid: "अभिभावक का 10 अंकों का व्हाट्सऐप नंबर लिखें। पंजीकरण के लिए यह ज़रूरी है।",
     add: "अभिभावक का नंबर जोड़ें", edit: "अभिभावक का नंबर बदलें", save: "नंबर सहेजें", saved: "अभिभावक का नंबर सहेज लिया गया।",
     remove: "नंबर हटाएँ", removeConfirm: "{name} के अभिभावक का नंबर हटाएँ? फिर अभिभावक को यह बच्चा नहीं दिखेगा।",
     missing: "अभिभावक का नंबर नहीं है", signedIn: "अभिभावक लॉगिन कर चुके हैं", notYet: "अभिभावक ने अभी लॉगिन नहीं किया",
@@ -34,11 +34,11 @@ export const guardianPhoneMessages: Record<Locale, typeof en> = {
     toCheck: "जाँचने वाले नंबर: {count}", showAll: "सभी बच्चे दिखाएँ", allChecked: "हर बच्चे का नंबर जाँचा हुआ है।",
   },
   hinglish: {
-    label: "Parent ka mobile number",
-    hint: "Parent isi number se sign in karke bachche ko dekhte hain.",
+    label: "Parent ka WhatsApp number",
+    hint: "10-digit WhatsApp number daalein. Parent wahan aaye code se sign in karke bachche ko dekhte hain.",
     check: "Yeh number parent ko padhkar sunayein",
     confirm: "Maine yeh number parent se check kar liya hai.",
-    invalid: "Parent ka mobile number likhein. Registration ke liye yeh zaroori hai.",
+    invalid: "Parent ka 10-digit WhatsApp number likhein. Registration ke liye yeh zaroori hai.",
     add: "Parent ka number jodein", edit: "Parent ka number badlein", save: "Number save karein", saved: "Parent ka number save ho gaya.",
     remove: "Number hatayein", removeConfirm: "{name} ke parent ka number hatayein? Phir parent ko yeh bachcha nahi dikhega.",
     missing: "Parent ka number nahi hai", signedIn: "Parent sign in kar chuke hain", notYet: "Parent ne abhi sign in nahi kiya",

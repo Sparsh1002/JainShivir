@@ -20,8 +20,10 @@ import { signupPolicy } from "../_i18n/signup-policy";
 import { LanguagePicker } from "./app-settings";
 import { useConfetti } from "./celebrate";
 import { BackgroundPicker, ComfortSwitches, HomePicker, MusicPicker, TextSizePicker, VoicePicker, changeSwitch } from "./comfort-settings";
+import { ContactChange, type ContactChannel } from "./contact-change";
 import { DeleteAccount } from "./delete-account";
 import { DetailsSheet, type DetailSection } from "./details-sheet";
+import type { AuthMessages } from "../_i18n/auth-messages";
 import { homeCards } from "./device-boot";
 import { useDevicePreferences } from "./device-preferences";
 import { backToList, listTop, nameGroup } from "./group-history";
@@ -56,7 +58,7 @@ const PolicyArticle = dynamic(() => import("./policy-article").then((file) => fi
 
 // "focus" is for a request made inside the app. After a reload nothing had the focus, so nothing takes it.
 export type GroupRequest = { group: ProfileGroup | null; id: number; focus?: boolean };
-export type ProfileEditor = "photo" | "privacy" | "terms" | "delete" | "feedback" | DetailSection;
+export type ProfileEditor = "photo" | "privacy" | "terms" | "delete" | "feedback" | ContactChannel | DetailSection;
 
 const goals = { quizzes: [1, 5, 15], days: [3, 10, 30] };
 const groupLooks: Record<ProfileGroup, [IconName, string]> = {
@@ -99,13 +101,14 @@ const milestones = (text: AccountMessages["milestones"], quizzes: number, days: 
 ];
 const reached = ({ done, count }: { done: number; count: number }) => done >= count;
 
-export function ProfilePanel({ copy, locale, accountId, account, learningDays, active, request, editor, onEditor, extra, memory, signOutLabel, signOutDisabled, onOpen, onSignOut, children }: {
+export function ProfilePanel({ copy, locale, accountId, account, learningDays, active, request, editor, onEditor, extra, memory, signOutLabel, signOutDisabled, onOpen, onSignOut, auth, localDemo, demoOtp, phoneEnabled, onContactSaved, children }: {
   copy: ExperienceMessages; locale: Locale; accountId: string; account: ReturnType<typeof useProfile>; learningDays: number; active: boolean;
   // Another page, the search, or an address can ask for a row, for example the bell for the reminders.
   request: GroupRequest; editor: ProfileEditor | null;
   onEditor: (editor: ProfileEditor | null) => void; extra: WorkspaceView[]; signOutLabel: string; signOutDisabled: boolean;
   // One list item about what the AI teacher remembers. It is the first thing in the "reading" row, whose address is "#profile/reading".
   memory?: ReactNode; onOpen: (view: WorkspaceView) => void; onSignOut: () => void; children?: ReactNode;
+  auth: AuthMessages; localDemo: boolean; demoOtp?: string; phoneEnabled: boolean; onContactSaved?: () => void;
 }) {
   const text = accountMessages[locale];
   const { profile, failed, face, reload, update } = account;
@@ -195,7 +198,10 @@ export function ProfilePanel({ copy, locale, accountId, account, learningDays, a
   const place = profile?.city && [profile.city, state && (locale === "hi" ? state.nameHi : state.name)].filter(Boolean).join(", ");
   async function download() {
     if (!profile) return;
-    const own = await send<{ messages: Omit<Message, "id" | "name">[] }>("/feedback/mine", undefined, "GET");
+    const [own, practice] = await Promise.all([
+      send<{ messages: Omit<Message, "id" | "name">[] }>("/feedback/mine", undefined, "GET"),
+      send<{ sadhanaDays: Record<string, string[]>; sadhanaList: string[] | null; jaapDays: Record<string, number>; updatedAt: string }>("/practice", undefined, "GET"),
+    ]);
     // A file without the messages would look complete, so there is none until they can be read.
     if (!own.ok || !own.data) return say(text.unavailable);
     const written = feedbackMessages[locale];
@@ -208,6 +214,14 @@ export function ProfilePanel({ copy, locale, accountId, account, learningDays, a
       [text.fields.email, profile.email ?? profile.contactEmail], [text.fields.phone, profile.phone ?? profile.contactPhone],
       [text.stats.since, profile.memberSince], [text.stats.quizzes, profile.quizzesFinished],
     ].map(([label, value]) => `${label}: ${value || "-"}`);
+    if (practice.ok && practice.data) {
+      lines.push("", "Sadhana / Tapasya / Jaap:", JSON.stringify({
+        sadhanaDays: practice.data.sadhanaDays,
+        sadhanaList: practice.data.sadhanaList,
+        jaapDays: practice.data.jaapDays,
+        updatedAt: practice.data.updatedAt,
+      }, null, 2));
+    }
     if (messages.length) lines.push("", `${written.list.heading}:`, messages.join("\r\n\r\n"));
     // The mark at the start makes older Windows apps read Hindi correctly.
     const url = URL.createObjectURL(new Blob(["\ufeff", lines.join("\r\n")], { type: "text/plain;charset=utf-8" }));
@@ -217,14 +231,15 @@ export function ProfilePanel({ copy, locale, accountId, account, learningDays, a
   }
   const add = <span className="row-add">{text.add}</span>;
   const verified = <span className="row-badge"><Icon name="shield" /><span>{text.verified}</span></span>;
-  const contact = (kind: "email" | "phone") => {
+  const contact = (kind: ContactChannel) => {
     if (!profile) return null;
+    if (kind === "phone" && !phoneEnabled) return null;
     const signIn = profile[kind];
     const typed = kind === "email" ? profile.contactEmail : profile.contactPhone;
     const value = signIn ?? typed;
     return <Row icon={kind === "email" ? "mail" : "phone"} tone={kind === "email" ? "library" : "shivir"} label={text.fields[kind]}
       value={value ? <bdi>{value}</bdi> : undefined} badge={signIn ? verified : typed ? <span className="row-badge" data-plain>{text.notVerified}</span> : add}
-      onOpen={signIn ? undefined : () => onEditor("contact")} />;
+      onOpen={() => onEditor(kind)} />;
   };
 
   const done = profileItemCount - missing.length;
@@ -261,6 +276,7 @@ export function ProfilePanel({ copy, locale, accountId, account, learningDays, a
                 action={profile.otherSessions > 0 && (
                   <button type="button" className="secondary" disabled={leaving} onClick={() => void signOutOthers()}>{text.devices.signOut}</button>)} />
             </ul>
+            <p className="group-note"><Icon name="shield" />{text.hints.contact}</p>
           </Part>
         </>
       ) : unread,
@@ -362,7 +378,13 @@ export function ProfilePanel({ copy, locale, accountId, account, learningDays, a
         <MadeBy />
       </div>
       {profile && editor === "photo" && <PhotoSheet profile={profile} face={face} copy={text} avatarText={avatarMessages[locale]} onChange={saved} onClose={() => onEditor(null)} />}
-      {profile && editor && editor !== "photo" && editor !== "privacy" && editor !== "terms" && editor !== "delete" && editor !== "feedback" && (
+      {profile && (editor === "email" || editor === "phone") && (
+        <ContactChange channel={editor} profile={profile} copy={text} auth={auth} locale={locale} localDemo={localDemo} demoOtp={demoOtp}
+          phoneEnabled={phoneEnabled} close={text.close}
+          onSaved={() => { reload(); onContactSaved?.(); setToast({ text: text.saved, id: Date.now() }); }}
+          onClose={() => onEditor(null)} />
+      )}
+      {profile && editor && editor !== "photo" && editor !== "privacy" && editor !== "terms" && editor !== "delete" && editor !== "feedback" && editor !== "email" && editor !== "phone" && (
         <DetailsSheet profile={profile} section={editor} copy={text} locale={locale} verifyPhone={children} onSaved={(next) => saved(next, text.saved)} onClose={() => onEditor(null)} />
       )}
       {editor === "privacy" && (

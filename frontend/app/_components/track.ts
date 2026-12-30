@@ -6,7 +6,8 @@ type Look = "system" | "light" | "dark";
 type Net = "online" | "offline";
 export const usageEvents = {
   app_opened: ["as", "net", "browser"], app_installed: [], page_opened: ["page"], quiz_started: [], quiz_finished: [], live_joined: [], practice_finished: [],
-  book_opened: ["net"], book_downloaded: [], samayik_started: [], samayik_finished: [], question_asked: [], search_used: ["page"], language_changed: ["language"], look_changed: ["look"],
+  book_opened: ["net"], book_downloaded: [], samayik_started: [], samayik_finished: [], sadhana_marked: [], sadhana_finished: [], tap_noted: [], jaap_mala: [],
+  question_asked: [], search_used: ["page"], language_changed: ["language"], look_changed: ["look"], settings_changed: [],
 } as const;
 type UsageEvent = keyof typeof usageEvents;
 type Kind = "error" | "render" | "answer";

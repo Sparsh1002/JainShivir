@@ -16,14 +16,16 @@ import type { StaffRoleMessages } from "../_i18n/staff-role-messages";
 import type { WorkspaceRoleMessages } from "../_i18n/workspace-roles";
 import { loginCoverMessages } from "../_i18n/login-cover-messages";
 import { loginReturned, sessionEndedEvent, sessionFetch } from "../api-url";
-import { authScreen, formatWait, normalizeOtp, retrySeconds, secondsRemaining } from "./account-flow";
+import { authScreen, formatWait, isCompleteOtp, normalizeOtp, retrySeconds, secondsRemaining } from "./account-flow";
 import { allowMusic, armMusic } from "./ambience";
 import { Ambient, TouchLight } from "./ambient";
 import { forgetCompanion } from "./companion-store";
 import { writeLook } from "./avatar";
 import { DemoOtpFile } from "./demo-otp-file";
+import { normalizeAccountEmail } from "./email";
 import { FacePicker } from "./face-picker";
 import { Icon } from "./icon";
+import { OtpBoxes, type OtpBoxesHandle } from "./otp-boxes";
 import { emptyPhoneDraft, normalizeSignInPhone } from "./phone-number";
 import { PhoneNumberFields } from "./phone-number-fields";
 import { returningKey } from "./device-boot";
@@ -121,6 +123,7 @@ export function SignIn({
   const [profilePending, setProfilePending] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
   const [challenge, setChallenge] = useState<string | null>(null);
+  const [otp, setOtp] = useState("");
   const [retryTimes, setRetryTimes] = useState(() => new Map<string, number>());
   const [clock, setClock] = useState(0);
   const [resent, setResent] = useState(false);
@@ -131,7 +134,7 @@ export function SignIn({
   const [sessionCheck, setSessionCheck] = useState(0);
   // The person whose downloads can be read while the server cannot be reached.
   const [offlineReader, setOfflineReader] = useState<Remembered | null>(null);
-  const otpField = useRef<HTMLInputElement>(null);
+  const otpField = useRef<OtpBoxesHandle>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const moveFocus = useRef(false);
   const busy = useRef(false);
@@ -300,6 +303,8 @@ export function SignIn({
     }
   }, [screen, challenge, user, ended]);
 
+  useEffect(() => { setOtp(""); }, [challenge]);
+
   async function run(action: () => Promise<void>) {
     if (busy.current) return;
     busy.current = true;
@@ -321,11 +326,16 @@ export function SignIn({
       setFeedback("invalidPhone");
       return;
     }
+    const normalizedEmail = phoneSignIn ? null : normalizeAccountEmail(email, localDemo);
+    if (!phoneSignIn && !normalizedEmail) {
+      setFeedback(localDemo ? "invalidDemoEmail" : "invalidEmail");
+      return;
+    }
     setResent(false);
     void run(async () => {
       const response = registering
-        ? await post("registration/contact/start", phoneSignIn ? { phone: normalizedPhone } : { email })
-        : phoneSignIn ? await post("phone/otp/start", { phone: normalizedPhone }) : await post("otp/start", { email });
+        ? await post("registration/contact/start", phoneSignIn ? { phone: normalizedPhone } : { email: normalizedEmail })
+        : phoneSignIn ? await post("phone/otp/start", { phone: normalizedPhone }) : await post("otp/start", { email: normalizedEmail });
       if (response.ok || response.status === 429) {
         const { challengeId, retryAfterSeconds } = await response.json() as { challengeId?: string; retryAfterSeconds?: number };
         const now = Date.now();
@@ -374,13 +384,14 @@ export function SignIn({
     setSession(result);
   }
 
-  function verifyCode(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const code = normalizeOtp(String(new FormData(event.currentTarget).get("code") ?? ""));
+  function verifyCode(code = otp) {
+    const cleaned = normalizeOtp(code);
+    if (!isCompleteOtp(cleaned) || busy.current) return;
     void run(async () => {
-      const response = await post("otp/verify", { challengeId: challenge, code });
+      const response = await post("otp/verify", { challengeId: challenge, code: cleaned });
       if (!response.ok) {
         setFeedback(response.status === 401 ? "invalidCode" : "unavailable");
+        setOtp("");
         return;
       }
       const outcome = response.status === 200 ? await response.json() as { next?: string } : null;
@@ -453,6 +464,7 @@ export function SignIn({
   function backToDetails() {
     moveFocus.current = true;
     setChallenge(null);
+    setOtp("");
     setProfilePending(false);
     setProfileError(null);
     setFeedback(null);
@@ -492,34 +504,18 @@ export function SignIn({
             )}
           </>
         ) : screen === "code" ? (
-          <form onSubmit={verifyCode}>
+          <form onSubmit={(event: FormEvent<HTMLFormElement>) => { event.preventDefault(); verifyCode(); }}>
             <p>{phoneSignIn ? phoneCopy.codeFor : copy.codeFor} <strong><bdi>{phoneSignIn ? normalizedPhone : email.trim()}</bdi></strong></p>
             {demoOtp ? <p id="otp-instructions">{profileCopy.demoCode} <code>{demoOtp}</code></p> : localDemo && challenge ? (
               <DemoOtpFile key={challenge} id="otp-instructions" challenge={challenge} copy={copy} />
             ) : <p id="otp-instructions">{phoneSignIn ? phoneCopy.checkSms : copy.checkEmail}</p>}
             <p className="group-note"><Icon name="shield" />{help.neverShare}</p>
-            <div className="form-field">
-              <label htmlFor="otp-code">{copy.code}</label>
-              <input key={challenge} ref={otpField} id="otp-code" name="code" inputMode="numeric" enterKeyHint="go" autoComplete="one-time-code" dir="ltr"
-                readOnly={working}
-                onChange={(event) => {
-                  event.currentTarget.value = normalizeOtp(event.currentTarget.value);
-                  if (codeError) setFeedback(null);
-                }}
-                onPaste={(event) => {
-                  if (working) return;
-                  const pasted = normalizeOtp(event.clipboardData.getData("text"));
-                  if (/^[0-9]{6}$/.test(pasted)) {
-                    event.preventDefault();
-                    event.currentTarget.value = pasted;
-                    if (codeError) setFeedback(null);
-                  }
-                }}
-                aria-describedby={`otp-instructions${codeError ? " otp-error" : ""}`} aria-invalid={Boolean(codeError)}
-                pattern="[0-9]{6}" maxLength={6} required />
-              {codeError && <p id="otp-error" role="alert">{codeError}</p>}
-            </div>
-            <button type="submit" className="sign-in-primary" aria-busy={working} disabled={working}>{registering ? copy.continue : copy.verify}</button>
+            <OtpBoxes key={challenge} ref={otpField} id="otp-code" label={copy.code} value={otp} disabled={working}
+              invalid={Boolean(codeError)} describedBy={`otp-instructions${codeError ? " otp-error" : ""}`}
+              onChange={(next) => { setOtp(next); if (codeError) setFeedback(null); }}
+              onComplete={(next) => verifyCode(next)} />
+            {codeError && <p id="otp-error" role="alert">{codeError}</p>}
+            <button type="submit" className="sign-in-primary" aria-busy={working} disabled={working || !isCompleteOtp(otp)}>{registering ? copy.continue : copy.verify}</button>
             <div className="auth-secondary-actions">
               <button type="button" className="auth-link" disabled={working || cooldownActive}
                 aria-describedby={waitHint ? "otp-wait" : undefined} onClick={requestCode}>{copy.resend}</button>
@@ -577,10 +573,14 @@ export function SignIn({
               ) : (
                 <div className="form-field">
                   <label htmlFor="demo-email">{copy.email}</label>
-                  <input id="demo-email" name="email" type="email" enterKeyHint="go" autoComplete="email" autoCapitalize="none" maxLength={254}
+                  <input id="demo-email" name="email" type="email" inputMode="email" enterKeyHint="go" autoComplete="email" autoCapitalize="none" spellCheck={false} maxLength={254}
                     aria-describedby={`account-info${contactError ? " auth-contact-error" : ""}`}
                     aria-invalid={Boolean(contactError)} value={email} readOnly={working}
-                    onChange={(event) => { setEmail(event.target.value); setClock(Date.now()); setFeedback(null); }} required />
+                    onChange={(event) => { setEmail(event.target.value); setClock(Date.now()); setFeedback(null); }}
+                    onBlur={() => {
+                      if (!email.trim()) return;
+                      if (!normalizeAccountEmail(email, localDemo)) setFeedback(localDemo ? "invalidDemoEmail" : "invalidEmail");
+                    }} required />
                   {contactError && <p id="auth-contact-error" role="alert">{contactError}</p>}
                 </div>
               )}
@@ -588,15 +588,19 @@ export function SignIn({
               {waitHint}
             </form>
             <div className="auth-footer">
-              <p>{registering ? copy.alreadyRegistered : copy.newHere}</p>
-              <button type="button" className="auth-link" disabled={working} onClick={() => {
-                moveFocus.current = true;
-                setRegistering(!registering);
-                setProfilePending(false);
-                setFeedback(null);
-              }}>{registering ? copy.heading : copy.signUp}</button>
-              {!registering && <button type="button" className="auth-link" onClick={() => setHelpOpen("trouble")}><Icon name="lock" />{help.trouble}</button>}
-              <button type="button" className="auth-link auth-help" onClick={() => setHelpOpen("help")}><Icon name="help" />{help.open}</button>
+              <div className="auth-footer-switch">
+                <p>{registering ? copy.alreadyRegistered : copy.newHere}</p>
+                <button type="button" className="auth-link" disabled={working} onClick={() => {
+                  moveFocus.current = true;
+                  setRegistering(!registering);
+                  setProfilePending(false);
+                  setFeedback(null);
+                }}>{registering ? copy.heading : copy.signUp}</button>
+              </div>
+              <div className="auth-footer-links">
+                {!registering && <button type="button" className="auth-link" onClick={() => setHelpOpen("trouble")}><Icon name="lock" />{help.trouble}</button>}
+                <button type="button" className="auth-link" onClick={() => setHelpOpen("help")}><Icon name="help" />{help.open}</button>
+              </div>
             </div>
           </>
         )}

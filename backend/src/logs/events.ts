@@ -15,10 +15,15 @@ export const usageEvents: Record<string, Record<string, readonly string[]>> = {
   book_downloaded: {},
   samayik_started: {},
   samayik_finished: {},
+  sadhana_marked: {},
+  sadhana_finished: {},
+  tap_noted: {},
+  jaap_mala: {},
   question_asked: {},
   search_used: { page: pages },
   language_changed: { language: ["hi", "en", "hinglish"] },
   look_changed: { look: ["system", "light", "dark"] },
+  settings_changed: {},
 };
 const errorKinds = ["error", "render", "answer"] as const;
 

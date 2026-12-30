@@ -12,7 +12,7 @@ let engine = null, py = null, proc = null, enLoaded = false, t0 = 0, dec = null;
 /** @type {Map<string, Uint8Array>} */
 let preloaded = new Map();
 
-const mark = (n) => console.log(`[mithi] ${n} ${((performance.now() - t0) / 1e3).toFixed(2)} s`);
+const mark = () => {};
 
 async function getFile(url, onBytes) {
   const hitPre = preloaded.get(url) || preloaded.get(url.split("/").pop());

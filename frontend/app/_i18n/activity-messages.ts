@@ -4,7 +4,7 @@ const en = {
   heading: "Activity log", intro: "Who did what, and when. It is kept for a year. It never includes passwords, codes, chat messages, or answers.",
   scope: "Shivir", all: "Everything", none: "Nothing has been recorded yet.", older: "Show older", unknown: "Someone", refresh: "Refresh",
   actions: {
-    sign_in: "Signed in", sign_in_failed: "Entered a wrong or expired code", sign_up: "Created an account", sign_out: "Signed out", account_delete: "Deleted an account", sign_out_others: "Signed out other devices", phone_link: "Linked a phone number",
+    sign_in: "Signed in", sign_in_failed: "Entered a wrong or expired code", sign_up: "Created an account", sign_out: "Signed out", account_delete: "Deleted an account", sign_out_others: "Signed out other devices", phone_link: "Linked a phone number", contact_change: "Changed a verified email or WhatsApp number",
     child_add: "Registered a child", child_edit: "Changed a child’s details", child_phone: "Changed a parent’s phone number", parent_invite: "Invited a parent", parent_claim: "Linked to a child",
     child_link: "Sees a child through a verified number", child_unlink: "No longer sees a child, because the number changed", child_old_links: "Ended earlier access to a child", child_refuse: "Said “not my child”", shivir_contact: "Changed the contact for parents",
     attendance_save: "Saved attendance", tap_save: "Saved daily Tap", staff_change: "Changed a staff role", shivir_add: "Created a Shivir", shivir_edit: "Changed a Shivir", shivir_archive: "Archived or restored a Shivir",
@@ -29,7 +29,7 @@ export const activityMessages: Record<Locale, ActivityMessages> = {
     heading: "गतिविधि लॉग", intro: "किसने क्या और कब किया। यह एक साल तक रहता है। इसमें पासवर्ड, कोड, चैट या उत्तर कभी नहीं होते।",
     scope: "शिविर", all: "सब कुछ", none: "अभी कुछ दर्ज नहीं हुआ है।", older: "पुराना देखें", unknown: "कोई", refresh: "ताज़ा करें",
     actions: {
-      sign_in: "लॉगिन किया", sign_in_failed: "गलत या पुराना कोड डाला", sign_up: "खाता बनाया", sign_out: "लॉगआउट किया", account_delete: "खाता हटाया", sign_out_others: "दूसरे डिवाइस लॉगआउट किए", phone_link: "फ़ोन नंबर जोड़ा",
+      sign_in: "लॉगिन किया", sign_in_failed: "गलत या पुराना कोड डाला", sign_up: "खाता बनाया", sign_out: "लॉगआउट किया", account_delete: "खाता हटाया", sign_out_others: "दूसरे डिवाइस लॉगआउट किए", phone_link: "फ़ोन नंबर जोड़ा", contact_change: "सत्यापित ईमेल या WhatsApp नंबर बदला",
       child_add: "बच्चे का पंजीकरण किया", child_edit: "बच्चे की जानकारी बदली", child_phone: "माता-पिता का फ़ोन नंबर बदला", parent_invite: "माता-पिता को आमंत्रित किया", parent_claim: "बच्चे से जुड़े",
       child_link: "सत्यापित नंबर से बच्चा दिखने लगा", child_unlink: "नंबर बदलने से बच्चा दिखना बंद हुआ", child_old_links: "बच्चे को देखने की पुरानी अनुमति हटाई", child_refuse: "कहा कि “मेरा बच्चा नहीं है”", shivir_contact: "अभिभावकों के लिए संपर्क बदला",
       attendance_save: "उपस्थिति सहेजी", tap_save: "दैनिक तप सहेजा", staff_change: "कार्यकर्ता की ज़िम्मेदारी बदली", shivir_add: "शिविर बनाया", shivir_edit: "शिविर बदला", shivir_archive: "शिविर संग्रह में रखा या वापस लाया",
@@ -49,7 +49,7 @@ export const activityMessages: Record<Locale, ActivityMessages> = {
     heading: "Activity log", intro: "Kisne kya aur kab kiya. Yeh ek saal tak rehta hai. Ismein password, code, chat ya answers kabhi nahi hote.",
     scope: "Shivir", all: "Sab kuch", none: "Abhi kuch record nahi hua hai.", older: "Purana dekhein", unknown: "Koi", refresh: "Refresh karein",
     actions: {
-      sign_in: "Sign in kiya", sign_in_failed: "Galat ya purana code daala", sign_up: "Account banaya", sign_out: "Sign out kiya", account_delete: "Account delete kiya", sign_out_others: "Doosre devices sign out kiye", phone_link: "Phone number joda",
+      sign_in: "Sign in kiya", sign_in_failed: "Galat ya purana code daala", sign_up: "Account banaya", sign_out: "Sign out kiya", account_delete: "Account delete kiya", sign_out_others: "Doosre devices sign out kiye", phone_link: "Phone number joda", contact_change: "Verified email ya WhatsApp number badla",
       child_add: "Bachche ka registration kiya", child_edit: "Bachche ki details badli", child_phone: "Parent ka phone number badla", parent_invite: "Parent ko invite kiya", parent_claim: "Bachche se jude",
       child_link: "Verified number se bachcha dikhne laga", child_unlink: "Number badalne se bachcha dikhna band hua", child_old_links: "Bachche ko dekhne ka purana access hataya", child_refuse: "Kaha ki “mera bachcha nahi hai”", shivir_contact: "Parents ke liye contact badla",
       attendance_save: "Attendance save ki", tap_save: "Daily Tap save kiya", staff_change: "Staff role badla", shivir_add: "Shivir banaya", shivir_edit: "Shivir badla", shivir_archive: "Shivir archive kiya ya wapas laaya",

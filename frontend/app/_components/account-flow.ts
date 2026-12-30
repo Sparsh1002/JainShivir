@@ -16,6 +16,14 @@ export function formatWait(seconds: number) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
+// Hindi numerals and SMS text are fine; only the six digits are kept.
 export function normalizeOtp(value: string) {
-  return value.replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 0x966)).replace(/[\s-]+/g, "");
+  return value
+    .replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 0x966))
+    .replace(/\D+/g, "")
+    .slice(0, 6);
+}
+
+export function isCompleteOtp(value: string) {
+  return /^\d{6}$/.test(value);
 }

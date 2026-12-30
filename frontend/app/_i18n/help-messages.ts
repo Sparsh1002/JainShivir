@@ -32,8 +32,8 @@ export const helpMessages: Record<Locale, HelpMessages> = {
     },
     items: {
       start: [
-        { q: "How do I make an account?", a: "Tap “Create an account”, choose Shravak or Shravika, and enter your email or mobile number. Type the 6-digit code we send, then fill in your details. You must be 18 or older." },
-        { q: "Is there a password, and how long do I stay signed in?", a: "There is no password. You get a new 6-digit code each time, and you stay signed in for 24 hours on that phone or computer." },
+        { q: "How do I make an account?", a: "Tap “Create an account”, choose Shravak or Shravika, and enter your email or 10-digit WhatsApp number. Type the 6-digit code we send (email or WhatsApp), then fill in your details. You must be 18 or older. There is no password." },
+        { q: "How does sign-in work, and how long do I stay signed in?", a: "We send a new 6-digit code to your email or WhatsApp each time. There is no password. You stay signed in for 24 hours on that phone or computer." },
         { q: "How do I change the language?", a: "In your Profile, open “Text and language” and choose Hindi, Hinglish, or English. Before you sign in, use the settings button at the top of the page." },
         { q: "How do I find something quickly?", a: "Use the search at the top. It finds pages, quizzes, books, and help in all three languages." },
       ],
@@ -81,7 +81,7 @@ export const helpMessages: Record<Locale, HelpMessages> = {
       sadhana: [
         { q: "How does the Samayik timer work?", a: "In “My sadhana” on Home, tap “Begin” on the Samayik card. It counts 48 minutes, even if you leave the page. Follow the way your Guru or elders teach it." },
         { q: "How do I count or learn the Navkar?", a: "In “Navkar jaap” on Home, tap once for each Navkar. 108 make one mala. “Listen to Navkar” recites it and lights up each line." },
-        { q: "Can I note my own niyam or tapasya?", a: "Yes, under “Today’s sadhana” and “My tapasya”. Both stay only on this phone. Children should fast only with their parents’ permission." },
+        { q: "Can I note my own niyam or tapasya?", a: "Yes, under “Today’s sadhana” and “My tapasya”. Both are saved with your account so they follow you on other devices. Nobody else can see them. Children should fast only with their parents’ permission." },
         { q: "How are the pachkhan times worked out?", a: "From sunrise and sunset at your place. Traditions differ a little, so follow the times your sangh gives." },
         { q: "Can the app remind me every day?", a: "Yes. Choose what and when in “My daily reminders”. Notifications must be on for that phone." },
       ],
@@ -100,7 +100,7 @@ export const helpMessages: Record<Locale, HelpMessages> = {
         { q: "I lost my phone. What should I do?", a: "Sign in on another device. In your Profile, open “My details” and tap “Sign out others”. A login also ends by itself after 24 hours." },
       ],
       problems: [
-        { q: "The sign-in code did not come.", a: "Check the address or number, and your spam folder. After 60 seconds, tap “Resend code”. You can get up to 5 codes in 15 minutes." },
+        { q: "The sign-in code did not come.", a: "For WhatsApp, check that the number can receive WhatsApp messages. For email, check the inbox and spam folder. After 60 seconds, tap “Resend code”. You can get up to 5 codes in 15 minutes." },
         { q: "It says my code is wrong.", a: "Use the newest code. It works for 5 minutes, and after 5 wrong tries you need a new one." },
         { q: "I can’t hear anything.", a: "Turn up the phone’s volume and turn off silent mode. Then open “Sound and voice” in your Profile and check that “Sounds” is on." },
         { q: "A page does not open.", a: "Check your internet and tap “Try again”. If that does not help, close the app and open it again." },
@@ -147,8 +147,8 @@ export const helpMessages: Record<Locale, HelpMessages> = {
     },
     items: {
       start: [
-        { q: "खाता कैसे बनाऊँ?", a: "“खाता बनाएँ” दबाएँ, श्रावक या श्राविका चुनें और अपना ईमेल या मोबाइल नंबर लिखें। हमारा भेजा 6 अंकों का कोड डालें और अपनी जानकारी भरें। उम्र 18 साल या उससे ज़्यादा होनी चाहिए।" },
-        { q: "क्या कोई पासवर्ड है, और लॉगिन कब तक चलता है?", a: "कोई पासवर्ड नहीं है। हर बार 6 अंकों का नया कोड आता है। उस फ़ोन या कंप्यूटर पर लॉगिन 24 घंटे चलता है।" },
+        { q: "खाता कैसे बनाऊँ?", a: "“खाता बनाएँ” दबाएँ, श्रावक या श्राविका चुनें और अपना ईमेल या 10 अंकों का व्हाट्सऐप नंबर लिखें। ईमेल या व्हाट्सऐप पर आया 6 अंकों का कोड डालें और अपनी जानकारी भरें। उम्र 18 साल या उससे ज़्यादा होनी चाहिए। कोई पासवर्ड नहीं है।" },
+        { q: "लॉगिन कैसे होता है, और कब तक चलता है?", a: "हर बार ईमेल या व्हाट्सऐप पर 6 अंकों का नया कोड आता है। कोई पासवर्ड नहीं है। उस फ़ोन या कंप्यूटर पर लॉगिन 24 घंटे चलता है।" },
         { q: "भाषा कैसे बदलूँ?", a: "प्रोफ़ाइल में “अक्षर और भाषा” खोलें और हिंदी, हिंग्लिश या अंग्रेज़ी चुनें। लॉगिन से पहले पेज के ऊपर वाला सेटिंग्स बटन दबाएँ।" },
         { q: "कोई चीज़ जल्दी कैसे ढूँढूँ?", a: "ऊपर की खोज में लिखें। इसमें पेज, प्रश्नोत्तरी, पुस्तकें और मदद तीनों भाषाओं में मिलती है।" },
       ],
@@ -196,7 +196,7 @@ export const helpMessages: Record<Locale, HelpMessages> = {
       sadhana: [
         { q: "सामायिक का टाइमर कैसे चलता है?", a: "होम पर “मेरी साधना” में सामायिक के कार्ड पर “शुरू करें” दबाएँ। 48 मिनट गिने जाएँगे, पेज छोड़ने पर भी। विधि वैसे ही करें जैसे आपके गुरु या बड़े सिखाते हैं।" },
         { q: "नवकार कैसे गिनूँ या सीखूँ?", a: "होम पर “नवकार जाप” में हर नवकार पर एक बार दबाएँ। 108 पर एक माला होती है। “नवकार सुनें” से पाठ सुनाई देता है और बोली जा रही पंक्ति चमकती है।" },
-        { q: "क्या अपना नियम या तप लिख सकते हैं?", a: "हाँ, “आज की साधना” और “मेरी तपस्या” में। दोनों केवल इसी फ़ोन में रहते हैं। बच्चे माता-पिता की अनुमति से ही उपवास करें।" },
+        { q: "क्या अपना नियम या तप लिख सकते हैं?", a: "हाँ, “आज की साधना” और “मेरी तपस्या” में। दोनों आपके खाते में सहेजे जाते हैं, ताकि दूसरे डिवाइस पर भी रहें। इन्हें कोई और नहीं देख सकता। बच्चे माता-पिता की अनुमति से ही उपवास करें।" },
         { q: "पच्चक्खाण का समय कैसे निकलता है?", a: "आपकी जगह के सूर्योदय और सूर्यास्त से। परंपराओं में थोड़ा अंतर होता है, इसलिए अपने संघ के समय को मानें।" },
         { q: "क्या ऐप रोज़ याद दिला सकता है?", a: "हाँ। “मेरे रोज़ के रिमाइंडर” में चुनें कि क्या और कब याद दिलाना है। उस फ़ोन पर नोटिफ़िकेशन चालू होने चाहिए।" },
       ],
@@ -215,7 +215,7 @@ export const helpMessages: Record<Locale, HelpMessages> = {
         { q: "मेरा फ़ोन खो गया। क्या करूँ?", a: "किसी दूसरे डिवाइस पर लॉगिन करें। प्रोफ़ाइल में “मेरी जानकारी” खोलें और “बाकी से लॉगआउट करें” दबाएँ। वैसे भी हर लॉगिन 24 घंटे में अपने आप बंद हो जाता है।" },
       ],
       problems: [
-        { q: "लॉगिन का कोड नहीं आया।", a: "ईमेल या नंबर जाँचें और स्पैम फ़ोल्डर देखें। 60 सेकंड बाद “कोड फिर भेजें” दबाएँ। 15 मिनट में 5 कोड तक मिलते हैं।" },
+        { q: "लॉगिन का कोड नहीं आया।", a: "व्हाट्सऐप के लिए जाँचें कि नंबर पर व्हाट्सऐप संदेश आ सकते हैं। ईमेल के लिए इनबॉक्स और स्पैम देखें। 60 सेकंड बाद “कोड फिर भेजें” दबाएँ। 15 मिनट में 5 कोड तक मिलते हैं।" },
         { q: "कोड गलत बता रहा है।", a: "सबसे नया कोड डालें। वह 5 मिनट चलता है। 5 बार गलत होने पर नया कोड लेना पड़ता है।" },
         { q: "कोई आवाज़ नहीं आ रही।", a: "फ़ोन की आवाज़ बढ़ाएँ और साइलेंट मोड हटाएँ। फिर प्रोफ़ाइल में “ध्वनि और आवाज़” खोलकर देखें कि “ध्वनि” चालू है।" },
         { q: "कोई पेज नहीं खुल रहा।", a: "इंटरनेट देखें और “फिर कोशिश करें” दबाएँ। फिर भी न खुले, तो ऐप बंद करके दोबारा खोलें।" },
@@ -262,8 +262,8 @@ export const helpMessages: Record<Locale, HelpMessages> = {
     },
     items: {
       start: [
-        { q: "Account kaise banaun?", a: "“Account banayein” dabayein, Shravak ya Shravika chunein aur apna email ya mobile number likhein. Hamara bheja 6-digit code daalein aur apni details bharein. Umar 18 saal ya usse zyada honi chahiye." },
-        { q: "Kya koi password hai, aur sign-in kab tak chalta hai?", a: "Koi password nahi hai. Har baar naya 6-digit code aata hai. Us phone ya computer par sign-in 24 ghante chalta hai." },
+        { q: "Account kaise banaun?", a: "“Account banayein” dabayein, Shravak ya Shravika chunein aur apna email ya 10-digit WhatsApp number likhein. Email ya WhatsApp par aaya 6-digit code daalein aur apni details bharein. Umar 18 saal ya usse zyada honi chahiye. Koi password nahi hai." },
+        { q: "Sign-in kaise hota hai, aur kab tak chalta hai?", a: "Har baar email ya WhatsApp par naya 6-digit code aata hai. Koi password nahi hai. Us phone ya computer par sign-in 24 ghante chalta hai." },
         { q: "Bhasha kaise badlun?", a: "Profile mein “Text aur bhasha” kholein aur Hindi, Hinglish ya English chunein. Sign-in se pehle page ke upar wala settings button dabayein." },
         { q: "Koi cheez jaldi kaise dhoondhun?", a: "Upar ki search mein likhein. Isme pages, quizzes, books aur help teeno bhashaon mein milte hain." },
       ],
@@ -311,7 +311,7 @@ export const helpMessages: Record<Locale, HelpMessages> = {
       sadhana: [
         { q: "Samayik ka timer kaise chalta hai?", a: "Home par “Meri sadhana” mein Samayik ke card par “Shuru karein” dabayein. 48 minute gine jaayenge, page chhodne par bhi. Vidhi waise hi karein jaise aapke Guru ya bade sikhate hain." },
         { q: "Navkar kaise ginun ya seekhun?", a: "Home par “Navkar jaap” mein har Navkar par ek baar tap karein. 108 par ek mala hoti hai. “Navkar sunein” se paath sunai deta hai aur boli ja rahi line chamakti hai." },
-        { q: "Kya apna niyam ya tap likh sakte hain?", a: "Haan, “Aaj ki sadhana” aur “Meri tapasya” mein. Dono sirf isi phone mein rehte hain. Bachche mata-pita ki anumati se hi upvas karein." },
+        { q: "Kya apna niyam ya tap likh sakte hain?", a: "Haan, “Aaj ki sadhana” aur “Meri tapasya” mein. Dono aapke account mein save hote hain, taaki doosre device par bhi rahein. Inhe koi aur nahi dekh sakta. Bachche mata-pita ki anumati se hi upvas karein." },
         { q: "Pachkhan ka samay kaise nikalta hai?", a: "Aapki jagah ke sunrise aur sunset se. Paramparaon mein thoda antar hota hai, isliye apne sangh ke samay ko maanein." },
         { q: "Kya app roz yaad dila sakta hai?", a: "Haan. “Mere roz ke reminders” mein chunein ki kya aur kab yaad dilana hai. Us phone par notifications on hone chahiye." },
       ],
@@ -330,7 +330,7 @@ export const helpMessages: Record<Locale, HelpMessages> = {
         { q: "Mera phone kho gaya. Kya karun?", a: "Kisi doosre device par sign-in karein. Profile mein “Meri details” kholein aur “Baaki se sign out karein” dabayein. Waise bhi har login 24 ghante mein apne aap band ho jaata hai." },
       ],
       problems: [
-        { q: "Sign-in ka code nahi aaya.", a: "Email ya number check karein aur spam folder dekhein. 60 second baad “Code dobara bhejein” dabayein. 15 minute mein 5 codes tak milte hain." },
+        { q: "Sign-in ka code nahi aaya.", a: "WhatsApp ke liye check karein ki number par WhatsApp messages aa sakein. Email ke liye inbox aur spam dekhein. 60 second baad “Code dobara bhejein” dabayein. 15 minute mein 5 codes tak milte hain." },
         { q: "Code galat bata raha hai.", a: "Sabse naya code daalein. Woh 5 minute chalta hai. 5 baar galat hone par naya code lena padta hai." },
         { q: "Koi awaaz nahi aa rahi.", a: "Phone ka volume badhayein aur silent mode hatayein. Phir Profile mein “Sound aur awaaz” kholkar dekhein ki “Sounds” on hai." },
         { q: "Koi page nahi khul raha.", a: "Internet dekhein aur “Phir koshish karein” dabayein. Phir bhi na khule, to app band karke dobara kholein." },

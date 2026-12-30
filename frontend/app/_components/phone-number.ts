@@ -4,9 +4,26 @@ import type { Locale } from "../_i18n/messages";
 
 export type PhoneDraft = { country: CountryCode; number: string };
 export const emptyPhoneDraft: PhoneDraft = { country: "IN", number: "" };
+export const phoneDigitLimit = 10;
+
+export function nationalPhoneDigits(number: string) {
+  return number
+    .replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 0x966))
+    .replace(/\D+/g, "")
+    .slice(0, phoneDigitLimit);
+}
+
+export function phoneDraftFromSaved(value: string | null | undefined): PhoneDraft {
+  if (!value?.trim()) return emptyPhoneDraft;
+  const parsed = parsePhoneNumberFromString(value.trim());
+  if (parsed?.country) return { country: parsed.country, number: nationalPhoneDigits(parsed.nationalNumber) };
+  return { ...emptyPhoneDraft, number: nationalPhoneDigits(value) };
+}
 
 export function normalizeSignInPhone({ country, number }: PhoneDraft) {
-  const parsed = parsePhoneNumberFromString(number.trim(), { defaultCountry: country, extract: false });
+  const digits = nationalPhoneDigits(number);
+  if (digits.length !== phoneDigitLimit) return null;
+  const parsed = parsePhoneNumberFromString(digits, { defaultCountry: country, extract: false });
   return parsed?.country === country && !parsed.ext && parsed.isValid() ? parsed.number : null;
 }
 
@@ -16,11 +33,14 @@ export const showPhone = (number: string) => parsePhoneNumberFromString(number)?
 export function phoneDraftAfterInput(previous: PhoneDraft, number: string): PhoneDraft {
   if (number.trim().startsWith("+")) {
     const parsed = parsePhoneNumberFromString(number.trim(), { extract: false });
-    if (parsed?.country && !parsed.ext && parsed.isValid()) {
-      return { country: parsed.country, number: parsed.nationalNumber };
+    if (parsed?.country && !parsed.ext) {
+      const national = nationalPhoneDigits(parsed.nationalNumber);
+      if (national.length === phoneDigitLimit && parsed.isValid()) {
+        return { country: parsed.country, number: national };
+      }
     }
   }
-  return { ...previous, number };
+  return { ...previous, number: nationalPhoneDigits(number) };
 }
 
 export function phoneCountries(locale: Locale) {

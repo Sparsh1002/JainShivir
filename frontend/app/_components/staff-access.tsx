@@ -6,6 +6,7 @@ import type { Locale } from "../_i18n/messages";
 import type { StaffRoleMessages } from "../_i18n/staff-role-messages";
 import { teamMessages } from "../_i18n/team-messages";
 import { Avatar } from "./avatar";
+import { normalizeEmail } from "./email";
 import { Icon, type IconName } from "./icon";
 import { Loading } from "./placeholders";
 import { momentText } from "./dates";
@@ -101,13 +102,20 @@ export function StaffAccess({ copy, hints, locale, active, onChanged }: {
         </>
       )}
       {selected && role && (
-        <form className="staff-form team-add" onSubmit={(event: FormEvent) => { event.preventDefault(); void change({ email }, role, "grant"); }}>
+        <form className="staff-form team-add" onSubmit={(event: FormEvent) => {
+          event.preventDefault();
+          const normalized = normalizeEmail(email);
+          if (!normalized) { setFeedback("invalidEmail"); return; }
+          void change({ email: normalized }, role, "grant");
+        }}>
           <h3>{text.add}</h3>
           <div className="field-row">
             <div className="form-field">
               <label htmlFor="staff-access-email">{copy.email}</label>
-              <input id="staff-access-email" type="email" enterKeyHint="done" autoCapitalize="none" autoComplete="off" maxLength={254} required aria-describedby="staff-access-help" readOnly={working} value={email}
-                onChange={(event) => { setEmail(event.target.value); setFeedback(null); }} />
+              <input id="staff-access-email" type="email" inputMode="email" enterKeyHint="done" autoCapitalize="none" autoComplete="off" spellCheck={false} maxLength={254} required
+                aria-describedby="staff-access-help" aria-invalid={feedback === "invalidEmail" || undefined} readOnly={working} value={email}
+                onChange={(event) => { setEmail(event.target.value); setFeedback(null); }}
+                onBlur={() => { if (email.trim() && !normalizeEmail(email)) setFeedback("invalidEmail"); }} />
             </div>
             {selected.roles.length > 1 && (
               <div className="form-field">

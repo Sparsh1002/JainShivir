@@ -1,17 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { dailyMessages } from "../_i18n/daily-messages";
 import type { Locale } from "../_i18n/messages";
+import { saveSadhanaLocal, subscribePractice, readPractice } from "./account-sync";
 import { shivirToday } from "./attendance-state";
 import { useConfetti } from "./celebrate";
 import { weekdayOf, weekLetters } from "./dates";
 import { buzz, play } from "./feedback";
 import { Icon, type IconName } from "./icon";
 import { fill } from "./resource";
-import { doneOn, isKnown, lastDays, markWhole, ownText, restoreList, restoreSadhana, sadhanaKeys, toggleSadhana, toggleTap, type SadhanaItem } from "./sadhana";
+import { doneOn, isKnown, lastDays, markWhole, ownText, restoreList, toggleSadhana, toggleTap, type SadhanaItem } from "./sadhana";
 import { SadhanaSheet } from "./sadhana-sheet";
 import { TapRecord } from "./tap-record";
+import { track } from "./track";
 
 const looks: Record<SadhanaItem, [IconName, string]> = {
   navkarsi: ["sunrise", "home"], navkar: ["mala", "library"], samayik: ["samayik", "staff"], swadhyay: ["book", "quizzes"], chauvihar: ["sunset", "family"], pratikraman: ["leaf", "shivir"],
@@ -19,28 +21,11 @@ const looks: Record<SadhanaItem, [IconName, string]> = {
 
 const ownLook: [IconName, string] = ["bookmark", "family"];
 
-function read(key: string) {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function write(key: string, value: unknown) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // The list still works on this page when storage is disabled.
-  }
-}
-
-// A private list for the day. It stays on this device and is never ranked.
+// A private list for the day. Only this account sees it; it follows the person across devices.
 export function SadhanaCard({ locale, accountId }: { locale: Locale; accountId: string }) {
-  const { days: key, list: listKey } = sadhanaKeys(accountId);
   const copy = dailyMessages[locale].sadhana;
-  const [days, setDays] = useState(() => restoreSadhana(read(key)));
-  const [list, setList] = useState(() => restoreList(read(listKey)));
+  const [days, setDays] = useState(() => readPractice(accountId).sadhanaDays);
+  const [list, setList] = useState(() => readPractice(accountId).sadhanaList ?? restoreList(null));
   const [open, setOpen] = useState(false);
   const [finished, setFinished] = useState(false);
   const today = shivirToday();
@@ -49,14 +34,23 @@ export function SadhanaCard({ locale, accountId }: { locale: Locale; accountId: 
   const complete = count === list.length;
   useConfetti(finished);
 
+  useEffect(() => subscribePractice(accountId, () => {
+    const next = readPractice(accountId);
+    setDays(next.sadhanaDays);
+    setList(next.sadhanaList ?? restoreList(null));
+  }), [accountId]);
+
   function toggle(item: string) {
     const next = markWhole(toggleSadhana(days, today, item), today, list);
     const all = doneOn(next, today, list) === list.length;
     setDays(next);
     setFinished(all);
-    if (next[today].includes(item)) play(all ? "complete" : "bead");
+    if (next[today].includes(item)) {
+      play(all ? "complete" : "bead");
+      track(all ? "sadhana_finished" : "sadhana_marked");
+    }
     buzz(all ? [60, 80, 60] : 12);
-    write(key, restoreSadhana(JSON.stringify(next)));
+    saveSadhanaLocal(accountId, next);
   }
 
   return (
@@ -91,7 +85,8 @@ export function SadhanaCard({ locale, accountId }: { locale: Locale; accountId: 
         const next = toggleTap(days, day, kind, list, whole);
         setDays(next);
         setFinished(false);
-        write(key, restoreSadhana(JSON.stringify(next)));
+        track("tap_noted");
+        saveSadhanaLocal(accountId, next);
       }} />
       {open && <SadhanaSheet days={days} list={list} today={today} locale={locale} copy={copy} onClose={() => setOpen(false)}
         onList={(next) => {
@@ -99,8 +94,7 @@ export function SadhanaCard({ locale, accountId }: { locale: Locale; accountId: 
           setList(next);
           setDays(marked);
           setFinished(false);
-          write(listKey, next);
-          write(key, marked);
+          saveSadhanaLocal(accountId, marked, next);
         }} />}
     </section>
   );

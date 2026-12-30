@@ -2,7 +2,7 @@ import type { Pool } from "pg";
 import { createHistory, isAboutDharma, privateMarker, refusals, withoutLeaks, type PastTurn } from "./guard.js";
 import { createLibrary } from "../modules/library.js";
 import { createMemory, topicsIn, type MemoryChange } from "./memory.js";
-import { notes, sources, type Locale, type Note } from "./notes.js";
+import { isWelcomeTopic, notes, sources, type Locale, type Note } from "./notes.js";
 import type { AiProvider, ChatMessage } from "./provider.js";
 import { chooseReferences, createChecker, found as foundText, lastTopics, notFound, noVideo, onlyAsksReference, shelfFor, sourcesFor, subjectOf, wantsReference, type Length, type Reference } from "./references.js";
 import { earlierTurns, talkSoFar, teacherPrompt } from "./teacher.js";
@@ -226,7 +226,10 @@ export function createCompanion(database: Pool, ai?: AiProvider, { onError = () 
         streak, days: rows.length, week: [6, 5, 4, 3, 2, 1, 0].map((age) => practised.has(age)),
         today: { answered: current?.answered ?? 0, correct: current?.correct ?? 0 },
         memory: await memory.read(accountId),
-        topics: notes.map(({ id, title, text, source }) => ({ id, title: title[locale], titles: title, text: text[locale], source: sources[source] })),
+        topics: notes.map(({ id, title, text, source }) => ({
+          id, title: title[locale], titles: title, text: text[locale], source: sources[source],
+          welcome: isWelcomeTopic(id),
+        })),
       };
     },
 

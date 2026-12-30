@@ -25,7 +25,7 @@ function apply({ textSize, contrast, calm }: DevicePreferences) {
   else delete dataset.motion;
 }
 
-export function changePreferences(changes: Partial<DevicePreferences>) {
+export function changePreferences(changes: Partial<DevicePreferences>, options?: { sync?: boolean }) {
   const value = { ...getPreferences(), ...changes };
   const saved = JSON.stringify(value);
   try {
@@ -37,6 +37,10 @@ export function changePreferences(changes: Partial<DevicePreferences>) {
   }
   apply(value);
   window.dispatchEvent(new Event(changeEvent));
+  if (options?.sync !== false) {
+    void import("./track").then(({ track }) => track("settings_changed")).catch(() => undefined);
+    void import("./account-sync").then(({ schedulePreferencesPush }) => schedulePreferencesPush()).catch(() => undefined);
+  }
 }
 
 function subscribe(onChange: () => void) {

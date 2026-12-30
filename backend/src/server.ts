@@ -23,6 +23,7 @@ import { createQuizzes } from "./modules/quizzes.js";
 import { createPushSender, createReminders, readPushConfig } from "./modules/reminders.js";
 import { createShivirAdmin } from "./modules/shivirs.js";
 import { createParentLinks } from "./parent-links/service.js";
+import { createPractice } from "./practice/service.js";
 import { createProfiles } from "./profile/service.js";
 import { createProgramme } from "./programme/service.js";
 import { createRosterExport } from "./daily-roster/export.js";
@@ -101,6 +102,7 @@ const app = buildApp({
     dashboard: createDashboard(database),
   } : undefined,
   profiles: auth && database ? createProfiles(database) : undefined,
+  practice: auth && database ? createPractice(database) : undefined,
   programme: auth && database ? createProgramme(database) : undefined,
   rosterExport: auth && database ? createRosterExport(database) : undefined,
   setup: auth && database ? createShivirSetup(database) : undefined,
@@ -115,6 +117,8 @@ const app = buildApp({
       await database.query("SELECT token_hash, email_verified_at FROM public.auth_sessions LIMIT 0");
       await database.query("SELECT destination, channel, signup_notice_version, resend_after, registration_birth_date, profile_token_hash FROM public.auth_otp_challenges LIMIT 0");
       await database.query("SELECT account_id, about FROM public.account_profiles LIMIT 0");
+      await database.query("SELECT account_id, sadhana_days, jaap_days FROM public.account_practice LIMIT 0");
+      await database.query("SELECT account_id, preferences, language, theme FROM public.account_preferences LIMIT 0");
       await database.query("SELECT version FROM public.account_photos LIMIT 0");
       await database.query("SELECT day, practice_ids FROM public.companion_days LIMIT 0");
       await database.query("SELECT used FROM public.companion_usage LIMIT 0");

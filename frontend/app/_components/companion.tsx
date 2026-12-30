@@ -182,6 +182,8 @@ export function Companion({ copy, locale, tag, accountId, name, active, corner, 
     if (liveVoice === true) setLiveVoice(true);
   }, [liveVoice]);
   const topics = data?.topics ?? [];
+  // Only a short curated list opens the empty chat; full notes stay for AI, follow-ups, memory, and practice.
+  const welcomeTopics = topics.filter((topic) => topic.welcome);
   const mode = data?.ai && data.remaining ? "ai" : "notes";
   const usedUp = Boolean(data?.ai && !data.remaining);
   // What belongs to the talk itself, such as the next topics and the limit, follows the newest question.
@@ -573,7 +575,7 @@ export function Companion({ copy, locale, tag, accountId, name, active, corner, 
               <div className="resume"><p>{fill(words.resume.text, { topic: lastTopic.title })}</p>
                 <button type="button" onClick={() => void ask(fill(words.resume.ask, { topic: lastTopic.title }))}>{words.resume.button}</button></div>
             ) : !first && <p>{copy.intro}</p>}
-            <ul className="starters">{copy.starters.slice(0, lastTopic ? 2 : 4).map((starter) => (
+            <ul className="starters">{copy.starters.slice(0, lastTopic ? 2 : 3).map((starter) => (
               <li key={starter}><button type="button" className="secondary starter" onClick={() => void ask(starter)}>{starter}<Icon name="arrow" /></button></li>
             ))}</ul>
             {memory?.enabled && memory.topics.length > 0 && (
@@ -581,11 +583,11 @@ export function Companion({ copy, locale, tag, accountId, name, active, corner, 
                 <LearningLotus topics={topics.map(({ id }) => id)} open={memory.topics} />
                 <span>{fill(words.lotus.count, { count: memory.topics.length, total: topics.length })}<small>{words.memory.open}</small></span><Icon name="arrow" /></button>
             )}
-            {!data && (topicsFailed ? <CouldNotLoad small trouble={topicsTrouble} onRetry={reload} /> : <Loading shape="chips" rows={6} />)}
-            {topics.length > 0 && (
+            {!data && (topicsFailed ? <CouldNotLoad small trouble={topicsTrouble} onRetry={reload} /> : <Loading shape="chips" rows={4} />)}
+            {welcomeTopics.length > 0 && (
               <>
                 <h4>{copy.more}</h4>
-                <ul className="topic-chips">{topics.map(({ id, title }) => <li key={id}><button type="button" className="secondary" onClick={() => void ask(title)}>{title}</button></li>)}</ul>
+                <ul className="topic-chips">{welcomeTopics.map(({ id, title }) => <li key={id}><button type="button" className="secondary" onClick={() => void ask(title)}>{title}</button></li>)}</ul>
               </>
             )}
           </div>

@@ -14,6 +14,7 @@ function remember(language: Locale) {
   } catch {
     // The link still works. Only the next visit starts in Hindi again.
   }
+  void import("./account-sync").then(({ schedulePreferencesPush }) => schedulePreferencesPush()).catch(() => undefined);
 }
 
 // "hash" brings the person back to the same place, because changing the language loads the page again.
