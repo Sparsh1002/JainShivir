@@ -1,0 +1,57 @@
+/* The day programme on the Shivir page, its line in the banner on Home, and the attendance download. */
+.programme { display: grid; min-width: 0; gap: 0.75rem; }
+.programme > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.programme > header button { min-height: 44px; padding: 0.4rem 1rem; font-size: var(--text-small); }
+.programme :is(h2, p) { margin: 0; }
+
+.programme-days { position: relative; display: flex; min-width: 0; gap: 0.5rem; overflow-x: auto; margin-inline: -0.25rem; padding: 0.25rem; overscroll-behavior-x: contain; scrollbar-width: none; }
+.programme-days::-webkit-scrollbar { display: none; }
+.programme-days button.glass-chip { min-height: 44px; flex: none; padding-inline: 1rem; background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--button-line); color: var(--text); white-space: nowrap; }
+.programme-days button.glass-chip[aria-pressed="true"] { background: var(--gloss), var(--fill); box-shadow: inset 0 1px 0 #ffffff80, 0 6px 14px -8px var(--cast); color: #ffffff; }
+
+.programme-items { display: grid; gap: 0.25rem; margin: 0; padding: 0.4rem; border-radius: var(--radius-lg); background: var(--card); box-shadow: var(--shadow); list-style: none; }
+.programme-items > li { display: grid; min-width: 0; grid-template-columns: 5.6rem minmax(0, 1fr) auto auto; align-items: center; gap: 0.25rem 0.75rem; min-height: 3.5rem; padding: 0.5rem 0.75rem; border-radius: var(--radius-md); }
+.programme-items strong { display: block; font-size: var(--text-normal); font-weight: 600; line-height: 1.35; }
+.programme-items div > p { color: var(--muted); font-size: var(--text-small); line-height: 1.4; }
+.programme-time { color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.3; }
+.programme-time :is(time, small) { display: block; white-space: nowrap; }
+.programme-time small { color: var(--muted); font-size: var(--text-small); font-weight: 400; }
+.programme-items .card-badge { background: var(--accent-soft); }
+.programme-items .round-button { grid-column: 4; }
+/* What is over steps back. What is on now is the one coloured row. */
+.programme-items > li[data-over] :is(strong, .programme-time) { color: var(--muted); font-weight: 500; }
+.programme-items > li[data-now] { background: var(--gloss), radial-gradient(12rem 6rem at 100% 0, color-mix(in srgb, var(--glow) 55%, transparent), transparent 72%), var(--fill); box-shadow: 0 10px 20px -14px var(--cast); color: #ffffff; }
+.programme-items > li[data-now] :is(.programme-time, .programme-time small, div > p, .round-button) { color: #ffffff; }
+.programme-items > li[data-now] .card-badge { background: #ffffff; color: #0b5e4c; }
+.programme-items > li[data-now] button.round-button { background: #ffffff2e; }
+.programme-none { padding: 0.9rem 1rem; border-radius: var(--radius-md); background: var(--card); box-shadow: var(--shadow); color: var(--muted); }
+button.programme-copy { justify-self: start; min-height: 44px; padding: 0.4rem 1rem; font-size: var(--text-small); }
+
+.programme-times { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr)); align-items: end; gap: 0.8rem; }
+
+@media (width < 30rem) {
+  .programme-items > li { grid-template-columns: 5.2rem minmax(0, 1fr) auto; column-gap: 0.5rem; padding-inline: 0.6rem; }
+  .programme-items .round-button { grid-row: 1; grid-column: 3; }
+  .programme-items .card-badge { grid-row: 2; grid-column: 2 / -1; justify-self: start; }
+  .programme-items > li:not(:has(.round-button)) .card-badge { grid-row: 1; grid-column: 3; }
+}
+
+@media (min-width: 70rem) {
+  .shivir-home > .shivir-cards:has(> .shivir-card:only-child) ~ .programme { grid-row: 2; grid-column: 1 / -1; }
+}
+
+/* One line in the banner, where the greeting's second line usually is. */
+button.programme-line { position: relative; display: inline-flex; width: auto; max-width: 100%; min-height: 0; align-items: center; justify-content: flex-start; gap: 0.45rem; margin-block: 0.15rem 0; padding: 0.25rem 0.8rem 0.25rem 0.6rem; border-radius: 1.25rem; background: #ffffff2e; box-shadow: inset 0 0 0 1px #ffffff55; color: #ffffff; font-size: var(--text-small); font-weight: 500; line-height: 1.35; text-align: start; }
+button.programme-line::before { position: absolute; inset: -0.4rem 0; content: ""; }
+.programme-line svg { width: 1.1rem; height: 1.1rem; flex: none; }
+.programme-line > span { display: flex; min-width: 0; flex-wrap: wrap; column-gap: 0.5rem; }
+.programme-line span > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.programme-line time { font-weight: 700; white-space: nowrap; }
+@media (min-width: 70rem) { button.programme-line { max-width: min(100%, 25rem); } .programme-line > span { flex-wrap: nowrap; } }
+
+.roster-export summary { display: flex; align-items: center; gap: 0.6rem; }
+.roster-export summary svg { width: 1.2rem; height: 1.2rem; flex: none; color: var(--accent); }
+.roster-export > form { display: grid; max-width: 34rem; justify-items: start; gap: 0.8rem; }
+.roster-export .programme-times { width: 100%; }
+
+@media (forced-colors: active) { .programme-items > li[data-now], .programme-days [aria-pressed="true"] { outline: 2px solid Highlight; } }

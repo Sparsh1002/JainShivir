@@ -1,0 +1,1 @@
+{"name":"jinalya-books","private":true,"type":"module","scripts":{"build":"node build.mjs"},"dependencies":{"esbuild":"^0.28.2","harfbuzzjs":"^1.6.4","pdf-lib":"^1.17.1"}}

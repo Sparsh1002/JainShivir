@@ -13,6 +13,8 @@ export function PrivacyNotice({ copy, close }: { copy: SignupPolicyCopy; close: 
       <dialog ref={dialog} className="auth-dialog" aria-labelledby={heading}>
         <h2 id={heading}>{copy.privacy}</h2>
         <p>{copy.notice}</p>
+        {/* A new tab, so the half-filled form is not lost. */}
+        <p><a href={copy.link} target="_blank" rel="noopener">{copy.more}</a></p>
         <button type="button" className="secondary" onClick={() => dialog.current?.close()}>{close}</button>
       </dialog>
     </>

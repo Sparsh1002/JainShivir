@@ -65,7 +65,8 @@ test("pilot journey: demo login, child registration, interrupted save, and paren
           return { data, headers: response.headers };
         }
 
-        async function signIn(email, displayName) {
+        async function signIn(email, displayName, again = false) {
+          if (again) await client.query("UPDATE auth_otp_challenges SET resend_after = now() - interval '1 second' WHERE destination = $1", [email]);
           const { data: { challengeId } } = await request("/auth/otp/start", { method: "POST", json: { email }, status: 202 });
           const code = (await readFile(join(inbox, `${challengeId}.txt`), "utf8")).trim();
           const { headers } = await request("/auth/otp/verify", {
@@ -84,7 +85,7 @@ test("pilot journey: demo login, child registration, interrupted save, and paren
         const { data: { shivirs: [shivir] } } = await request("/shivirs", { cookie: staff, status: 200 });
         assert.deepEqual(shivir.roles, ["organizer"]);
         const shivirPath = `/shivirs/${shivir.id}`;
-        const registration = { requestId: randomUUID(), displayName: "Pilot Sample Child" };
+        const registration = { requestId: randomUUID(), displayName: "Pilot Sample Child", parentPhone: "+1 202 555 0122", parentPhoneConfirmed: true };
         const { data: { child } } = await request(`${shivirPath}/children`, {
           method: "POST", cookie: staff, json: registration, status: 201,
         });
@@ -108,18 +109,16 @@ test("pilot journey: demo login, child registration, interrupted save, and paren
           method: "PATCH", cookie: staff, json: { marks: [{ childId: child.id, status: "ayambil", expectedRevision: 0 }] }, status: 200,
         });
 
-        const { data: invitation } = await request(`${shivirPath}/children/${child.id}/parent-invitations`, {
-          method: "POST", cookie: staff, json: { parentEmail }, status: 201,
-        });
         await request("/auth/sign-out", { method: "POST", cookie: staff, status: 204 });
         await request(attendancePath, { cookie: staff, status: 401 });
 
         const parent = await signIn(parentEmail, "Sample Parent");
-        const history = `/parent${shivirPath}/children/${child.id}/history`;
+        const history = `/parent${shivirPath}/children/${child.id}/summary`;
         await request(history, { cookie: parent, status: 404 });
         await request(`${shivirPath}/children`, { method: "POST", cookie: parent, json: registration, status: 404 });
-        await request("/parent-invitations/claim", {
-          method: "POST", cookie: parent, json: { code: invitation.code }, status: 204,
+        const correct = await signIn("organizer@example.test", "Sample Organizer", true);
+        await request(`${shivirPath}/children/${child.id}/parent-phone`, {
+          method: "PATCH", cookie: correct, json: { parentPhone: "+1 202 555 0115", parentPhoneConfirmed: true }, status: 204,
         });
         const { data: { children } } = await request("/parent/children", { cookie: parent, status: 200 });
         assert.ok(children.some(({ childId }) => childId === child.id));

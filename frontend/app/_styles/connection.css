@@ -1,0 +1,41 @@
+/* One thin line at the very top while there is no internet. The page and everything that sticks to its top move down for it. */
+.net-strip { position: sticky; z-index: 9; top: var(--visible-top, 0px); display: grid; height: 0; flex: none; margin: 0; overflow: hidden; color: #ffffff; font-size: var(--text-small); font-weight: 600; line-height: 1.4; transition: height 240ms ease-out; }
+:root[data-net] { --strip: calc(2.1rem + env(safe-area-inset-top, 0px)); --net: linear-gradient(100deg, #8a1c5b, #6a1f8a); scroll-padding-top: calc(var(--bar, 3.5rem) + var(--strip) + 1rem); }
+:root[data-net="back"] { --net: linear-gradient(100deg, #0c6b3d, #0a6f61); }
+:root[data-net] .net-strip { height: var(--strip); background: var(--net); }
+.net-strip span { display: flex; min-width: 0; align-items: center; align-self: end; justify-content: center; gap: 0.45rem; height: 2.1rem; padding-inline: max(0.75rem, env(safe-area-inset-left, 0px)); overflow: hidden; white-space: nowrap; animation: net-in 260ms ease-out; }
+.net-strip svg { width: 1.1rem; height: 1.1rem; flex: none; }
+@keyframes net-in { from { opacity: 0; translate: 0 -0.5rem; } }
+@media (width < 24rem) { .net-strip { font-size: var(--text-small); } }
+:root[data-net] .app-bar { top: var(--strip); }
+:root[data-net] .group-list > [data-open] > .group-row:has(+ .group-panel) { top: calc(var(--strip) + var(--bar, 3.25rem)); }
+@media (width < 48rem) {
+  :root[data-net] .app-bar { padding-block-start: 0.4rem; }
+  :root[data-net] .companion:not([data-corner]) { top: calc(var(--visible-top, 0px) + var(--strip)); height: calc(var(--visible-height, 100dvh) - var(--strip)); }
+  :root[data-net] .companion-top { padding-block-start: 0.6rem; }
+}
+@media (min-width: 48rem) {
+  :root[data-net] .workspace-nav { top: calc(var(--strip) + var(--bar) + 1.25rem); height: calc(100dvh - var(--strip) - var(--bar) - 2.5rem); }
+  :root[data-net] .companion:not([data-corner]) { height: calc(100dvh - var(--strip) - var(--bar, 0rem) - 2.5rem); }
+  :root[data-net] .ask-corner .companion { height: min(42rem, calc(100dvh - var(--strip) - var(--bar, 0rem) - 2.25rem)); }
+  :root[data-net] .group-pane { top: calc(var(--strip) + 5.75rem); }
+}
+
+/* In place of something that could not be loaded */
+.could-not { display: grid; width: 100%; min-width: 0; justify-items: center; gap: 0.75rem; padding: 1.4rem 1rem; border-radius: var(--radius-lg); background: linear-gradient(170deg, var(--accent-soft), var(--surface-subtle)); color: var(--text); text-align: center; }
+.could-not-art { position: relative; display: grid; }
+.could-not-art .kamal { width: 6.5rem; }
+.could-not-art .kamal + .feature-icon { position: absolute; inset: auto -0.75rem -0.25rem auto; }
+.could-not > div:not(.form-actions) { display: grid; max-width: 27rem; gap: 0.25rem; }
+.could-not strong { font-family: var(--display); font-size: var(--text-normal); font-weight: 700; line-height: 1.35; }
+.could-not p { margin: 0; }
+.could-not .form-actions { justify-content: center; margin: 0; }
+.could-not button svg { width: 1.15rem; height: 1.15rem; }
+/* Beside other things on a page or in a card */
+.could-not[data-small] { grid-template-columns: auto minmax(0, 1fr); align-items: center; justify-items: start; gap: 0.6rem 0.85rem; padding: 0.85rem 1rem; text-align: start; }
+.could-not[data-small] strong { font-family: inherit; font-size: var(--text-normal); font-weight: 600; }
+.could-not[data-small] p { color: var(--muted); font-size: var(--text-small); }
+.could-not[data-small] .form-actions { grid-column: 2; }
+
+@media (prefers-reduced-motion: reduce) { .net-strip { transition: none; } .net-strip span { animation: none; } }
+:root[data-motion="calm"] .net-strip span { animation: none; }

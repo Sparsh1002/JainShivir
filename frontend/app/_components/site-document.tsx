@@ -1,18 +1,31 @@
-import type { Metadata } from "next";
+import "@fontsource/baloo-2/600.css";
+import "@fontsource/baloo-2/700.css";
+import "@fontsource/mukta/400.css";
+import "@fontsource/mukta/500.css";
+import "@fontsource/mukta/600.css";
+import type { Metadata, Viewport } from "next";
 import Image from "next/image";
 import type { ReactNode } from "react";
-import { ApiStatus } from "../api-status";
 import { interfaceMessages } from "../_i18n/interface-messages";
-import { languageOrder, languages, messages, type Locale } from "../_i18n/messages";
-import { Icon } from "./icon";
+import { languages, messages, type Locale } from "../_i18n/messages";
+import { AppFeel } from "./app-feel";
+import { AppSettings } from "./app-settings";
+import { deviceBootScript } from "./device-boot";
+import { AppShell } from "./install-app";
+import { KeyboardSpace } from "./keyboard-space";
+import { MadeBy } from "./made-by";
 import { Preferences } from "./preferences";
-import { ThemePicker } from "./theme-picker";
 import { themeBootScript } from "./theme-preference";
+import { Wordmark } from "./wordmark";
 import "../globals.css";
+
+// The page reaches behind a phone's rounded corners and gesture bar. The styles keep everything important clear of them.
+// On Android the page becomes shorter while the keyboard is open. keyboard.ts does the same for iPhones.
+export const siteViewport: Viewport = { viewportFit: "cover", interactiveWidget: "resizes-content" };
 
 export function siteMetadata(locale: Locale): Metadata {
   const { name, description } = messages[locale];
-  return { title: name, description, icons: { icon: { url: "/shivir-icon.svg", type: "image/svg+xml" } } };
+  return { title: name, description, manifest: "/app.webmanifest", appleWebApp: { capable: true, title: name }, icons: { icon: "/brand/icon-64.png", apple: "/brand/icon-180.png" } };
 }
 
 export function SiteDocument({ locale, children }: { locale: Locale; children: ReactNode }) {
@@ -24,43 +37,25 @@ export function SiteDocument({ locale, children }: { locale: Locale; children: R
     <html lang={currentLanguage.tag} suppressHydrationWarning>
       <head>
         <script id="shivir-theme-init" dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+        <script id="shivir-device-init" dangerouslySetInnerHTML={{ __html: deviceBootScript }} />
       </head>
       <body>
+        <AppFeel />
+        <KeyboardSpace />
+        <AppShell locale={locale} />
+        <div className="backdrop" aria-hidden="true" />
         <a className="skip-link" href="#main-content">{copy.skipToContent}</a>
+        {/* Before sign-in only. Once signed in, the Profile tab holds these settings. */}
         <header className="site-header">
           <div className="site-container header-inner">
             <a className="brand" href={currentLanguage.href}>
-              <span className="brand-mark" data-brand-symbol="ahimsa">
-                <Image src="/shivir-icon.svg" width={42} height={42} alt="" unoptimized />
+              <span className="brand-mark" data-brand-symbol="yuva-kamal">
+                <Image src="/brand/emblem.webp" width={336} height={336} alt="" unoptimized priority />
               </span>
-              <span>{copy.name}</span>
+              <Wordmark locale={locale} />
             </a>
-            <Preferences label={interfaceCopy.settings}>
-              <nav aria-labelledby="language-heading">
-                <p className="preference-label" id="language-heading">{copy.languageNavigation}</p>
-                <ul className="language-list">
-                  {languageOrder.map((language) => {
-                    const { href, tag, label } = languages[language];
-                    return (
-                      <li key={language}>
-                        <a
-                          href={href}
-                          hrefLang={tag}
-                          lang={tag}
-                          aria-current={language === locale ? "page" : undefined}
-                        >
-                          {label}
-                        </a>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </nav>
-              <ThemePicker copy={interfaceCopy.theme} />
-              <details className="diagnostics">
-                <summary><Icon name="tools" />{interfaceCopy.home.support}</summary>
-                <ApiStatus messages={copy.api} />
-              </details>
+            <Preferences label={interfaceCopy.settings} language={currentLanguage.label}>
+              <AppSettings locale={locale} />
             </Preferences>
           </div>
         </header>
@@ -69,8 +64,8 @@ export function SiteDocument({ locale, children }: { locale: Locale; children: R
         </main>
         <footer className="site-container site-footer">
           <div className="footer-inner">
-            <span>{copy.name}</span>
             <p>{interfaceCopy.home.footer}</p>
+            <MadeBy />
           </div>
         </footer>
       </body>

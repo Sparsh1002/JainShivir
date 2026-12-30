@@ -1,4 +1,6 @@
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
+import { limitAddresses } from "../limits.js";
+import { noteProblem } from "../logs/service.js";
 import type { StaffAccess } from "../staff-roles/service.js";
 import { calendarDateSchema, isAdultBirthDate } from "../calendar-date.js";
 import { normalizeAccountName, normalizeEmail, type AuthMode } from "./email.js";
@@ -6,8 +8,9 @@ import { normalizePhone } from "./phone.js";
 import { demoOtp, profileSeconds, sessionSeconds, signupNoticeVersion, type AuthService, type StartResult } from "./service.js";
 import { signupLocations, validateSignupProfile } from "./signup-profile.js";
 
-type AuthOptions = { auth: AuthService; webOrigins: string[]; staffAccess?: StaffAccess };
+type AuthOptions = { auth: AuthService; webOrigins: string[]; staffAccess?: StaffAccess; audited?: boolean };
 export const sessionCookieName = (mode: AuthMode) => mode === "email" ? "__Host-shivir_session" : "shivir_session";
+export const cookieOptionsFor = (mode: AuthMode) => ({ path: "/", httpOnly: true, sameSite: "strict", secure: mode === "email" }) as const;
 const uuid = "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$";
 const emailField = { type: "string", minLength: 1, maxLength: 254 };
 const phoneBody = { type: "object", required: ["phone"], properties: { phone: { type: "string", minLength: 1, maxLength: 32 } } };
@@ -24,7 +27,6 @@ type Registration = {
   phone?: string;
   birthDate: string;
   displayName: string;
-  invitationCode?: string;
   adultConfirmed: true;
   noticeVersion: string;
 };
@@ -43,19 +45,25 @@ function requireStrings(...fields: string[]) {
   };
 }
 
-export const authRoutes: FastifyPluginAsync<AuthOptions> = async (app, { auth, webOrigins, staffAccess }) => {
+export const authRoutes: FastifyPluginAsync<AuthOptions> = async (app, { auth, webOrigins, staffAccess, audited: webAudit }) => {
   const sessionCookie = sessionCookieName(auth.mode);
   const profileCookie = auth.mode === "email" ? "__Host-shivir_signup" : "shivir_signup";
-  const cookieOptions = { path: "/", httpOnly: true, sameSite: "strict", secure: auth.mode === "email" } as const;
+  const cookieOptions = cookieOptionsFor(auth.mode);
   const emailMode = auth.fixedDemoOtp ? "email" : auth.mode;
   const emailError = emailMode === "local" ? "demo_email_required" : "invalid_email";
 
-  function signIn(reply: FastifyReply, result: { token: string; invitationNotLinked: boolean }) {
-    reply.setCookie(sessionCookie, result.token, { ...cookieOptions, maxAge: sessionSeconds });
-    if (result.invitationNotLinked) return reply.send({ childLink: "not_linked" });
-    return reply.code(204).send();
+  // The activity log reads who made the request from here.
+  app.decorateRequest("viewer", null);
+  const remember = async (request: FastifyRequest, token: string | undefined) => {
+    if (webAudit) request.setDecorator("viewer", await auth.getSession(token));
+  };
+
+  async function signIn(request: FastifyRequest, reply: FastifyReply, result: { token: string }) {
+    await remember(request, result.token);
+    return reply.setCookie(sessionCookie, result.token, { ...cookieOptions, maxAge: sessionSeconds }).code(204).send();
   }
 
+  await limitAddresses(app);
   app.addHook("onRequest", async (request, reply) => {
     reply.header("Cache-Control", "no-store");
     if (request.method === "POST" && !webOrigins.includes(request.headers.origin ?? "")) {
@@ -64,9 +72,10 @@ export const authRoutes: FastifyPluginAsync<AuthOptions> = async (app, { auth, w
   });
 
   app.setErrorHandler((error, request, reply) => {
+    noteProblem(request, error);
     if (typeof error === "object" && error !== null && "statusCode" in error
       && typeof error.statusCode === "number" && error.statusCode >= 400 && error.statusCode < 500) {
-      return reply.code(error.statusCode).send({ error: "bad_request" });
+      return reply.code(error.statusCode).send({ error: error.statusCode === 429 ? "too_many_requests" : "bad_request" });
     }
     request.log.error("Authentication operation failed.");
     return reply.code(503).send({ error: "unavailable" });
@@ -118,6 +127,7 @@ export const authRoutes: FastifyPluginAsync<AuthOptions> = async (app, { auth, w
     if (!access.recentEmail) return reply.code(403).send({ error: "email_reauth_required" });
     const result = await auth.verify(request.body.challengeId, request.body.code, access.accountId);
     if (!result || !("linkedPhone" in result)) return reply.code(401).send({ error: "invalid_code" });
+    await remember(request, request.cookies[sessionCookie]);
     return reply.code(204).send();
   });
 
@@ -131,8 +141,7 @@ export const authRoutes: FastifyPluginAsync<AuthOptions> = async (app, { auth, w
         (request.body.email !== undefined && typeof request.body.email !== "string") ||
         (request.body.phone !== undefined && typeof request.body.phone !== "string") ||
         (request.body.birthDate !== undefined && typeof request.body.birthDate !== "string") ||
-        typeof request.body.displayName !== "string" ||
-        (request.body.invitationCode !== undefined && typeof request.body.invitationCode !== "string")) {
+        typeof request.body.displayName !== "string") {
         return reply.code(400).send({ error: "bad_request" });
       }
     },
@@ -145,7 +154,6 @@ export const authRoutes: FastifyPluginAsync<AuthOptions> = async (app, { auth, w
           phone: phoneBody.properties.phone,
           birthDate: calendarDateSchema,
           displayName: { type: "string", minLength: 1, maxLength: 120 },
-          invitationCode: { type: "string", maxLength: 80 },
           adultConfirmed: { const: true },
           noticeVersion: { const: signupNoticeVersion },
         },
@@ -166,36 +174,31 @@ export const authRoutes: FastifyPluginAsync<AuthOptions> = async (app, { auth, w
     const result = await auth.start(destination, {
       source: request.ip,
       channel: phone === undefined ? "email" : "phone",
-      registration: {
-        invitationCode: phone === undefined ? request.body.invitationCode?.trim() : undefined,
-        displayName, noticeVersion: request.body.noticeVersion, birthDate,
-      },
+      registration: { displayName, noticeVersion: request.body.noticeVersion, birthDate },
     });
     return sendOtpStart(reply, result);
   });
 
-  app.post<{ Body: { email?: string; phone?: string; invitationCode?: string } }>("/registration/contact/start", {
+  app.post<{ Body: { email?: string; phone?: string } }>("/registration/contact/start", {
     bodyLimit: 1024,
     preValidation: async (request, reply) => {
       const body = request.body;
       if (!body || (typeof body.email === "string") === (typeof body.phone === "string") ||
         (body.email !== undefined && typeof body.email !== "string") ||
-        (body.phone !== undefined && typeof body.phone !== "string") ||
-        (body.invitationCode !== undefined && typeof body.invitationCode !== "string")) {
+        (body.phone !== undefined && typeof body.phone !== "string")) {
         return reply.code(400).send({ error: "bad_request" });
       }
     },
     schema: {
-      body: { type: "object", properties: { email: emailField, phone: phoneBody.properties.phone, invitationCode: { type: "string", maxLength: 80 } } },
+      body: { type: "object", properties: { email: emailField, phone: phoneBody.properties.phone } },
     },
   }, async (request, reply) => {
-    const { email, phone, invitationCode } = request.body;
+    const { email, phone } = request.body;
     if (phone !== undefined && !auth.phoneEnabled) return reply.code(404).send({ error: "phone_unavailable" });
     const destination = phone !== undefined ? normalizePhone(phone) : normalizeEmail(email!, emailMode);
     if (!destination) return reply.code(400).send({ error: phone !== undefined ? "invalid_phone" : emailError });
     return sendOtpStart(reply, await auth.start(destination, {
-      source: request.ip, channel: phone === undefined ? "email" : "phone",
-      verifiedSignup: { invitationCode: phone === undefined ? invitationCode?.trim() : undefined },
+      source: request.ip, channel: phone === undefined ? "email" : "phone", verifiedSignup: true,
     }));
   });
 
@@ -220,7 +223,7 @@ export const authRoutes: FastifyPluginAsync<AuthOptions> = async (app, { auth, w
     if (!result) return reply.code(401).send({ error: "profile_verification_expired" });
     if (typeof result === "string") return reply.code(400).send({ error: result });
     reply.clearCookie(profileCookie, cookieOptions);
-    return signIn(reply, result);
+    return signIn(request, reply, result);
   });
 
   app.post<{ Body: { challengeId: string; code: string } }>("/otp/verify", {
@@ -234,7 +237,7 @@ export const authRoutes: FastifyPluginAsync<AuthOptions> = async (app, { auth, w
         .send({ next: "profile" });
     }
     if (!result || !("token" in result)) return reply.code(401).send({ error: "invalid_code" });
-    return signIn(reply, result);
+    return signIn(request, reply, result);
   });
 
   app.get("/session", async (request) => {
@@ -249,7 +252,14 @@ export const authRoutes: FastifyPluginAsync<AuthOptions> = async (app, { auth, w
     };
   });
 
+  app.post("/sign-out-others", async (request, reply) => {
+    await remember(request, request.cookies[sessionCookie]);
+    const signedOut = await auth.signOutOthers(request.cookies[sessionCookie]);
+    return signedOut === null ? reply.code(401).send({ error: "sign_in_required" }) : { signedOut };
+  });
+
   app.post("/sign-out", async (request, reply) => {
+    await remember(request, request.cookies[sessionCookie]);
     await auth.signOut(request.cookies[sessionCookie]);
     return reply.clearCookie(sessionCookie, cookieOptions).clearCookie(profileCookie, cookieOptions).code(204).send();
   });

@@ -1,0 +1,188 @@
+.overview,
+.overview-actions,
+.vows {
+  display: grid;
+  min-width: 0;
+  gap: 0.75rem;
+}
+
+.overview { gap: 1.75rem; }
+
+.overview-actions ul,
+.vows ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Coloured shortcuts. Every row fills the width, so no tile is left alone beside an empty space.
+   A phone has four to a row, or three when there are five or six. A wide screen has them all in one row. */
+.overview-actions { container-type: inline-size; }
+.overview-actions h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.overview-actions ul { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.overview-actions li { min-width: 0; flex: 1 1 22%; container-type: inline-size; }
+.overview-actions ul:has(> li:nth-child(5)):not(:has(> li:nth-child(7))) li { flex-basis: 30%; }
+@container (width < 20.4rem) {
+  .overview-actions li { flex-basis: 30%; }
+  .overview-actions ul:has(> li:nth-child(4):last-child) li,
+  .overview-actions ul:has(> li:nth-child(7):last-child) li:nth-child(n + 4) { flex-basis: 45%; }
+}
+@container (width >= 41rem) { .overview-actions ul { flex-wrap: nowrap; gap: 0.7rem; } }
+
+button.action-tile { display: flex; width: 100%; height: 100%; min-height: 5.9rem; flex-direction: column; justify-content: flex-start; gap: 0.4rem; padding: 0.7rem 0.15rem 0.55rem; border-radius: 1.25rem; background: var(--gloss), radial-gradient(5rem 4rem at 100% 0, color-mix(in srgb, var(--glow) 80%, transparent), transparent 75%), var(--fill); box-shadow: inset 0 1px 0 #ffffff80, 0 14px 22px -14px var(--cast); color: #ffffff; font-size: var(--text-small); font-weight: 600; line-height: 1.25; text-align: center; overflow-wrap: anywhere; }
+.action-tile .glass-icon { width: 2.8rem; height: 2.8rem; flex: none; border-radius: 1rem; }
+.action-tile .glass-icon svg { width: 1.6rem; height: 1.6rem; }
+/* These measure the tile itself. A wide tile is a low bar with the icon beside the word. */
+@container (width >= 8.75rem) {
+  button.action-tile { min-height: 3.75rem; flex-direction: row; justify-content: center; gap: 0.7rem; padding: 0.5rem 0.7rem; text-align: start; }
+  .action-tile .glass-icon { width: 2.6rem; height: 2.6rem; border-radius: 0.85rem; }
+}
+@container (8.75rem <= width < 9.75rem) { button.action-tile { gap: 0.5rem; padding-inline: 0.5rem; } }
+
+/* A quiet evening sky for the quietest thing in the app. */
+.samayik {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: radial-gradient(18rem 9rem at 100% 0, #ff7ab059, #ff7ab000 72%), linear-gradient(140deg, #5a1a7d, #8a1c84);
+  box-shadow: inset 0 1px 0 #ffffff40, 0 22px 40px -24px #34104fcc;
+  color: var(--hero-text);
+}
+
+.samayik::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background-image:
+    radial-gradient(circle, #ffffff 0 1px, #ffffff00 1.6px),
+    radial-gradient(circle, #ffd166 0 1.2px, #ffd16600 2px);
+  background-position: 0 0, 37px 51px;
+  background-size: 71px 83px, 113px 97px;
+  animation: twinkle 4s ease-in-out infinite alternate;
+  content: "";
+}
+
+@keyframes twinkle {
+  from { opacity: 0.15; }
+  to { opacity: 0.6; }
+}
+
+.samayik .ring { --ring-off: #ffffff2e; --ring-on: var(--hero-accent); }
+.samayik .calm-copy p { color: var(--hero-muted); }
+.samayik .ring-on { filter: drop-shadow(0 0 5px #ffd16699); }
+
+.ring { position: relative; display: grid; flex: none; place-items: center; }
+.ring > * { grid-area: 1 / 1; }
+.ring svg { width: 100%; overflow: visible; rotate: -90deg; }
+.ring circle { fill: none; stroke: var(--ring-off, var(--line)); stroke-width: 9; }
+.ring .ring-on { stroke: var(--ring-on, var(--accent)); transition: stroke-dasharray 220ms linear, stroke 200ms; }
+.ring p { font-family: var(--display); font-size: var(--text-heading); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+.ring[data-urgent="true"] { animation: urgent 0.7s ease-in-out infinite; }
+
+@keyframes urgent {
+  50% { transform: scale(1.08); }
+}
+
+/* The Navkar jaap and Samayik cards are a pair: every size and place is set here, once, for both.
+   Circle and figure, then the words, then two equal buttons. The sizes follow the width of the card itself. */
+.calm-card { display: grid; min-width: 0; container-type: inline-size; grid-template: "dial figure tools" minmax(96px, 1fr) "copy copy copy" auto "buttons buttons buttons" auto / auto auto minmax(0, 1fr); align-items: center; gap: 0.75rem min(1rem, 2.5vw); padding: min(1.1rem, 5.5vw); border-radius: 2rem; }
+.calm-card > :is(.ring, .jaap-bead) { width: min(6.75rem, 33cqw); grid-area: dial; }
+.calm-card > .sadhak { width: min(6.75rem, 33cqw); grid-area: figure; }
+.calm-card > .jaap-bead span { font-size: var(--text-heading); }
+.calm-copy { display: grid; min-width: 0; grid-area: copy; grid-template-columns: minmax(0, 1fr); gap: 0.1rem; }
+.calm-copy h2 { font-size: var(--text-heading); }
+.calm-copy p { font-size: var(--text-small); line-height: 1.35; }
+.calm-buttons { display: grid; min-width: 0; grid-area: buttons; grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.75rem), 1fr)); gap: 0.5rem; }
+.calm-card .calm-buttons button { min-height: 48px; gap: 0.4rem; padding: 0.4rem; font-size: var(--text-small); font-weight: 600; line-height: 1.25; }
+.calm-buttons svg { flex: none; }
+@container (width < 20rem) { .calm-card > .calm-buttons svg { display: none; } }
+.calm-tools { display: grid; grid-area: tools; justify-self: end; gap: 8px; }
+.calm-tools button.glass-chip { width: 44px; min-width: 0; height: 44px; min-height: 0; justify-content: center; padding: 0; }
+.calm-card :is(.sadhak-head, .sadhak-lift) { animation: none; }
+/* Very large text: the words keep room for three lines, so nothing moves when they change. */
+@media (width < 18rem) { .calm-copy p { min-height: 4.05em; } }
+
+/* Side by side on a tablet. On a wide screen one above the other, together as tall as the sadhana list beside them. */
+@media (min-width: 48rem) {
+  .overview:has(> .jaap + .samayik) { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1rem; }
+  .overview:has(> .jaap + .samayik) > * { grid-column: 1 / -1; }
+  .overview > .jaap:has(+ .samayik),
+  .overview > .jaap + .samayik { grid-column: auto; }
+}
+@media (min-width: 70rem) {
+  .calm-card { grid-template: "dial figure copy" minmax(0, 1fr) "dial figure tools" 44px "buttons buttons buttons" auto / auto auto minmax(0, 1fr); padding: 1.35rem; }
+  .calm-card > :is(.ring, .jaap-bead, .sadhak) { width: min(8.5rem, 31cqw); }
+  .calm-card > .calm-copy { align-self: start; }
+  .calm-tools { display: flex; justify-self: start; }
+  .overview:has(> .jaap + .samayik) { column-gap: 1.75rem; }
+  .overview:has(> .sadhana + .jaap + .samayik) { grid-template-rows: 1fr 1fr; }
+  .overview > .sadhana:has(+ .jaap + .samayik) { grid-row: span 2; }
+  .overview > .sadhana + .jaap + .samayik { grid-column: 2; }
+}
+
+/* A row of cards to swipe on a phone, all five side by side on a wide screen. */
+.vows ol {
+  display: grid;
+  grid-auto-columns: min(15rem, 74vw);
+  grid-auto-flow: column;
+  gap: 0.875rem;
+  margin-inline: calc(-1 * clamp(1rem, 3.2vw, 2rem));
+  padding: 0.25rem clamp(1rem, 3.2vw, 2rem) 1.25rem;
+  overflow-x: auto;
+  scroll-padding-inline: clamp(1rem, 3.2vw, 2rem);
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.vows li {
+  display: grid;
+  align-content: start;
+  gap: 0.35rem;
+  padding: 1.1rem;
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, transparent);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(160deg, var(--accent-soft), var(--surface) 85%);
+  box-shadow: var(--shadow);
+  scroll-snap-align: start;
+}
+
+.vows li { min-width: 0; overflow-wrap: break-word; }
+.vows li h3 { color: var(--accent); font-family: var(--display); font-size: var(--text-normal); font-weight: 700; }
+
+.vow-number {
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--gloss), var(--fill);
+  box-shadow: inset 0 1px 0 #ffffff80, 0 8px 16px -8px var(--cast);
+  color: #ffffff;
+  font-family: var(--display);
+  font-size: var(--text-normal);
+  font-weight: 700;
+  line-height: 1;
+}
+
+@media (min-width: 48rem) { .vows ol { margin-inline: 0; padding-inline: 0; } }
+
+@media (min-width: 70rem) {
+  .vows ol { grid-auto-columns: minmax(0, 1fr); margin-inline: 0; padding-inline: 0; }
+}
+
+/* Home is two short pages, so nobody scrolls past what they do not need. */
+.home-pages { display: grid; min-width: 0; gap: 1.25rem; }
+.overview[hidden] { display: none; }
+.home-tabs.segmented { width: min(100%, 30rem); justify-self: center; }
+.home-tabs button { display: flex; min-height: 48px; align-items: center; justify-content: center; gap: 0.5rem; font-weight: 600; }
+.home-tabs svg { width: 1.25rem; height: 1.25rem; flex: none; }
+
+/* On a wide screen the banner and the two page buttons share one row, in the same two columns as the cards below. */
+@media (min-width: 70rem) {
+  .workspace-anchor:not([hidden]):has(> .up-next):has(> .home-pages > .home-tabs) { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.75rem; }
+  .workspace-anchor > .up-next { grid-row: 1; }
+  .workspace-anchor > .up-next ~ .home-pages:has(> .home-tabs) { display: contents; }
+  .workspace-anchor > .up-next ~ .home-pages > .home-tabs { width: 100%; grid-row: 1; grid-column: 2; align-self: center; }
+  .workspace-anchor > .up-next ~ p,
+  .workspace-anchor > .up-next ~ .home-pages > .overview { grid-column: 1 / -1; }
+}

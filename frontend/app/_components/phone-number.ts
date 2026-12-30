@@ -1,4 +1,5 @@
-import { getCountries, getCountryCallingCode, parsePhoneNumberFromString, type CountryCode } from "libphonenumber-js/max";
+// The small number table is enough here, because the server checks every number against the full one.
+import { getCountries, getCountryCallingCode, parsePhoneNumberFromString, type CountryCode } from "libphonenumber-js/min";
 import type { Locale } from "../_i18n/messages";
 
 export type PhoneDraft = { country: CountryCode; number: string };
@@ -8,6 +9,9 @@ export function normalizeSignInPhone({ country, number }: PhoneDraft) {
   const parsed = parsePhoneNumberFromString(number.trim(), { defaultCountry: country, extract: false });
   return parsed?.country === country && !parsed.ext && parsed.isValid() ? parsed.number : null;
 }
+
+// With its country code and in groups, so that it can be read out and compared.
+export const showPhone = (number: string) => parsePhoneNumberFromString(number)?.formatInternational() ?? number;
 
 export function phoneDraftAfterInput(previous: PhoneDraft, number: string): PhoneDraft {
   if (number.trim().startsWith("+")) {

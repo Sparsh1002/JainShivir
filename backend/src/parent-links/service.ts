@@ -1,78 +1,54 @@
-import { createHash, randomBytes } from "node:crypto";
 import type { Pool } from "pg";
-import { attachParent, type LinkTarget } from "./attach.js";
-import { listChildHistory } from "./history.js";
+import { transaction } from "../transaction.js";
+import { childMonth, childSummary } from "./history.js";
+import { endOldLinks } from "./old-links.js";
 
-type LinkedChild = LinkTarget & { shivirName: string; displayName: string };
-const hashCode = (code: string) => createHash("sha256").update(code).digest();
+type LinkedChild = {
+  childId: string; shivirId: string; displayName: string; shivirName: string;
+  // Today's mark, so a parent of several children sees all of them at once.
+  today: "present" | "absent" | null;
+};
 
 export function createParentLinks(database: Pool) {
   return {
-    async issue(accountId: string, shivirId: string, childId: string, parentEmail: string) {
-      const code = randomBytes(32).toString("base64url");
-      const { rows } = await database.query<{ expiresAt: Date }>(`
-        WITH scope AS MATERIALIZED (
-          SELECT c.shivir_id, c.id
-          FROM children c
-          JOIN memberships m ON m.shivir_id = c.shivir_id
-          WHERE m.account_id = $1 AND m.role = 'organizer' AND c.shivir_id = $2 AND c.id = $3
-          FOR KEY SHARE OF c, m
-        )
-        INSERT INTO parent_invitations (code_hash, shivir_id, child_id, parent_email)
-        SELECT $4, shivir_id, id, $5 FROM scope
-        RETURNING expires_at AS "expiresAt"
-      `, [accountId, shivirId, childId, hashCode(code), parentEmail]);
-      return rows[0] ? { code, expiresAt: rows[0].expiresAt } : null;
-    },
-
-    async claim(accountId: string, code: string) {
-      const client = await database.connect();
-      try {
-        await client.query("BEGIN ISOLATION LEVEL READ COMMITTED");
-        const { rows: [claimed] } = await client.query<LinkTarget>(`
-          UPDATE parent_invitations i
-          SET claimed_at = clock_timestamp()
-          WHERE i.code_hash = $1
-            AND i.claimed_at IS NULL
-            AND i.expires_at > clock_timestamp()
-            AND EXISTS (
-              SELECT 1 FROM auth_email_identities e
-              WHERE e.email = i.parent_email AND e.account_id = $2 AND e.verified_at IS NOT NULL
-              FOR SHARE OF e
-            )
-          RETURNING i.shivir_id AS "shivirId", i.child_id AS "childId"
-        `, [hashCode(code), accountId]);
-
-        if (!claimed) {
-          await client.query("ROLLBACK");
-          return false;
-        }
-
-        await attachParent(client, accountId, claimed);
-        await client.query("COMMIT");
-        return true;
-      } catch (error) {
-        await client.query("ROLLBACK");
-        throw error;
-      } finally {
-        client.release();
-      }
-    },
-
+    // Also the person's own verified number, so the page can say which number was looked for when there is no child.
     async listLinked(accountId: string) {
-      const { rows } = await database.query<LinkedChild>(`
-        SELECT c.id AS "childId", s.id AS "shivirId", c.display_name AS "displayName", s.name AS "shivirName"
-        FROM effective_parent_child_links l
-        JOIN children c ON c.shivir_id = l.shivir_id AND c.id = l.child_id
-        JOIN shivirs s ON s.id = l.shivir_id
-        WHERE l.parent_account_id = $1
-        ORDER BY s.name, c.display_name, c.id
+      const { rows: [{ children, phone }] } = await database.query<{ children: LinkedChild[]; phone: string | null }>(`
+        SELECT (SELECT phone FROM auth_phone_identities WHERE account_id = $1) AS phone, COALESCE((
+          SELECT json_agg(json_build_object('childId', c.id, 'shivirId', s.id, 'displayName', c.display_name, 'shivirName', s.name, 'today', a.status)
+            ORDER BY s.archived_at IS NOT NULL, s.starts_on DESC NULLS LAST, s.name, s.id, c.display_name, c.id)
+          FROM effective_parent_child_links l
+          JOIN children c ON c.shivir_id = l.shivir_id AND c.id = l.child_id
+          JOIN shivirs s ON s.id = l.shivir_id
+          LEFT JOIN attendance_marks a ON a.shivir_id = c.shivir_id AND a.child_id = c.id AND a.event_date = (now() AT TIME ZONE 'Asia/Kolkata')::date
+          WHERE l.parent_account_id = $1
+        ), '[]'::json) AS children
       `, [accountId]);
-      return rows;
+      return { children, phone };
     },
 
-    history(accountId: string, shivirId: string, childId: string, before: string | null) {
-      return listChildHistory(database, accountId, shivirId, childId, before);
+    summary(accountId: string, shivirId: string, childId: string) {
+      return childSummary(database, accountId, shivirId, childId);
+    },
+
+    month(accountId: string, shivirId: string, childId: string, first: string) {
+      return childMonth(database, accountId, shivirId, childId, first);
+    },
+
+    // "This is not my child." Hidden for this account at once, and marked for staff. False when the child is not linked, or no longer is.
+    refuse(accountId: string, shivirId: string, childId: string) {
+      return transaction(database, async (client) => {
+        const { rowCount } = await client.query(`
+          INSERT INTO refused_child_links (shivir_id, child_id, account_id)
+          SELECT shivir_id, child_id, parent_account_id FROM effective_parent_child_links WHERE parent_account_id = $1 AND shivir_id = $2 AND child_id = $3
+          ON CONFLICT (shivir_id, child_id, account_id) DO NOTHING
+        `, [accountId, shivirId, childId]);
+        if (!rowCount) return false;
+        await client.query(
+          "UPDATE child_parent_phone_access SET parent_account_id = NULL WHERE shivir_id = $2 AND child_id = $3 AND parent_account_id = $1", [accountId, shivirId, childId]);
+        await endOldLinks(client, shivirId, childId, accountId);
+        return true;
+      });
     },
   };
 }

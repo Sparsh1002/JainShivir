@@ -1,0 +1,20 @@
+/* The form in Profile. Two choices fit beside each other on a phone. */
+.feedback-kinds { grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr)); gap: 0.6rem; }
+.feedback-kinds label { gap: 0.6rem; padding: 0.6rem; }
+.feedback-kinds .feature-icon { width: 2.35rem; height: 2.35rem; flex: none; }
+.feedback-kinds .row-text { min-width: 0; font-size: var(--text-small); line-height: 1.3; }
+.field-foot [data-over] { color: var(--notice-text); font-weight: 600; }
+.feedback-sent { margin: 0; }
+
+/* The list for main admins */
+.feedback-list { display: grid; width: 100%; margin: 0; padding: 0; list-style: none; }
+.feedback-list > li { display: flex; align-items: flex-start; gap: 0.75rem; padding-block: 1rem; }
+.feedback-list > li + li { border-top: 1px solid var(--line); }
+.feedback-list .feature-icon { width: 2.35rem; height: 2.35rem; flex: none; }
+.feedback-list li > div { display: grid; min-width: 0; flex: 1; gap: 0.35rem; }
+.feedback-list header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.75rem; }
+.feedback-list .card-badge:not([data-good]) { background: var(--accent-soft); }
+.feedback-list .feedback-text { overflow-wrap: anywhere; white-space: pre-wrap; }
+.feedback-list .form-actions { margin-block-start: 0.25rem; }
+.feedback-list .form-actions button { min-height: 44px; padding: 0.35rem 1rem; font-size: var(--text-small); }
+.feedback-list .form-actions .auth-link { padding-inline: 0; }

@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   attendanceBatch, attendanceDraftLocked, attendanceReducer, confirmsAttendanceBatch,
-  initialAttendanceState, isEventDate, selectedStatus, shivirToday,
+  initialAttendanceState, isEventDate, selectedStatus, shivirToday, tapChoices,
 } from "../app/_components/attendance-state.ts";
+import { groupQuery, keptGroup, rememberedGroup, rememberGroup } from "../app/_components/group-choice.ts";
 
 const first = { childId: "one", displayName: "Sample Child", status: null, revision: 0 };
 const second = { childId: "two", displayName: "Sample Child", status: "present", revision: 2 };
@@ -98,4 +99,31 @@ test("the shared draft flow preserves the Tap catalog when recording, correcting
     assert.equal(state.page.children[0].status, status);
     assert.deepEqual(state.page.catalog, catalog);
   }
+});
+
+test("a hidden Tap entry is offered only where it is already saved", () => {
+  const labels = { en: "A", hi: "अ", hinglish: "A" };
+  const catalog = [{ code: "upvas", labels, hidden: false }, { code: "own-1", labels, hidden: true }, { code: "ayambil", labels }];
+  const codes = (row) => tapChoices(catalog, row).map(({ code }) => code);
+  assert.deepEqual(codes(first), ["upvas", "ayambil"]);
+  assert.deepEqual(codes({ ...second, status: "own-1" }), ["upvas", "own-1", "ayambil"]);
+});
+
+test("the chosen group is remembered for each Shivir and forgotten when the group is gone", (t) => {
+  const store = new Map();
+  globalThis.localStorage = { getItem: (key) => store.get(key) ?? null, setItem: (key, value) => store.set(key, value), removeItem: (key) => store.delete(key) };
+  t.after(() => { delete globalThis.localStorage; });
+  rememberGroup("one", "bal");
+  assert.deepEqual([rememberedGroup("one"), rememberedGroup("two")], ["bal", ""]);
+  rememberGroup("one", "");
+  assert.equal(store.size, 0);
+
+  const groups = [{ id: "bal", name: "Bal" }];
+  assert.deepEqual([keptGroup("bal", groups), keptGroup("none", groups), keptGroup("old", groups)], ["bal", "none", ""]);
+  assert.deepEqual([keptGroup("none", []), keptGroup("bal", [])], ["", ""], "a Shivir without groups shows everyone");
+  assert.deepEqual([groupQuery(""), groupQuery("none")], ["", "&group=none"]);
+
+  globalThis.localStorage = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); }, removeItem() { throw new Error("blocked"); } };
+  rememberGroup("one", "bal");
+  assert.equal(rememberedGroup("one"), "bal", "still remembered while the app is open");
 });

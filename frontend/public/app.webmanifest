@@ -1,0 +1,42 @@
+{
+  "name": "जिनालय",
+  "short_name": "जिनालय",
+  "description": "स्वाध्याय, सामायिक, प्रश्नोत्तरी और शिविर, सब एक ऐप में।",
+  "lang": "hi",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "categories": ["education", "lifestyle"],
+  "screenshots": [
+    { "src": "/brand/screens/home.jpg", "sizes": "780x1688", "type": "image/jpeg", "form_factor": "narrow", "label": "होम" },
+    { "src": "/brand/screens/quiz.jpg", "sizes": "780x1688", "type": "image/jpeg", "form_factor": "narrow", "label": "लाइव प्रश्नोत्तरी" },
+    { "src": "/brand/screens/library.jpg", "sizes": "780x1688", "type": "image/jpeg", "form_factor": "narrow", "label": "पुस्तकालय" },
+    { "src": "/brand/screens/wide.jpg", "sizes": "1280x800", "type": "image/jpeg", "form_factor": "wide", "label": "कंप्यूटर पर होम" }
+  ],
+  "background_color": "#fffaf3",
+  "theme_color": "#d41c4e",
+  "shortcuts": [
+    { "name": "प्रश्नोत्तरी", "url": "/#quizzes", "icons": [{ "src": "/brand/icon-192.png", "sizes": "192x192" }] },
+    { "name": "धर्म पर प्रश्न पूछें", "url": "/#guide", "icons": [{ "src": "/brand/icon-192.png", "sizes": "192x192" }] },
+    { "name": "पुस्तकालय", "url": "/#library", "icons": [{ "src": "/brand/icon-192.png", "sizes": "192x192" }] }
+  ],
+  "icons": [
+    {
+      "src": "/brand/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/brand/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/brand/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

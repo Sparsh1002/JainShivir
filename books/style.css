@@ -1,0 +1,148 @@
+/* A small page, so the letters stay large when a phone shows one page across the screen. */
+@font-face { font-family: Tiro; src: url(fonts/TiroDevanagariHindi-Regular.ttf); }
+@font-face { font-family: Yatra; src: url(fonts/YatraOne-Regular.ttf); }
+@font-face { font-family: Mukta; src: url(fonts/Mukta-Medium.ttf); }
+@font-face { font-family: MuktaBold; src: url(fonts/Mukta-Bold.ttf); }
+@page { size: 118mm 180mm; margin: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; font-weight: 400; font-style: normal; font-synthesis: none; text-rendering: geometricPrecision; animation: none !important; transition: none !important; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { width: 118mm; color: #33203f; font: 13pt/1.66 Tiro; }
+ul, ol { list-style: none; }
+svg { display: block; width: 100%; overflow: visible; }
+strong { font-family: MuktaBold; }
+
+.page { --tone: #c2256e; --soft: #ffeaf3; --one: #ff86b6; --two: #a326c4; position: relative; display: flex; width: 118mm; height: 180mm; flex-direction: column; overflow: hidden; padding: 15mm 13mm 17mm; background: #fffdfa; break-after: page; }
+[data-tone="pink"] { --tone: #c2256e; --soft: #ffeaf3; --one: #ff7fb2; --two: #a326c4; }
+[data-tone="orange"] { --tone: #c2410c; --soft: #fff0e2; --one: #ffb03b; --two: #e0402f; }
+[data-tone="teal"] { --tone: #0b7a70; --soft: #e2f7f3; --one: #4fd1b5; --two: #0c7f8f; }
+[data-tone="green"] { --tone: #15803d; --soft: #e8f8e6; --one: #a5e36b; --two: #14915f; }
+[data-tone="violet"] { --tone: #5b35d0; --soft: #efeaff; --one: #a08bff; --two: #6231d8; }
+[data-tone="blue"] { --tone: #0b6aa8; --soft: #e4f4ff; --one: #63cdf5; --two: #2a72d4; }
+[data-tone="purple"] { --tone: #8a2bb8; --soft: #f7eaff; --one: #d28bff; --two: #8a35d6; }
+[data-tone="red"] { --tone: #be2340; --soft: #ffe9ec; --one: #ff8a6b; --two: #cf2360; }
+[data-tone="night"] { --tone: #6a2fb8; --soft: #f2eaff; --one: #8d5bf0; --two: #5a22a8; }
+[data-tone="rose"] { --tone: #c01f62; --soft: #ffe9f1; --one: #ff9ab8; --two: #d3216f; }
+[data-tone="gold"] { --tone: #a85a00; --soft: #fff4d9; --one: #ffc94d; --two: #e8702a; }
+
+.foot { position: absolute; inset: auto 13mm 7mm; display: flex; align-items: center; justify-content: space-between; color: #7a6a85; font: 8.4pt/1.4 Mukta; }
+.foot b { display: grid; min-width: 7.5mm; height: 7.5mm; place-items: center; border-radius: 50%; background: var(--soft); color: var(--tone); font: 9pt/1 MuktaBold; }
+
+/* Cover and title page */
+.cover, .opening { background: radial-gradient(90mm 70mm at 100% 0, #ffffff4d, #ffffff00 70%), linear-gradient(165deg, var(--one), var(--two)); color: #ffffff; text-align: center; }
+.cover { padding: 0; background: radial-gradient(100mm 80mm at 50% 34%, #ffe3a366, #ffe3a300 72%), linear-gradient(168deg, #ff9d4d, #e8387f 46%, #7a28c8); }
+.cover::before { position: absolute; inset: 5mm; border: 0.5mm solid #ffffff80; border-radius: 5mm; content: ""; }
+.cover .art { margin: 17mm 9mm 0; }
+.cover .above { margin-top: 1mm; color: #fff1cc; font: 11pt/1.4 Mukta; }
+.cover h1 { font: 38pt/1.25 Yatra; }
+.cover .line { font: 13pt/1.5 Mukta; }
+.cover .below { position: absolute; inset: auto 0 11mm; color: #fff1cc; font: 10pt/1.4 Mukta; }
+.title { align-items: center; padding-top: 34mm; text-align: center; }
+.title .mark { width: 24mm; margin-bottom: 8mm; }
+.title h1 { color: #c2256e; font: 33pt/1.3 Yatra; }
+.title .line { color: #5a3a6d; font: 13pt/1.5 Mukta; }
+.title hr { width: 26mm; margin: 8mm 0 7mm; border: 0; border-top: 0.5mm solid #f0a83c; }
+.title .house { margin-top: auto; color: #8a2bb8; font: 17pt/1.4 Yatra; }
+.title .year { color: #7a6a85; font: 9pt/1.5 Mukta; }
+
+/* Text pages */
+h2 { color: var(--tone); font: 19pt/1.35 Yatra; }
+section > p, .about > p, .back > p { margin-top: 2mm; text-align: justify; }
+section + section { margin-top: 5mm; }
+.about, .back { gap: 3mm; }
+.notice { padding: 4mm 5mm; border-radius: 4mm; background: #fff4d9; text-align: left !important; font: 11.4pt/1.62 Tiro; }
+.small { margin-top: auto !important; color: #7a6a85; font: 8.6pt/1.5 Mukta; text-align: left !important; }
+
+.think { margin-top: auto; padding: 4mm 5mm 4.500mm; border-radius: 4mm; background: var(--soft); }
+.think h3 { color: var(--tone); font: 12pt/1.3 Yatra; }
+.think p { font: 11.2pt/1.5 Tiro; }
+.think ol { display: grid; grid-template-columns: 1fr 1fr; gap: 1.500mm 4mm; margin-top: 2mm; }
+.think li { display: flex; gap: 2mm; font: 10pt/1.45 Mukta; }
+.think b { display: grid; width: 5mm; height: 5mm; flex: none; place-items: center; border-radius: 50%; background: #ffffff; color: var(--tone); font: 8.4pt/1 MuktaBold; }
+
+/* Contents */
+.contents { padding-inline: 11mm; }
+.contents ol { display: grid; margin-top: 3mm; gap: 1.100mm; }
+.contents a { display: grid; min-height: 10.200mm; grid-template-columns: 8mm 1fr auto; align-items: center; gap: 3mm; padding: 0.600mm 2.500mm; border-radius: 3mm; background: var(--soft); color: inherit; text-decoration: none; }
+.contents b { display: grid; width: 7.500mm; height: 7.500mm; place-items: center; border-radius: 50%; background: var(--tone); color: #ffffff; font: 10pt/1 MuktaBold; }
+.contents strong { display: block; font: 12.6pt/1.25 Yatra; }
+.contents small { display: block; color: #6b5a78; font: 9pt/1.35 Mukta; }
+.contents em { color: var(--tone); font: 11pt/1 MuktaBold; }
+
+/* The first page of a chapter */
+.opening { justify-content: flex-start; padding: 20mm 10mm 0; }
+.opening::before { position: absolute; width: 150mm; height: 150mm; inset: 74mm auto auto -16mm; border-radius: 50%; background: #ffffff1f; content: ""; }
+.opening .count { align-self: center; padding: 1mm 5mm; border-radius: 9mm; background: #ffffff38; font: 11pt/1.4 MuktaBold; }
+.opening h1 { margin-top: 4mm; font: 30pt/1.3 Yatra; }
+.opening .line { font: 12pt/1.5 Mukta; }
+.opening .art { position: relative; margin: auto 0 14mm; }
+
+/* A verse with its own page */
+.plate { align-items: center; padding: 16mm 13mm 16mm; background: radial-gradient(70mm 60mm at 50% 26%, var(--soft), #ffffff00 100%), #fffdfa; text-align: center; }
+.plate .art { width: 72mm; height: 65mm; }
+:is(.plate, .opening) .art > svg { overflow: hidden; border-radius: 6mm; }
+.corner { position: absolute; width: 17mm; }
+.corner.a { inset: 6mm auto auto 6mm; } .corner.b { inset: 6mm 6mm auto auto; transform: scaleX(-1); } .corner.c { inset: auto auto 6mm 6mm; transform: scaleY(-1); } .corner.d { inset: auto 6mm 6mm auto; transform: scale(-1); }
+.plate blockquote { margin-top: 5mm; color: var(--tone); font: 14.4pt/1.6 Tiro; }
+.plate .meaning { margin-top: 4mm; padding-top: 4mm; border-top: 0.300mm solid var(--one); font: 11.6pt/1.65 Tiro; }
+.plate .source { margin-top: 3mm; color: #6b5a78; font: 9pt/1.4 Mukta; }
+.plate .foot { inset-block-end: 9mm; justify-content: center; }
+.plate .foot span { display: none; }
+
+/* The Navkar */
+.mantra { align-items: center; background: radial-gradient(80mm 90mm at 50% 45%, #ffe3ef, #fffdfa 75%); text-align: center; }
+.nine { display: grid; margin-block: auto; justify-items: center; gap: 1.600mm; }
+.nine p { font: 18.5pt/1.5 Tiro; }
+.nine .fruit { color: #8a2bb8; font-size: 15pt; }
+.nine i { width: 12mm; margin: 2mm 0; }
+
+/* Small figures inside the text */
+.five, .six { display: grid; grid-template-columns: 1fr 1fr; gap: 2mm; margin-top: 4mm; }
+.five { grid-template-columns: 1fr; }
+:is(.five, .six) li { display: flex; align-items: center; gap: 3mm; padding: 1.200mm 2.500mm; border-radius: 3mm; background: var(--soft); font: 12pt/1.4 Mukta; }
+.six { gap: 1.200mm 2mm; margin-top: 3mm; }
+.six li { gap: 2mm; padding-block: 0.400mm; font-size: 10.4pt; }
+:is(.five, .six) b { display: grid; width: 6.500mm; height: 6.500mm; flex: none; place-items: center; border-radius: 50%; background: var(--tone); color: #ffffff; font: 9pt/1 MuktaBold; }
+.chips { display: flex; justify-content: space-between; margin-top: 4mm; }
+.chips li { padding: 1mm 3.200mm; border-radius: 9mm; background: var(--tone); color: #ffffff; font: 10.6pt/1.5 Mukta; }
+.petals { position: relative; width: 66mm; margin: 6mm auto 0; }
+.petals span { position: absolute; width: 24mm; color: #ffffff; font: 11.4pt/1.3 MuktaBold; text-align: center; }
+.petals .p0 { inset: 15.500mm auto auto 34.500mm; } .petals .p1 { inset: 43.500mm auto auto 34.500mm; } .petals .p2 { inset: 43.500mm auto auto 7.500mm; } .petals .p3 { inset: 15.500mm auto auto 7.500mm; }
+.bars { display: grid; gap: 2.400mm; margin-top: 6mm; }
+.bars li { display: grid; grid-template-columns: 18mm auto 1fr; align-items: center; gap: 2.500mm; font: 11.4pt/1.3 Mukta; }
+.bars i { height: 6.500mm; border-radius: 2mm; background: linear-gradient(90deg, var(--one), var(--two)); }
+.bars b { color: var(--tone); font-family: MuktaBold; }
+.vows { display: grid; grid-template-columns: repeat(5, 1fr); margin-top: 3mm; }
+.vows li { color: var(--tone); font: 10.4pt/1.4 MuktaBold; text-align: center; }
+.vows i { display: block; width: 10mm; margin: 0 auto 1mm; }
+.groups { display: grid; gap: 1.500mm; margin-top: 3mm; }
+.groups li { display: grid; grid-template-columns: 24mm 1fr auto; align-items: center; padding: 0.900mm 4mm; border-radius: 3mm; background: var(--soft); font: 11.4pt/1.4 Mukta; }
+.dots { display: flex; gap: 2mm; }
+.dots i { width: 5mm; height: 5mm; border-radius: 50%; background: linear-gradient(160deg, var(--one), var(--two)); }
+.groups b { color: var(--tone); font-family: MuktaBold; }
+.gems { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.500mm; margin-top: 4mm; }
+:is(.gems, .nine-grid) li { padding: 1.600mm 1mm; border-radius: 3mm; background: linear-gradient(160deg, var(--one), var(--two)); color: #ffffff; font: 13pt/1.3 MuktaBold; text-align: center; }
+:is(.gems, .nine-grid) small { display: block; font: 8.6pt/1.3 Mukta; }
+.nine-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2mm; margin-top: 4mm; }
+.nine-grid li { background: var(--soft); color: var(--tone); }
+.nine-grid li:last-child { background: linear-gradient(160deg, #ffc94d, #e8702a); color: #ffffff; }
+.gatis { position: relative; width: 48mm; margin: 6mm auto 0; }
+.gatis span { position: absolute; width: 18mm; color: var(--tone); font: 11pt/1.3 MuktaBold; text-align: center; }
+.gatis .g0 { inset: 2mm auto auto -15mm; } .gatis .g1 { inset: 2mm -15mm auto auto; } .gatis .g2 { inset: auto -15mm 2mm auto; } .gatis .g3 { inset: auto auto 2mm -15mm; }
+.sides { width: 84mm; margin: 5mm auto 0; }
+table { width: 100%; margin-top: 4mm; border-spacing: 0 1.500mm; }
+:is(td, th) { width: 50%; padding: 1mm 4mm; background: var(--soft); font: 12pt/1.5 Mukta; text-align: center; }
+th { background: none; color: var(--tone); font: 10.4pt/1.3 MuktaBold; }
+td:first-child { border-radius: 3mm 0 0 3mm; } td:last-child { border-radius: 0 3mm 3mm 0; color: var(--tone); font-family: MuktaBold; }
+.days { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2mm; margin-top: 5mm; }
+.days i { display: grid; height: 9.500mm; place-items: center; border-radius: 50%; background: var(--soft); color: var(--tone); font: 11pt/1 MuktaBold; }
+.days .final { background: linear-gradient(160deg, var(--one), var(--two)); color: #ffffff; }
+.days span { grid-column: 6 / -1; color: var(--tone); font: 9.6pt/1.3 MuktaBold; text-align: right; }
+
+.answers { display: grid; margin-top: 2mm; }
+.answers li { display: grid; grid-template-columns: 6.500mm 34mm 1fr; align-items: center; gap: 2mm; padding: 1.250mm 0; border-bottom: 0.200mm solid #e6dcea; font: 9.6pt/1.35 Mukta; }
+.answers b { display: grid; width: 5.600mm; height: 5.600mm; place-items: center; border-radius: 50%; background: var(--soft); color: var(--tone); font: 8.6pt/1 MuktaBold; }
+.answers em { color: var(--tone); }
+.sources { display: grid; gap: 2mm; }
+.sources li { padding-inline-start: 4mm; border-inline-start: 0.800mm solid var(--one); font: 10.4pt/1.5 Mukta; }
+.back .notice { margin-top: auto; }
+.bye { color: var(--tone); font: 17pt/1.4 Yatra !important; text-align: center !important; }

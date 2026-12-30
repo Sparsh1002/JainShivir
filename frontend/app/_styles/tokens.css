@@ -1,61 +1,105 @@
+/* Plum ink on a tinted white page. Every section brings its own vivid pair of colours. */
 :root {
   color-scheme: light;
-  --background: #f6f4ea;
-  --surface: #fffdf6;
-  --surface-subtle: #edf2e8;
-  --surface-hover: #e3ebe0;
-  --text: #252e27;
-  --muted: #536258;
-  --accent: #365a49;
-  --accent-hover: #284537;
-  --on-accent: #fffaf0;
-  --accent-soft: #e1ebdf;
-  --line: #d7dfd2;
-  --control-line: #758779;
-  --focus: #3e6c56;
-  --hero: #edf1e4;
-  --hero-depth: #d7e5d7;
-  --hero-text: #23392d;
-  --hero-muted: #3f584a;
-  --hero-accent: #75503a;
-  --hero-line: #a7b7a3;
-  --notice-bg: #fff0e3;
-  --notice-text: #773719;
-  --success-bg: #e8f5ee;
-  --success-text: #24543b;
-  --shadow: 0 2px 6px #243a2c0d, 0 12px 32px #243a2c0a;
-  --overlay-shadow: 0 12px 32px #243a2c26;
-  --radius-sm: 0.65rem;
-  --radius-md: 0.9rem;
-  --radius-lg: 1.2rem;
-  --shell: 69rem;
+  --background: #fcf8ff;
+  --surface: #ffffff;
+  --surface-subtle: #f7f1fc;
+  --surface-hover: #efe6f8;
+  --text: #24123a;
+  --muted: #635574;
+  --accent: #c22f0a;
+  --accent-soft: #ffe9e0;
+  --fill-from: #d63a0f;
+  --fill-to: #d41c4e;
+  --glow: #ffb02e;
+  --on-accent: #ffffff;
+  --line: #eae0f3;
+  --control-line: #8b7ba0;
+  --button-line: #d5c8e4;
+  --focus: #7a1fd0;
+  --hero: #5a1a7d;
+  --hero-text: #ffffff;
+  --hero-muted: #ead9f7;
+  --hero-accent: #ffd166;
+  --notice-bg: #ffe6ea;
+  --notice-text: #b0163a;
+  --success-bg: #dcf7e8;
+  --success-text: #0c6b3d;
+  --pattern: #a13bd0;
+  --pattern-strength: 0.05;
+  --shadow: inset 0 1px 0 #ffffff, 0 1px 2px #24123a0d, 0 10px 28px -14px #5a1a7d38;
+  --overlay-shadow: 0 18px 48px -8px #34104f47;
+  --gloss: linear-gradient(180deg, #ffffff42, #ffffff00 58%);
+  --sunrise:
+    radial-gradient(65% 42% at 100% 0, #ffb02ed9, #ffb02e00),
+    radial-gradient(70% 45% at 0 100%, #7a1fd0cc, #7a1fd000),
+    linear-gradient(165deg, #d63a0f, #d41c4e 48%, #a81a86);
+  --medal: linear-gradient(145deg, #fff6d2, #f3bd3a 32%, #fff1b8 52%, #d9920f 78%, #ffe28a);
+  --radius-sm: 0.875rem;
+  --radius-md: 1.125rem;
+  --radius-lg: 1.5rem;
+  --shell: 78rem;
+  /* The only three text sizes of the app. Difference comes from weight, colour, and space. test/text-sizes.test.mjs names the few exceptions. */
+  --text-small: 0.9375rem;
+  --text-normal: 1.0625rem;
+  --text-heading: 1.5rem;
+  --body: "Mukta", "Nirmala UI", "Noto Sans Devanagari", system-ui, sans-serif;
+  --display: "Baloo 2", "Mukta", "Nirmala UI", "Noto Sans Devanagari", system-ui, sans-serif;
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --background: #141d1b;
-  --surface: #1d2926;
-  --surface-subtle: #263631;
-  --surface-hover: #31453b;
-  --text: #f1f3ea;
-  --muted: #becbc0;
-  --accent: #ebcc91;
-  --accent-hover: #f9dfae;
-  --on-accent: #2e281a;
-  --accent-soft: #3b4130;
-  --line: #3b5046;
-  --control-line: #889f8e;
-  --focus: #f6d697;
-  --hero: #20352e;
-  --hero-depth: #294239;
-  --hero-text: #f0f3e7;
-  --hero-muted: #cadacf;
-  --hero-accent: #ebcc91;
-  --hero-line: #627d6b;
-  --notice-bg: #433722;
-  --notice-text: #ffdda9;
-  --success-bg: #20362e;
-  --success-text: #abe9c8;
-  --shadow: 0 2px 6px #00000014;
-  --overlay-shadow: 0 12px 32px #00000035;
+  --background: #1b0e2b;
+  --surface: #2a1a3d;
+  --surface-subtle: #34224b;
+  --surface-hover: #432d5e;
+  --text: #f8f1fd;
+  --muted: #c3b2d4;
+  --accent: #ff9d7a;
+  --accent-soft: #4a1a3c;
+  --line: #483363;
+  --control-line: #9482aa;
+  --button-line: #54406c;
+  --focus: #ffc857;
+  --notice-bg: #4d1828;
+  --notice-text: #ffb3c1;
+  --success-bg: #123a2a;
+  --success-text: #8ff0bd;
+  --pattern: #d79bff;
+  --pattern-strength: 0.045;
+  --shadow: inset 0 1px 0 #ffffff12, 0 12px 28px -14px #000000b3;
+  --overlay-shadow: 0 18px 48px #000000a6;
 }
+
+[data-tone="home"] { --fill-from: #d63a0f; --fill-to: #d41c4e; --glow: #ffb02e; --accent: #c22f0a; --accent-soft: #ffe9e0; }
+[data-tone="shivir"] { --fill-from: #12804a; --fill-to: #0a7b6d; --glow: #5df2a4; --accent: #0c7443; --accent-soft: #dcf7e8; }
+[data-tone="quizzes"] { --fill-from: #5540e6; --fill-to: #8a34d6; --glow: #ff9ad5; --accent: #5236d6; --accent-soft: #ebe8ff; }
+[data-tone="library"] { --fill-from: #1570d6; --fill-to: #0878a0; --glow: #5ee7ff; --accent: #0f62bd; --accent-soft: #e0f0ff; }
+[data-tone="family"] { --fill-from: #dc3056; --fill-to: #c02a80; --glow: #ffb8a8; --accent: #bd1c4e; --accent-soft: #ffe5ea; }
+[data-tone="staff"] { --fill-from: #0b7a80; --fill-to: #146fa8; --glow: #7df5e4; --accent: #086a70; --accent-soft: #d9f5f5; }
+[data-tone="guide"] { --fill-from: #8b2be2; --fill-to: #cf2277; --glow: #ffc247; --accent: #861fc4; --accent-soft: #f7e6ff; }
+
+:root[data-theme="dark"] [data-tone="home"] { --accent: #ff9d7a; --accent-soft: #4a1a3c; }
+:root[data-theme="dark"] [data-tone="shivir"] { --accent: #6be6ac; --accent-soft: #123a2a; }
+:root[data-theme="dark"] [data-tone="quizzes"] { --accent: #beb0ff; --accent-soft: #2f2862; }
+:root[data-theme="dark"] [data-tone="library"] { --accent: #86cdff; --accent-soft: #17384f; }
+:root[data-theme="dark"] [data-tone="family"] { --accent: #ff9fb4; --accent-soft: #4c1a44; }
+:root[data-theme="dark"] [data-tone="staff"] { --accent: #6fe0e0; --accent-soft: #113a3e; }
+:root[data-theme="dark"] [data-tone="guide"] { --accent: #e3a3ff; --accent-soft: #431f56; }
+
+/* Built again on every tone, because a gradient made at the root keeps the root's colours. */
+:root,
+[data-tone] {
+  --fill: linear-gradient(135deg, var(--fill-from), var(--fill-to));
+  --ledge: color-mix(in srgb, var(--fill-to) 70%, #1a0626);
+  --cast: color-mix(in srgb, var(--fill-from) 45%, transparent);
+  --card: linear-gradient(155deg, color-mix(in srgb, var(--surface) 86%, var(--glow)), var(--surface) 42%, color-mix(in srgb, var(--surface) 93%, var(--fill-from)));
+}
+
+/* On dark cards a gold or orange light would look brown. */
+:root:where([data-theme="dark"]),
+:where(:root[data-theme="dark"]) [data-tone] { --card: linear-gradient(155deg, color-mix(in srgb, var(--surface) 88%, var(--fill-to)), var(--surface) 42%, color-mix(in srgb, var(--surface) 93%, var(--fill-to))); }
+
+/* On a phone with its text at twice the size, small and normal text grow fully. A heading stops where its longest word still fits. */
+@media (width < 14rem) { :root { --text-heading: min(1.5rem, 10.6vw); } }

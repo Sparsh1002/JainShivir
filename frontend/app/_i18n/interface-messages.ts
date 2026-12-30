@@ -7,8 +7,6 @@ const en = {
   home: {
     headline: "A simpler Shivir day",
     intro: "Registration, attendance, and daily Tap in one place.",
-    workspace: "Your Shivir workspace",
-    support: "Connection tools",
     footer: "For Shivir families and organizers",
   },
 };
@@ -20,12 +18,11 @@ export const interfaceMessages: Record<Locale, typeof en> = {
   hi: {
     settings: "सेटिंग्स",
     childrenTool: "बच्चे",
-    theme: { appearance: "दिखावट", system: "डिवाइस के अनुसार", light: "हल्का", dark: "गहरा" },
+    theme: { appearance: "रंग", system: "फ़ोन के अनुसार", light: "उजला", dark: "गहरा" },
     home: {
       headline: "शिविर का हर दिन आसान",
       intro: "पंजीकरण, उपस्थिति और दैनिक तप, सब एक ही जगह।",
-      workspace: "आपका शिविर",
-      support: "कनेक्शन के विकल्प",
+
       footer: "शिविर के परिवारों और आयोजकों के लिए",
     },
   },
@@ -36,8 +33,6 @@ export const interfaceMessages: Record<Locale, typeof en> = {
     home: {
       headline: "Shivir ka har din aasaan",
       intro: "Registration, attendance aur daily Tap, sab ek jagah.",
-      workspace: "Aapka Shivir workspace",
-      support: "Connection tools",
       footer: "Shivir families aur organizers ke liye",
     },
   },

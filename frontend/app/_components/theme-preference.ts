@@ -1,6 +1,6 @@
 export const themeStorageKey = "shivir-theme";
 export const themeOptions = ["system", "light", "dark"] as const;
-export type ThemePreference = (typeof themeOptions)[number];
+type ThemePreference = (typeof themeOptions)[number];
 
 const systemQuery = "(prefers-color-scheme: dark)";
 const changeEvent = "shivir:theme";

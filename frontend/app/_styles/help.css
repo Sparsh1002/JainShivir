@@ -1,0 +1,136 @@
+/* Help, and the public privacy, terms, and delete-account pages. The help sheet is narrow even on a wide screen, so sizes follow the box and not the screen. */
+.help-center, .policy-article { container-type: inline-size; }
+
+/* A gold glow turns brown on dark plum, so dark cards here use the main colour of their tone. */
+:root[data-theme="dark"] :is(.help-center, .policy-article, .help-center [data-tone]) {
+  --card: linear-gradient(155deg, color-mix(in srgb, var(--surface) 86%, var(--fill-from)), var(--surface) 42%, color-mix(in srgb, var(--surface) 93%, var(--fill-from)));
+}
+
+.help-hero {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: clamp(1.1rem, 3.5vw, 2rem) clamp(1.1rem, 3.5vw, 2rem) 0;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: radial-gradient(45% 70% at 100% 0, color-mix(in srgb, var(--glow) 40%, transparent), transparent), var(--fill);
+  box-shadow: 0 14px 30px -18px var(--cast);
+  color: #ffffff;
+}
+
+.help-hero > div:first-child { display: grid; min-width: 0; max-width: 40rem; flex: 1; gap: 0.5rem; padding-block-end: clamp(1.1rem, 3.5vw, 2rem); }
+.help-hero :is(h1, h3) { margin: 0; font-family: var(--display); font-size: var(--text-heading); font-weight: 700; line-height: 1.2; }
+.help-hero .policy-version { font-size: var(--text-small); font-weight: 500; }
+.help-hero .search-field { flex: none; margin-block-start: 0.5rem; }
+.help-hero .search-field input { width: 100%; border-color: transparent; color: var(--text); }
+
+.help-figures { display: flex; min-width: 0; flex: 0 1 auto; align-items: flex-end; }
+.help-figures .sadhak { width: 9.5rem; min-width: 0; flex: 0 1 auto; }
+.help-figures .sadhak + .sadhak { margin-inline-start: -1.75rem; }
+
+@container (width < 46rem) {
+  .help-hero { display: grid; gap: 0; }
+  .help-hero > div:first-child { padding-block-end: 0.5rem; }
+  .help-figures { justify-content: center; }
+  .help-figures .sadhak { width: 6.5rem; }
+}
+
+/* Topics */
+.help-body { min-width: 0; scroll-margin-block-start: 5rem; }
+.help-center .help-body:focus-visible { outline: none; }
+.help-topics { display: flex; flex-wrap: wrap; margin: 0; padding: 0; gap: 0.75rem; list-style: none; }
+.help-topics li { display: grid; min-width: 0; flex: 1 1 min(100%, 16rem); }
+.help-topics button.link-row { width: 100%; min-height: 4.75rem; border-radius: var(--radius-lg); background: var(--card); box-shadow: var(--shadow); }
+.help-topics button.link-row:not(:disabled):hover { background: var(--accent-soft); }
+.help-topics .row-text { font-weight: 600; line-height: 1.35; }
+.help-topics small { display: block; color: var(--accent); font-weight: 500; }
+
+.help-answers { display: grid; gap: 0.75rem; }
+.help-answers > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
+.help-answers > header h3 { font-family: var(--display); font-size: var(--text-heading); font-weight: 700; }
+.help-answers > header button { min-height: 44px; padding: 0.4rem 1rem; font-size: var(--text-small); }
+.help-answers > header svg { width: 1.1rem; height: 1.1rem; }
+.help-answers .faq p { max-width: 46rem; color: var(--text); }
+
+.help-panel { display: grid; min-width: 0; gap: 0.75rem; padding: clamp(1rem, 3vw, 1.5rem); border-radius: var(--radius-lg); background: var(--card); box-shadow: var(--shadow); }
+.help-panel > h3 { color: var(--accent); font-family: var(--display); font-size: var(--text-heading); font-weight: 700; }
+.help-permissions { display: grid; margin: 0; padding: 0; gap: 0.9rem 1.25rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); list-style: none; }
+@container (width >= 46rem) { .help-permissions { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.help-permissions li { display: flex; min-width: 0; align-items: flex-start; gap: 0.75rem; }
+.help-permissions .feature-icon { width: 2.4rem; height: 2.4rem; }
+.help-permissions .feature-icon svg { width: 1.2rem; height: 1.2rem; }
+.help-permissions li > span:last-child { min-width: 0; color: var(--muted); }
+.help-permissions strong { display: block; color: var(--text); font-weight: 600; }
+.help-steps { display: grid; max-width: 46rem; margin: 0; padding-inline-start: 1.25rem; gap: 0.4rem; }
+.help-steps li::marker { color: var(--accent); }
+
+/* Policy pages */
+.policy-page { display: grid; min-width: 0; gap: 1rem; padding-block: 0.5rem 2rem; }
+.policy-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
+.policy-top .button { min-height: 44px; padding: 0.4rem 1rem; font-size: var(--text-small); }
+.policy-top .button svg { width: 1.1rem; height: 1.1rem; }
+.policy-top nav { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.policy-top nav a { display: inline-flex; min-height: 44px; align-items: center; padding-inline: 0.8rem; border-radius: 999px; color: var(--text); font-size: var(--text-small); font-weight: 500; text-decoration: none; }
+.policy-top nav a:hover { background: var(--surface-hover); }
+.policy-top nav a[aria-current] { background: var(--fill); color: #ffffff; font-weight: 600; }
+
+.policy-article { display: grid; min-width: 0; gap: 1rem; }
+.policy-columns-page { display: grid; min-width: 0; gap: 1rem; }
+.policy-contents { border-radius: var(--radius-lg); background: var(--card); box-shadow: var(--shadow); }
+.policy-contents summary { display: flex; min-height: 3.25rem; align-items: center; justify-content: space-between; padding: 0.5rem 1.1rem; font-weight: 600; cursor: pointer; list-style: none; }
+.policy-contents summary::-webkit-details-marker { display: none; }
+.policy-contents summary::after { width: 0.5rem; height: 0.5rem; margin-inline-end: 0.25rem; border: solid var(--accent); border-width: 0 2px 2px 0; transform: rotate(45deg); content: ""; }
+.policy-contents[open] summary::after { transform: rotate(225deg); }
+.policy-contents ol { display: grid; margin: 0; padding: 0 0.5rem 0.75rem; list-style: none; }
+.policy-contents a { display: flex; min-height: 44px; align-items: center; padding: 0.3rem 0.6rem; border-radius: var(--radius-sm); color: var(--text); font-size: var(--text-small); line-height: 1.35; text-decoration: none; }
+.policy-contents a:hover { background: var(--accent-soft); color: var(--accent); }
+
+.policy-text { display: grid; min-width: 0; gap: 1.75rem; padding: clamp(1.1rem, 3.5vw, 2.25rem); border-radius: var(--radius-lg); background: var(--card); box-shadow: var(--shadow); line-height: 1.7; }
+.policy-text > section { display: grid; min-width: 0; max-width: 46rem; gap: 0.7rem; }
+.policy-text :is(h2, h4) { margin: 0; color: var(--accent); font-family: var(--display); font-size: var(--text-heading); font-weight: 700; line-height: 1.3; outline: none; scroll-margin-block-start: 5.5rem; }
+.policy-text :is(ul, ol) { display: grid; margin: 0; padding-inline-start: 1.35rem; gap: 0.45rem; }
+.policy-text li::marker { color: var(--accent); font-weight: 600; }
+.policy-short { padding: 1rem 1.1rem; border-radius: var(--radius-md); background: var(--accent-soft); }
+.policy-text .policy-short ul { padding: 0; list-style: none; }
+.policy-short li { display: flex; gap: 0.6rem; }
+.policy-short svg { width: 1.2rem; height: 1.2rem; flex: none; margin-block-start: 0.3rem; color: var(--accent); }
+
+/* Two columns when there is room. On a phone, each name sits above its detail. */
+.policy-table { container-type: inline-size; }
+.policy-columns { display: none; }
+.policy-table dl { margin: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-md); }
+.policy-table dl > div { display: grid; padding: 0.7rem 0.9rem; gap: 0.1rem; }
+.policy-table dl > div + div { border-top: 1px solid var(--line); }
+.policy-table dl > div:nth-child(even) { background: color-mix(in srgb, var(--accent-soft) 45%, transparent); }
+.policy-table dt { font-weight: 600; line-height: 1.5; }
+.policy-table dd { margin: 0; color: var(--muted); line-height: 1.55; }
+@container (width >= 34rem) {
+  .policy-columns, .policy-table dl > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 1.25rem; }
+  .policy-columns { padding: 0 0.9rem 0.35rem; color: var(--accent); font-size: var(--text-small); font-weight: 600; }
+}
+
+.operator { font-style: normal; }
+.operator dl { display: grid; margin: 0; gap: 0.5rem; }
+.operator dl > div { display: grid; }
+.operator dt { color: var(--muted); font-size: var(--text-small); }
+.operator dd { margin: 0; font-weight: 500; }
+.operator a { color: var(--accent); }
+.operator-pending { display: flex; gap: 0.6rem; padding: 0.75rem 1rem; border-radius: var(--radius-sm); background: var(--accent-soft); font-size: var(--text-small); }
+.operator-pending svg { width: 1.25rem; height: 1.25rem; flex: none; margin-block-start: 0.15rem; color: var(--accent); }
+
+.policy-more { display: grid; gap: 0.6rem; }
+.policy-more a { text-decoration: none; }
+
+/* The contents list stays beside the text on a wide screen, always open. */
+@media (width >= 62rem) {
+  .policy-page .policy-columns-page { align-items: start; grid-template-columns: 17rem minmax(0, 1fr); }
+  .policy-page .policy-contents { position: sticky; top: 1rem; max-block-size: calc(100dvh - 2rem); overflow: auto; }
+  .policy-page .policy-contents a { min-height: 38px; }
+  @supports selector(::details-content) {
+    .policy-page .policy-contents::details-content { display: block; block-size: auto; content-visibility: visible; }
+    .policy-page .policy-contents summary { pointer-events: none; }
+    .policy-page .policy-contents summary::after { display: none; }
+  }
+}

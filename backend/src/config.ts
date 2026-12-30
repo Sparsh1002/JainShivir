@@ -32,3 +32,10 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env) {
     trustedProxies,
   };
 }
+
+// How long a leaderboard may be reused before it is counted again. 0 counts every time.
+export function readCacheSeconds(env: NodeJS.ProcessEnv) {
+  const seconds = Number(env.LEADERBOARD_CACHE_SECONDS ?? 30);
+  if (!Number.isInteger(seconds) || seconds < 0 || seconds > 3_600) throw new Error("LEADERBOARD_CACHE_SECONDS must be a whole number from 0 to 3600.");
+  return seconds;
+}

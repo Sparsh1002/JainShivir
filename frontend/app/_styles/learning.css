@@ -1,0 +1,296 @@
+/* Quizzes, library, and the lotus symbol. Quiz screens have three text sizes: 1.5rem, the page's own 1.0625rem, and 0.9375rem. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.field-row {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
+  align-items: end;
+  gap: 0.8rem;
+}
+
+.check-field,
+.option-row,
+.option-row label {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+:is(.check-field, .option-row label) input {
+  width: 1.3rem;
+  min-height: 1.3rem;
+  flex: none;
+  accent-color: var(--accent);
+}
+
+.option-row { width: 100%; }
+.option-row > input { min-width: 0; flex: 1; }
+
+.plain-fieldset {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  gap: 0.8rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+
+.join-card input { border-color: transparent; }
+
+.card-list {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.875rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Every row is full, whatever the number of cards: two in a row, or three on a wide screen. */
+@media (width >= 40rem) {
+  .card-list { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .card-list > li { grid-column: span 3; }
+}
+
+@media (40rem <= width < 72rem) {
+  .card-list > li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+
+@media (width >= 72rem) {
+  .card-list > li { grid-column: span 2; }
+  .card-list > li:only-child { grid-column: 1 / -1; }
+  /* Two are left over: they share the row. One is left over: the last four stand two and two. */
+  .card-list > li:nth-child(3n + 1):nth-last-child(2),
+  .card-list > li:nth-child(3n + 2):last-child,
+  .card-list > li:nth-child(3n + 1):nth-last-child(4),
+  .card-list > li:nth-child(3n + 1):nth-last-child(4) ~ li { grid-column: span 3; }
+}
+
+.learning-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+  padding: 1.1rem;
+  border: 1px solid color-mix(in srgb, var(--accent) 16%, transparent);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(170deg, var(--accent-soft), var(--surface) 7rem);
+  box-shadow: var(--shadow);
+  transition: transform 260ms var(--spring);
+}
+
+.card-top { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 0.75rem; margin-block-end: 0.25rem; }
+.learning-card :is(h3, h4) { margin: 0; font-family: var(--display); font-size: var(--text-normal); font-weight: 700; line-height: 1.3; }
+.learning-card p { color: var(--muted); font-size: var(--text-small); }
+.learning-card > :is(button, .form-actions) { margin-block-start: auto; }
+.learning-card > p:nth-last-child(2) { margin-block-end: 0.4rem; }
+
+
+.card-badge {
+  padding: 0.15rem 0.75rem;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--accent);
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+
+.card-badge[data-live]::before {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-inline-end: 0.4rem;
+  border-radius: 50%;
+  background: currentColor;
+  animation: beat 1.2s ease-in-out infinite;
+  content: "";
+}
+
+@keyframes beat {
+  50% { opacity: 0.3; transform: scale(0.7); }
+}
+
+.quiz-group { display: grid; width: 100%; gap: 0.6rem; }
+:is(.quiz-group, .quiz-report, .live-message, .live-recap, .standings, .builder, .ready-card) h3 { font-size: inherit; }
+.practice h3 { font-size: var(--text-heading); }
+.practice .reply-note { font-size: var(--text-small); }
+.quiz-group > h3 { font-weight: 500; }
+.code-input { height: 48px; padding-block: 0; font-size: var(--text-normal); font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: 0.2em; }
+
+.live-room { display: grid; gap: 1.1rem; }
+.live-room:fullscreen { align-content: center; overflow: auto; padding: 4vmin; border-radius: 0; background: var(--surface); font-size: var(--text-heading); }
+.live-stage { display: grid; width: 100%; min-width: 0; gap: 1.1rem; }
+
+.live-top {
+  display: flex;
+  width: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 1rem;
+}
+
+.live-lobby {
+  display: grid;
+  width: 100%;
+  justify-items: center;
+  gap: 0.5rem;
+  padding: 1.25rem 1rem;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(170deg, var(--accent-soft), var(--surface-subtle));
+  text-align: center;
+}
+
+.live-lobby .kamal { width: min(10rem, 48vw); }
+.live-lobby:has(.live-code) .kamal { width: 6rem; }
+.live-code { color: var(--accent); font-family: var(--display); font-size: var(--text-heading); font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 0.05em; line-height: 1.1; }
+/* A hall reads the code from far away, on a screen that shows nothing else. */
+.live-room:fullscreen .live-code { font-size: clamp(3rem, 14vw, 5.5rem); }
+
+.question-count { color: var(--accent); font-size: var(--text-small); font-weight: 600; }
+.ring[data-urgent="true"] { --ring-on: var(--notice-text); color: var(--notice-text); }
+
+.answer-grid {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(auto-fit, minmax(min(max(18rem, 34%), 100%), 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Four colours to tell the choices apart. Filled colour is kept for what was picked and what was right. */
+button.answer {
+  --edge: color-mix(in srgb, var(--accent) 38%, var(--surface));
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-height: 4rem;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 0.4rem 0.8rem;
+  padding: 0.7rem 0.9rem;
+  border: 2px solid var(--edge);
+  border-radius: var(--radius-md);
+  background: linear-gradient(180deg, var(--surface), var(--accent-soft)) border-box;
+  box-shadow: 0 4px 0 var(--edge);
+  color: var(--text);
+  text-align: start;
+  opacity: 1;
+}
+
+.answer-letter {
+  display: grid;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--gloss), var(--fill);
+  box-shadow: inset 0 1px 0 #ffffff80;
+  color: #ffffff;
+  font-family: var(--display);
+  font-size: var(--text-normal);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.answer-text { min-width: 0; flex: 1; font-weight: 500; }
+.answer-note { font-size: var(--text-small); font-weight: 500; }
+
+button.answer[data-state="correct"] { --fill: linear-gradient(135deg, #12804a, #0a7b6d); --ledge: #075247; --cast: #12804a73; animation: chosen 520ms var(--spring); }
+button.answer[data-state="wrong"] { --fill: linear-gradient(135deg, #d0203f, #b0163a); --ledge: #760c26; --cast: #b0163a73; animation: shake 420ms ease-in-out; }
+button.answer[data-state="picked"] { animation: chosen 380ms var(--spring); }
+
+button.answer:is([data-state="picked"], [data-state="correct"], [data-state="wrong"]) {
+  border-color: transparent;
+  background: var(--gloss) border-box, var(--fill) border-box;
+  box-shadow: inset 0 1px 0 #ffffff80, 0 4px 0 var(--ledge), 0 14px 22px -12px var(--cast);
+  color: #ffffff;
+}
+
+button.answer:is([data-state="picked"], [data-state="correct"], [data-state="wrong"]) .answer-letter { background: #ffffff38; }
+button.answer[data-state="other"] { border-color: var(--line); background: var(--surface-subtle); box-shadow: none; color: var(--muted); }
+button.answer[data-state="other"] .answer-letter { background: var(--button-line); box-shadow: none; color: var(--text); }
+
+@keyframes chosen {
+  0% { transform: scale(0.95); }
+  55% { transform: scale(1.03); }
+}
+
+@keyframes shake {
+  20%, 60% { transform: translateX(-0.4rem); }
+  40%, 80% { transform: translateX(0.4rem); }
+}
+
+.live-message { display: grid; gap: 0.5rem; }
+.live-verdict { font-family: var(--display); font-size: var(--text-heading); font-weight: 700; line-height: 1.3; }
+.explanation { padding: 0.9rem 1.1rem; border-radius: var(--radius-md); background: var(--accent-soft); white-space: pre-line; }
+
+.standings { display: grid; width: 100%; justify-items: start; gap: 0.6rem; }
+.standings > .kamal { width: 9rem; justify-self: center; }
+.standings ol,
+.review-list { display: grid; width: 100%; margin: 0; padding: 0; list-style: none; }
+.standings ol { gap: 0.5rem; }
+.review-list { gap: 1.75rem; }
+.review-list > li { display: grid; gap: 0.7rem; }
+.standings li { display: flex; align-items: center; gap: 0.8rem; padding: 0.55rem 1rem 0.55rem 0.6rem; border-radius: var(--radius-md); background: var(--surface-subtle); }
+.standings li > .avatar { width: 2.5rem; height: 2.5rem; font-size: var(--text-normal); }
+.standings li > span:not(.avatar) { display: grid; min-width: 2.25rem; height: 2.25rem; place-items: center; border-radius: 50%; background: var(--surface); font-family: var(--display); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+.standings li bdi { min-width: 0; flex: 1; font-weight: 500; }
+.standings li strong { font-family: var(--display); font-size: var(--text-normal); }
+.standings li:is([data-rank="1"], [data-rank="2"], [data-rank="3"]) > span:not(.avatar) { background: var(--gloss), var(--medal); box-shadow: inset 0 1px 0 #ffffffb3, 0 6px 12px -6px #1a062680; color: #2b1040; }
+.standings li[data-rank="1"] { --medal: linear-gradient(145deg, #ffe58a, #ffb62e); background: var(--accent-soft); }
+.standings li[data-rank="2"] { --medal: linear-gradient(145deg, #f3f1f8, #b9b3c9); }
+.standings li[data-rank="3"] { --medal: linear-gradient(145deg, #ffd3e4, #f47fb0); }
+.standings li[data-out="true"] bdi { color: var(--muted); }
+
+
+/* A lotus that opens and closes. Every petal turns around the same point at its base. */
+@property --open { syntax: "<number>"; inherits: true; initial-value: 0.8; }
+
+.kamal { --open: 0.8; --wide: 0.92; display: block; width: 100%; height: auto; overflow: visible; animation: kamal-breathe 5s ease-in-out infinite; transition: --open 700ms var(--spring); }
+.kamal[data-mood="think"] { --open: 0.4; --wide: 0.62; animation-duration: 1.8s; }
+.kamal[data-mood="happy"] { --open: 0.92; --wide: 1.06; animation-duration: 3.6s; }
+.kamal[data-mood="sad"] { --open: 0.3; --wide: 0.36; }
+.kamal-flower { transform-box: view-box; transform-origin: 90px 136px; animation: kamal-rise 5s ease-in-out infinite; }
+.kamal-petal { transform-box: view-box; transform-origin: 90px 134px; transform: rotate(calc(var(--turn) * var(--open))) scale(var(--size)); stroke: #b81f68; stroke-width: 1.2; stroke-linejoin: round; }
+.kamal-vein { fill: none; stroke: #ffffff99; stroke-width: 1.6; stroke-linecap: round; }
+.kamal-floor { fill: #1a062626; }
+.kamal-cover { fill: #8b2fc9; }
+.kamal-edge { fill: #e2cff2; }
+.kamal-page { stroke: #d3b8ec; stroke-width: 1.2; stroke-linejoin: round; }
+.kamal-lines { fill: none; stroke: #c9a4e8; stroke-width: 2.2; stroke-linecap: round; }
+.kamal-shade { fill: #5a1a7d2e; }
+.kamal-light { transform-box: fill-box; transform-origin: 50% 50%; animation: kamal-glow 3.4s ease-in-out infinite; }
+.kamal-fold { fill: none; stroke: #c9a4e8; stroke-width: 1.5; }
+.kamal-leaf { transform-box: view-box; transform-origin: 90px 140px; animation: kamal-leaf 7s ease-in-out infinite; }
+.kamal[data-mood="think"] .kamal-leaf { animation-duration: 1.6s; }
+.kamal[data-mood="sad"] .kamal-leaf { animation: none; }
+.kamal-spark { transform-box: fill-box; transform-origin: 50% 50%; fill: #ffc53d; animation: spark 2.6s ease-in-out infinite; }
+.kamal-spark + .kamal-spark { animation-delay: -1.3s; }
+
+@keyframes kamal-rise { 50% { transform: translateY(-3px); } }
+@keyframes kamal-glow { 0%, 100% { opacity: 0.55; transform: scale(0.94); } 50% { opacity: 1; transform: none; } }
+@keyframes kamal-breathe { 50% { --open: var(--wide); } }
+@keyframes kamal-leaf { 0%, 45% { transform: scaleX(1); } 80%, 100% { transform: scaleX(-1); } }
+@keyframes spark { 50% { opacity: 0.2; transform: scale(0.5) rotate(45deg); } }
+
+@media (forced-colors: active) {
+  button.answer:is([data-state="picked"], [data-state="correct"]) { outline: 3px solid Highlight; }
+  .ring .ring-on { stroke: Highlight; }
+}

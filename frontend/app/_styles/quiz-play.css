@@ -1,0 +1,85 @@
+/* The lobby, going out, the end of a quiz, and the maker's report. */
+
+/* The clock and the people share one line, so the rest of the lobby is in view on a phone. */
+.lobby-top { display: flex; width: 100%; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.8rem 1.1rem; border-radius: var(--radius-lg); background: var(--gloss), var(--fill); box-shadow: inset 0 1px 0 #ffffff66, 0 16px 28px -18px var(--cast); color: #ffffff; }
+.lobby-clock { display: grid; line-height: 1.2; }
+.lobby-top .lobby-clock small { color: #ffffff; font-size: var(--text-small); }
+.lobby-clock strong { font-family: var(--display); font-size: var(--text-heading); font-variant-numeric: tabular-nums; }
+.lobby-people { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; }
+.lobby-people > span { display: flex; }
+.lobby-people .avatar { width: 2.1rem; height: 2.1rem; box-shadow: 0 0 0 2px #ffffff; font-size: var(--text-small); animation: chosen 420ms var(--spring) backwards; }
+.lobby-people .avatar + .avatar { margin-inline-start: -0.55rem; }
+.lobby-people b { font-weight: 600; }
+.lobby-note { width: 100%; color: var(--muted); }
+
+.rule-chips { display: flex; width: 100%; min-width: 0; flex-wrap: wrap; gap: 0.45rem; margin: 0; padding: 0; list-style: none; }
+.rule-chips li { display: inline-flex; min-width: 0; align-items: center; gap: 0.4rem; padding: 0.4rem 0.8rem; border-radius: 1.25rem; background: var(--accent-soft); font-size: var(--text-small); font-weight: 500; line-height: 1.35; text-align: start; }
+.rule-chips svg { width: 1.1rem; height: 1.1rem; flex: none; color: var(--accent); }
+.ready-card .rule-chips { justify-content: center; }
+.ready-card .rule-chips li { background: var(--surface); }
+
+.warm-up { display: grid; width: 100%; min-width: 0; gap: 0.7rem; padding: 1rem; border-radius: var(--radius-lg); background: var(--card); box-shadow: var(--shadow); }
+:is(.warm-up, .hardest) h3 { display: flex; align-items: center; gap: 0.5rem; font-size: var(--text-normal); font-weight: 600; }
+:is(.warm-up, .hardest) h3 svg { width: 1.25rem; height: 1.25rem; flex: none; color: var(--accent); }
+.warm-up small { color: var(--muted); font-size: var(--text-small); }
+.warm-up [role="status"] { display: grid; justify-items: start; gap: 0.6rem; }
+.warm-up.warm-done { display: flex; align-items: center; font-weight: 600; }
+.warm-done svg { width: 1.25rem; height: 1.25rem; color: var(--accent); }
+
+.still-in { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.3rem 0.8rem; border-radius: 999px; background: var(--accent-soft); font-size: var(--text-small); font-weight: 600; font-variant-numeric: tabular-nums; }
+.still-in svg { width: 1.1rem; height: 1.1rem; color: var(--accent); }
+.still-in[data-few] { background: var(--gloss), var(--fill); color: #ffffff; }
+.still-in[data-few] svg { color: #ffffff; }
+.double-badge { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.8rem; border-radius: 999px; background: linear-gradient(145deg, #ffe58a, #ffb62e); color: #2b1040; font-size: var(--text-small); font-weight: 600; animation: chosen 620ms var(--spring); }
+.double-badge svg { width: 1.1rem; height: 1.1rem; }
+.live-verdict strong[data-less] { background: linear-gradient(135deg, #d0203f, #b0163a); }
+
+/* Going out is a rest, not a punishment. */
+.reached { display: flex; width: 100%; align-items: center; gap: 1rem; padding: 0.9rem 1.1rem; border-radius: var(--radius-lg); background: linear-gradient(120deg, var(--accent-soft), var(--surface)); box-shadow: var(--shadow); animation: settle 700ms ease-out backwards; }
+.reached .kamal { width: min(4.5rem, 25vw); flex: none; }
+.reached p { display: grid; min-width: 0; gap: 0.15rem; }
+.reached strong { font-family: var(--display); font-size: var(--text-heading); line-height: 1.3; }
+@keyframes settle { from { opacity: 0; transform: translateY(0.75rem); } }
+
+.shared-lotus { display: flex; width: 100%; align-items: center; gap: 1rem; padding: 0.75rem 1.1rem; border-radius: var(--radius-lg); background: var(--accent-soft); }
+.shared-lotus .kamal { --open: var(--bloom); --wide: var(--bloom); width: min(6rem, 25vw); flex: none; animation: none; transition: --open 1.6s ease-out; }
+.shared-lotus p { display: grid; min-width: 0; }
+.shared-lotus strong { font-weight: 600; }
+.shared-lotus small { color: var(--muted); font-size: var(--text-small); font-variant-numeric: tabular-nums; }
+
+.end-facts { display: flex; width: 100%; min-width: 0; flex-wrap: wrap; gap: 0.5rem; margin: 0; text-align: start; }
+.end-facts > div { display: grid; min-width: 0; flex: 1 1 min(7rem, 100%); align-content: space-between; gap: 0.1rem; padding: 0.65rem 0.8rem; border-radius: var(--radius-md); background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--line); }
+.end-facts dt { display: flex; align-items: center; gap: 0.35rem; font-size: var(--text-small); line-height: 1.3; }
+.end-facts svg { width: 1.05rem; height: 1.05rem; flex: none; color: var(--accent); }
+.end-facts dd { margin: 0; font-family: var(--display); font-size: var(--text-heading); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.end-facts [data-kind="right"] svg { color: #12804a; }
+.end-facts [data-kind="wrong"] svg { color: #d0203f; }
+.end-facts [data-kind="streak"] svg { color: #e8590c; }
+:root[data-theme="dark"] .end-facts [data-kind="right"] svg { color: #5fe0a4; }
+:root[data-theme="dark"] .end-facts [data-kind="wrong"] svg { color: #ff8fa3; }
+
+.hardest { display: grid; width: 100%; min-width: 0; gap: 0.6rem; padding: 1rem; border-radius: var(--radius-lg); background: var(--card); box-shadow: var(--shadow); text-align: start; }
+.hardest small { color: var(--muted); font-size: var(--text-small); }
+.own-result[data-plain] { grid-template-columns: minmax(0, 1fr); }
+
+.question-clock[data-long] .ring p { font-size: var(--text-normal); }
+
+.code-chip { min-height: 44px; margin-block-start: 0.35rem; gap: 0.5rem; padding: 0.25rem 0.9rem; border-radius: 999px; background: var(--accent-soft); box-shadow: none; color: var(--accent); }
+.code-chip bdi { font-family: var(--display); font-weight: 700; letter-spacing: 0.12em; }
+.code-chip svg { width: 1.1rem; height: 1.1rem; }
+.staff-list .code-chip small { color: inherit; }
+
+.quiz-report { display: grid; width: 100%; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 1rem; }
+.quiz-report h4 { font-weight: 600; }
+.quiz-report .report-card { width: 100%; min-width: 0; padding: 1rem; border-radius: var(--radius-lg); background: var(--card); box-shadow: var(--shadow); }
+.quiz-report .report-card figure { margin: 0; }
+.quiz-report .report-card :is(ol, ul) { margin: 0; padding: 0; list-style: none; }
+.missing-people { width: 100%; }
+.missing-people summary { display: flex; align-items: center; gap: 0.5rem; }
+.missing-people summary svg { width: 1.25rem; height: 1.25rem; flex: none; }
+.missing-people ul { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.6rem 0 0; padding: 0; list-style: none; }
+.missing-people li { padding: 0.35rem 0.8rem; border-radius: 999px; background: var(--surface); }
+
+@media (forced-colors: active) {
+  :is(.still-in, .double-badge, .rule-chips li, .end-facts > div) { outline: 1px solid CanvasText; }
+}

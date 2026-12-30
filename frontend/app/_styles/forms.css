@@ -1,62 +1,102 @@
+/* Glossy and slightly raised. A press pushes the button down, and light sweeps across it now and then. */
 button,
 .button {
+  position: relative;
   display: inline-flex;
   min-width: 48px;
   min-height: 48px;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  padding: 0.55rem 0.95rem;
-  border: 1px solid transparent;
+  padding: 0.6rem 1.35rem;
+  border: 0;
   border-radius: var(--radius-sm);
-  background: var(--accent);
+  background: var(--gloss), var(--fill);
+  box-shadow: inset 0 1px 0 #ffffff80, 0 4px 0 var(--ledge), 0 14px 22px -12px var(--cast);
   color: var(--on-accent);
-  font-weight: 680;
+  font-weight: 600;
   text-align: center;
   text-decoration: none;
   cursor: pointer;
+  transition: transform 140ms var(--spring), box-shadow 140ms, filter 160ms, background-color 160ms, color 160ms;
+  -webkit-tap-highlight-color: transparent;
 }
 
-button:not(:disabled):hover,
-.button:hover {
-  background: var(--accent-hover);
+:is(button, .button):not(.secondary, .auth-link, .nav-item, .link-row, .answer, .tool-tab, .round-button, .glass-chip, .step-button, .question-toggle, .book-open, .reading-card, .segmented *, .language-switch *) { overflow: hidden; }
+
+:is(button, .button):not(.secondary, .auth-link, .nav-item, .link-row, .answer, .tool-tab, .round-button, .glass-chip, .step-button, .question-toggle, .book-open, .reading-card, .segmented *, .language-switch *, :disabled)::after {
+  position: absolute;
+  inset: -20% auto -20% 0;
+  width: 45%;
+  background: linear-gradient(100deg, #ffffff00, #ffffff73 50%, #ffffff00);
+  transform: translateX(-160%) skewX(-18deg);
+  animation: shine 5.5s ease-in-out infinite;
+  pointer-events: none;
+  content: "";
+}
+
+@keyframes shine {
+  0%, 62% { transform: translateX(-160%) skewX(-18deg); }
+  84%, 100% { transform: translateX(330%) skewX(-18deg); }
+}
+
+:is(button:not(:disabled), .button):hover { filter: brightness(1.07); }
+
+:is(button:not(:disabled), .button):active {
+  transform: translateY(3px) scale(0.985);
+  box-shadow: inset 0 1px 0 #ffffff66, 0 1px 0 var(--ledge);
 }
 
 button:disabled {
-  opacity: 0.65;
+  opacity: 0.55;
   cursor: default;
 }
 
+/* Gold is for the one main action on a coloured card. */
+button.gold {
+  --ledge: #c97a00;
+  --cast: #ffb62e80;
+  background: linear-gradient(180deg, #ffffff8c, #ffffff00 50%), linear-gradient(135deg, #ffdf7e, #ffb02e);
+  color: #34104f;
+}
+
+:root[data-theme="dark"] button.gold:disabled { --ledge: var(--button-line); --cast: transparent; opacity: 1; background: var(--surface-subtle); color: var(--muted); }
+
 .secondary {
-  border-color: var(--line);
+  --ledge: var(--button-line);
   background: var(--surface);
+  box-shadow: inset 0 0 0 1.5px var(--button-line), 0 3px 0 var(--button-line);
   color: var(--text);
+  font-weight: 500;
 }
 
-button.secondary:not(:disabled):hover,
-.button.secondary:hover {
-  background: var(--surface-hover);
-}
-
+:is(button.secondary:not(:disabled), .button.secondary):hover { background: var(--surface-subtle); filter: none; }
+:is(button.secondary:not(:disabled), .button.secondary):active { box-shadow: inset 0 0 0 1.5px var(--button-line), 0 0 0 var(--button-line); }
 input,
-select {
+select,
+textarea {
   min-width: 0;
   width: 100%;
   min-height: 48px;
-  padding: 0.55rem 0.7rem;
-  border: 1px solid var(--control-line);
+  padding: 0.55rem 0.875rem;
+  border: 1.5px solid var(--control-line);
   border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--text);
+  transition: border-color 160ms, box-shadow 160ms;
 }
+
+:is(input, select, textarea):focus { border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent); }
+
+textarea { resize: vertical; }
 
 input:user-invalid {
   border-color: var(--notice-text);
 }
 
 label {
-  font-size: 0.9rem;
-  font-weight: 680;
+  font-size: var(--text-small);
+  font-weight: 500;
 }
 
 .form-field {
@@ -81,11 +121,14 @@ label {
   justify-items: start;
   gap: 1rem;
   padding: clamp(1rem, 2.6vw, 1.75rem);
-  border: 1px solid var(--line);
+  border: 0;
   border-radius: var(--radius-lg);
-  background: var(--surface);
+  background: var(--card);
   box-shadow: var(--shadow);
 }
+
+/* A section whose own items are cards sits straight on the page. */
+.staff-registration.section-plain { padding: 0; background: none; box-shadow: none; }
 
 .sign-in {
   display: flex;
@@ -102,13 +145,10 @@ label {
 }
 
 .sign-in h1 {
-  font-size: clamp(1.9rem, 3.6vw, 2.65rem);
-  letter-spacing: -0.035em;
-  line-height: 1.18;
-}
-
-html[lang="hi"] .sign-in h1 {
-  letter-spacing: normal;
+  font-family: var(--display);
+  font-size: var(--text-heading);
+  font-weight: 700;
+  line-height: 1.2;
 }
 
 .entry-heading {
@@ -120,8 +160,8 @@ html[lang="hi"] .sign-in h1 {
 }
 
 .auth-step {
-  font-size: 0.82rem;
-  font-weight: 680;
+  font-size: var(--text-small);
+  font-weight: 500;
 }
 
 .demo-badge {
@@ -129,15 +169,15 @@ html[lang="hi"] .sign-in h1 {
   border-radius: 999px;
   background: var(--surface-subtle);
   color: var(--muted);
-  font-size: 0.8rem;
-  font-weight: 680;
+  font-size: var(--text-small);
+  font-weight: 500;
 }
 
 .auth-methods {
   min-inline-size: 0;
   margin-block: 0;
-  padding: 0.18rem;
-  border: 1px solid var(--line);
+  padding: 0.25rem;
+  border: 0;
   border-radius: var(--radius-md);
   background: var(--surface-subtle);
 }
@@ -164,33 +204,29 @@ html[lang="hi"] .sign-in h1 {
   justify-content: center;
   gap: 0.4rem;
   padding: 0.35rem;
-  border: 1px solid transparent;
   border-radius: var(--radius-sm);
   color: var(--muted);
   cursor: pointer;
 }
 
 .auth-method-options label:has(input:checked) {
-  border-color: var(--control-line);
-  background: var(--surface);
-  color: var(--accent);
-  box-shadow: var(--shadow);
+  background: var(--gloss), var(--fill);
+  box-shadow: inset 0 1px 0 #ffffff66, 0 6px 14px -8px var(--cast);
+  color: var(--on-accent);
 }
 
-.auth-method-options input {
-  width: 1rem;
-  height: 1rem;
-  min-height: 0;
-  flex: none;
-  margin: 0;
-  padding: 0;
-  accent-color: var(--accent);
+.auth-method-options label:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .auth-hint {
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--text-small);
 }
+
+.auth-help { margin-inline-start: auto; }
+.auth-help svg { width: 1.15rem; height: 1.15rem; }
 
 .auth-footer {
   display: flex;
@@ -206,38 +242,31 @@ html[lang="hi"] .sign-in h1 {
   max-width: 38rem;
 }
 
+/* One field with the country code inside it. The code takes the width it needs, so nothing overlaps at any text size. */
 .phone-number-row {
   display: grid;
-  grid-template-columns: 5rem minmax(0, 1fr);
-  gap: 0.45rem;
+  grid-template-columns: auto minmax(0, 1fr);
+  border: 1.5px solid var(--control-line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  transition: border-color 160ms, box-shadow 160ms;
 }
+
+.phone-number-row:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent); }
+.phone-number-row:has([aria-invalid="true"]) { border-color: var(--notice-text); }
+.phone-number-row input { border: 0; background: none; box-shadow: none; outline: none; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
 
 .phone-country {
   position: relative;
   display: flex;
-  min-width: 0;
   min-height: 48px;
   align-items: center;
-  justify-content: center;
-  border: 1px solid var(--control-line);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
+  padding-inline: 0.875rem 0.75rem;
+  border-inline-end: 1.5px solid var(--line);
+  white-space: nowrap;
 }
 
-.phone-country select {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.phone-country:focus-within {
-  outline: 2px solid var(--focus);
-  outline-offset: 3px;
-}
+.phone-country:focus-within { border-radius: var(--radius-sm); outline: 2px solid var(--focus); outline-offset: -4px; }
 
 .phone-country-display {
   display: inline-flex;
@@ -284,13 +313,13 @@ html[lang="hi"] .sign-in h1 {
 button.auth-link {
   justify-content: flex-start;
   padding-inline: 0.15rem;
-  background: transparent;
+  background: none;
+  box-shadow: none;
   color: var(--accent);
 }
 
-button.auth-link:not(:disabled):hover {
-  background: var(--surface-subtle);
-}
+button.auth-link:not(:disabled):hover { background: var(--accent-soft); }
+button.auth-link:not(:disabled):active { box-shadow: none; }
 
 .auth-policy {
   display: grid;
@@ -325,23 +354,16 @@ button.auth-link:not(:disabled):hover {
   border-radius: var(--radius-sm);
   background: var(--surface-subtle);
   color: var(--text);
-  font-size: 0.78rem;
+  font-size: var(--text-small);
 }
 
 .otp-wait bdi {
   font-variant-numeric: tabular-nums;
-  font-weight: 680;
-}
-
-.account-heading {
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
+  font-weight: 500;
 }
 
 .sign-in p,
-.staff-registration small,
-.staff-feedback {
+.staff-registration small {
   color: var(--muted);
 }
 
@@ -379,9 +401,8 @@ button.auth-link:not(:disabled):hover {
 .account-disclosure {
   width: 100%;
   min-width: 0;
-  padding-inline: 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  padding-inline: 1rem;
+  border-radius: var(--radius-md);
   background: var(--surface-subtle);
 }
 
@@ -389,7 +410,7 @@ button.auth-link:not(:disabled):hover {
   min-height: 48px;
   padding-block: 0.75rem;
   color: var(--text);
-  font-weight: 650;
+  font-weight: 500;
   cursor: pointer;
 }
 
@@ -414,12 +435,6 @@ button.auth-link:not(:disabled):hover {
   accent-color: var(--accent);
 }
 
-@media (max-width: 51.99rem), (max-height: 35.99rem) {
-  .sign-in {
-    padding: clamp(0.8rem, 2.8vw, 1.25rem);
-  }
-}
-
 @media (max-height: 34rem) {
   .sign-in {
     gap: 0.65rem;
@@ -432,9 +447,8 @@ button.auth-link:not(:disabled):hover {
   letter-spacing: 0.12em;
 }
 
-.sign-in [role="alert"],
-.staff-registration [role="alert"],
-.staff-feedback[role="alert"],
+.sign-in [role="alert"]:not(.could-not),
+.staff-registration [role="alert"]:not(.could-not),
 .inline-notice,
 .success-message {
   width: 100%;
@@ -458,33 +472,22 @@ button.auth-link:not(:disabled):hover {
   gap: 0.75rem 1rem;
 }
 
+.staff-header > .form-field:first-of-type { flex: 1; }
+
 .staff-header .form-field {
   max-width: 19rem;
 }
 
 .staff-title p {
   color: var(--muted);
-  font-size: 0.82rem;
-  font-weight: 650;
+  font-size: var(--text-small);
+  font-weight: 500;
 }
 
 .staff-roster {
   display: grid;
   width: 100%;
   gap: 1rem;
-}
-
-.staff-access-fields {
-  display: grid;
-  width: 100%;
-  min-width: 0;
-  gap: 0.8rem;
-}
-
-@media (min-width: 46rem) {
-  .staff-access-fields {
-    grid-template-columns: minmax(0, 3fr) repeat(2, minmax(0, 2fr));
-  }
 }
 
 .registration-entry,
@@ -495,7 +498,6 @@ button.auth-link:not(:disabled):hover {
   justify-items: start;
   gap: 0.8rem;
   padding: clamp(0.75rem, 2vw, 1rem);
-  border: 1px solid var(--line);
   border-radius: var(--radius-md);
 }
 
@@ -529,24 +531,32 @@ button.auth-link:not(:disabled):hover {
   border-top: 1px solid var(--line);
 }
 
+.person { display: flex; min-width: 0; align-items: center; gap: 0.75rem; }
+.person > div { min-width: 0; }
+
+.staff-list li > .feature-icon + div { min-width: 0; flex: 1 1 10rem; }
+
 .staff-list li > :first-child p {
-  font-weight: 650;
+  font-weight: 500;
 }
 
-.roster-actions,
-.invitation-panel {
+.roster-actions {
   width: 100%;
   min-width: 0;
 }
 
-.invitation-panel {
-  padding: 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface-subtle);
-}
+.staff-list .account-disclosure { padding: 0; border: 0; background: none; }
 
 @media (max-width: 35rem) {
+  .registration-entry,
+  .registration-results {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .registration-results { padding-block-start: 1rem; border-top: 1px solid var(--line); border-radius: 0; }
+
   .staff-header .form-field {
     max-width: none;
   }

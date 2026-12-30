@@ -1,0 +1,85 @@
+/* Ask Sadhu ji: the status under his name, the mala, a held question, the three ways into an answer, the lotus, and what is remembered. */
+
+.companion-title .presence { display: flex; align-items: center; gap: 0.4rem; overflow: visible; font-size: var(--text-small); line-height: 1.35; }
+.presence i { margin-inline-start: 2px; width: 0.6rem; height: 0.6rem; flex: none; border-radius: 50%; background: #3ddc84; box-shadow: 0 0 0 2px #ffffff; }
+.presence:is([data-presence="listening"], [data-presence="understanding"], [data-presence="thinking"], [data-presence="typing"], [data-presence="speaking"]) i { animation: presence 1.4s ease-in-out infinite; }
+.presence[data-presence="offline"] i { background: #6d6478; }
+.presence[data-presence="connecting"] i { background: transparent; }
+@keyframes presence { 50% { box-shadow: 0 0 0 2px #ffffff, 0 0 0 0.4rem #ffffff40; } }
+
+/* The beads stay full where motion is off, because the animation is what empties them. */
+.bubble-reply.typing { padding: 0.8rem 1rem 0.7rem; }
+.mala-beads { display: block; width: 8.5rem; height: auto; overflow: visible; }
+.mala-thread, .mala-tassel { fill: none; stroke: #cf2277; stroke-width: 1.6; stroke-linecap: round; }
+.mala-empty { fill: var(--accent-soft); stroke: color-mix(in srgb, var(--accent) 45%, transparent); stroke-width: 1.2; }
+.mala-full { transform-box: fill-box; transform-origin: center; animation: mala-fill 4.2s cubic-bezier(0.3, 0, 0.3, 1) infinite; animation-delay: calc(var(--bead) * 300ms - 200ms); animation-fill-mode: backwards; }
+@keyframes mala-fill {
+  0% { opacity: 0; transform: scale(0.3); }
+  7% { opacity: 1; transform: scale(1.18); }
+  12%, 74% { opacity: 1; transform: none; }
+  86%, 100% { opacity: 0; transform: scale(0.8); }
+}
+
+.held-question .bubble { opacity: 0.8; outline: 2px dashed color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: 3px; }
+.held-question > p { display: flex; align-items: center; gap: 0.4rem; margin-block-start: 0.35rem; color: var(--muted); font-size: var(--text-small); text-align: end; }
+.held-question > p svg { width: 1rem; height: 1rem; flex: none; }
+.held-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
+.held-actions button { min-height: 44px; padding: 0.35rem 1.1rem; border-radius: 999px; font-size: var(--text-small); }
+.held-actions svg { width: 1.1rem; height: 1.1rem; }
+
+/* The buttons have their place while the answer is still arriving, so a long answer does not move when they appear. */
+.after-answer { display: grid; min-height: 9.5rem; align-content: start; gap: 0.6rem; padding-inline-start: 2.75rem; }
+.after-answer > * { animation: after-answer 240ms ease-out; }
+@keyframes after-answer { from { opacity: 0; } }
+.answer-ways { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.answer-ways button { min-height: 44px; gap: 0.35rem; padding: 0.35rem 0.95rem 0.35rem 0.7rem; border-radius: 999px; background: var(--accent-soft); box-shadow: inset 0 1px 0 #ffffff59, inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 38%, transparent); color: var(--accent); font-size: var(--text-small); }
+.answer-ways svg { width: 1.1rem; height: 1.1rem; flex: none; }
+.after-answer > .visit-close { justify-self: start; min-height: 44px; padding-inline: 0.4rem; font-size: var(--text-small); }
+
+.learning-lotus { display: block; width: 100%; height: auto; overflow: visible; }
+.lotus-petal { stroke: var(--surface); stroke-width: 1.5; }
+.lotus-petal:not([data-open]) { fill: color-mix(in srgb, var(--accent) 13%, var(--surface)); }
+.lotus-petal[data-open] { transform-box: view-box; animation: petal-open 700ms ease-out backwards; animation-delay: calc(var(--petal) * 35ms); }
+@keyframes petal-open { from { opacity: 0; } }
+.lotus-seed { fill: #a85f05; }
+
+.companion-welcome .resume { display: grid; justify-items: center; gap: 0.6rem; }
+.companion-welcome .resume button { border-radius: 999px; }
+button.lotus-card { display: grid; width: min(100%, 24rem); grid-template-columns: 3.75rem minmax(0, 1fr) auto; align-items: center; gap: 0.85rem; padding: 0.6rem 1rem 0.6rem 0.7rem; border-radius: var(--radius-lg); font-weight: 500; line-height: 1.35; text-align: start; }
+.lotus-card small { display: block; color: var(--muted); font-size: var(--text-small); font-weight: 400; }
+.lotus-card > svg:last-child { width: 1.1rem; height: 1.1rem; color: var(--accent); }
+
+.teacher-memory { display: grid; gap: 0.85rem; }
+.teacher-memory h3 { margin-block-start: 0.35rem; }
+.teacher-memory .topic-chips { justify-content: flex-start; }
+.teacher-memory > button { justify-self: start; }
+.teacher-memory .topic-chips span { display: grid; min-height: 2.25rem; place-items: center; padding: 0.2rem 0.9rem; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: var(--text-small); font-weight: 500; }
+.memory-lotus { display: grid; grid-template-columns: minmax(6rem, 9rem) minmax(0, 1fr); align-items: center; gap: 1.1rem; padding: 1rem; border-radius: var(--radius-lg); background: radial-gradient(12rem 9rem at 12% 50%, color-mix(in srgb, #ff7db3 26%, transparent), transparent), var(--surface-subtle); }
+.memory-lotus strong { font-family: var(--display); font-size: var(--text-normal); line-height: 1.3; }
+.memory-lotus p { color: var(--muted); font-size: var(--text-small); }
+.memory-name { display: grid; gap: 0.4rem; }
+.memory-name label { font-weight: 600; }
+.memory-name > div { display: flex; gap: 0.5rem; }
+.memory-name input { min-width: 0; flex: 1; }
+
+.visit-end { display: grid; justify-items: center; gap: 0.6rem; text-align: center; }
+.visit-end .learning-lotus { width: min(10rem, 26dvh); }
+.visit-end blockquote { display: grid; margin: 0.4rem 0 0; font-family: var(--display); font-size: var(--text-normal); font-weight: 600; line-height: 1.6; }
+.visit-end p { max-width: 34rem; }
+.visit-end small, .visit-end .visit-topics { color: var(--muted); font-size: var(--text-small); }
+
+@media (width < 24rem) {
+  .after-answer { padding-inline-start: 0; }
+  .answer-ways button { padding-inline: 0.55rem 0.75rem; }
+  .memory-lotus { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; }
+  .memory-lotus .learning-lotus { width: 8rem; }
+}
+
+@media (pointer: coarse) {
+  :root[data-typing] :is(.after-answer, .lotus-card, .resume button) { display: none; }
+}
+
+@media (forced-colors: active) {
+  .presence i { forced-color-adjust: none; }
+  .lotus-petal[data-open] { fill: Highlight; }
+}

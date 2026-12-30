@@ -1,30 +1,54 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import Image from "next/image";
+import dynamic from "next/dynamic";
+import { Suspense, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { AttendanceMessages } from "../_i18n/attendance-messages";
 import type { AuthMessages } from "../_i18n/auth-messages";
 import type { Locale } from "../_i18n/messages";
-import type { ParentHistoryMessages } from "../_i18n/parent-history-messages";
-import type { ParentLinkMessages } from "../_i18n/parent-link-messages";
 import type { PhoneMessages } from "../_i18n/phone-messages";
 import { profileMessages } from "../_i18n/profile-messages";
 import type { RegistrationMessages } from "../_i18n/registration-messages";
-import { signupPolicy } from "../_i18n/signup-policy";
+import { shellMessages } from "../_i18n/shell-messages";
+import { avatarMessages } from "../_i18n/avatar-messages";
+import { signInMessages } from "../_i18n/sign-in-messages";
 import type { StaffRoleMessages } from "../_i18n/staff-role-messages";
 import type { WorkspaceRoleMessages } from "../_i18n/workspace-roles";
-import { sessionFetch } from "../api-url";
-import { authScreen, formatWait, invitationFromHash, normalizeOtp, retrySeconds, secondsRemaining } from "./account-flow";
+import { loginCoverMessages } from "../_i18n/login-cover-messages";
+import { loginReturned, sessionEndedEvent, sessionFetch } from "../api-url";
+import { authScreen, formatWait, normalizeOtp, retrySeconds, secondsRemaining } from "./account-flow";
+import { allowMusic, armMusic } from "./ambience";
+import { Ambient, TouchLight } from "./ambient";
+import { forgetCompanion } from "./companion-store";
+import { writeLook } from "./avatar";
 import { DemoOtpFile } from "./demo-otp-file";
+import { FacePicker } from "./face-picker";
 import { Icon } from "./icon";
-import { ParentAccess } from "./parent-linking";
-import { PhoneLink } from "./phone-link";
 import { emptyPhoneDraft, normalizeSignInPhone } from "./phone-number";
 import { PhoneNumberFields } from "./phone-number-fields";
-import { SignupProfileForm, type ProfileFields } from "./signup-profile-form";
-import { StaffAccess } from "./staff-access";
-import { StaffRegistration } from "./staff-registration";
-import { workspaceAccess, type ShivirAccess } from "./workspace-access";
-import { WorkspaceNavigation } from "./workspace-navigation";
+import { returningKey } from "./device-boot";
+import { getPreferences } from "./device-preferences";
+import { netNow, useBack } from "./net";
+import { claimBooks, knowsSomebody, lockBooks, openWithoutInternet, type Remembered } from "./offline-books";
+import { Loading } from "./placeholders";
+import { confirmedTime } from "./offline-rules";
+import { LoginCover } from "./login-cover";
+import { rememberRoom } from "./quiz-list";
+import { Sadhak, type Person } from "./sadhak";
+import { SectionGuard } from "./section-guard";
+import { Sheet } from "./sheet";
+import type { ProfileFields } from "./signup-profile-form";
+import { AppSkeleton } from "./skeleton";
+import { Unsaved } from "./trouble";
+import type { Arrival } from "./workspace";
+import { placeFromHash } from "./workspace-access";
+
+// The signed-in app is a separate download that starts as soon as this page works.
+const loadWorkspace = () => import("./workspace");
+const Workspace = dynamic(() => loadWorkspace().then((file) => file.Workspace));
+const SignupProfileForm = dynamic(() => import("./signup-profile-form").then((file) => file.SignupProfileForm));
+const OfflineShelf = dynamic(() => import("./offline-shelf").then((file) => file.OfflineShelf));
+const HelpCenter = dynamic(() => import("./help-center").then((file) => file.HelpCenter));
 
 type Session = "loading" | "disabled" | "unavailable" | {
   user: { id: string; displayName: string } | null;
@@ -33,13 +57,33 @@ type Session = "loading" | "disabled" | "unavailable" | {
   phoneEnabled?: boolean;
   phoneLinked?: boolean;
   demoOtp?: string;
+  // Without internet the server cannot be asked. This is the person who signed in here within the last 24 hours.
+  remembered?: true;
 };
+// How often a page that stays open asks whether the login still holds, and how soon after a start without an answer.
+const confirmEvery = 60 * 60 * 1000;
+const confirmSoon = 10_000;
+// Remembered for the first paint of the next start. No answer from the server changes nothing.
+function rememberSignedIn(signedIn: boolean) {
+  const { dataset } = document.documentElement;
+  if (signedIn) dataset.returning = getPreferences().menu;
+  else delete dataset.returning;
+  try {
+    if (signedIn) localStorage.setItem(returningKey, "1");
+    else localStorage.removeItem(returningKey);
+  } catch {
+    // Without storage, the next start shows the sign-in page first.
+  }
+}
 type Feedback = "invalidEmail" | "invalidDemoEmail" | "invalidRegistration" | "invalidPhone" | "invalidCode" | "unavailable";
 
+// When the server last answered who is signed in, for the days that downloads stay readable.
+let answeredAt: number | undefined;
 async function readSession(signal?: AbortSignal): Promise<Session> {
   const response = await sessionFetch("/auth/session", { signal });
   if (response.status === 404) return "disabled";
   if (!response.ok) return "unavailable";
+  answeredAt = confirmedTime(Date.now(), response.headers.get("date"));
   return response.json();
 }
 
@@ -54,98 +98,190 @@ function post(path: string, body?: object) {
 }
 
 export function SignIn({
-  copy, phoneCopy, registration, invitation, parentHistory, staffAccess, attendance, tap, locale, workspaceTitle, roleCopy, welcome,
+  copy, phoneCopy, registration, staffAccess, attendance, tap, locale, roleCopy, welcome,
 }: {
   copy: AuthMessages;
   phoneCopy: PhoneMessages;
   registration: RegistrationMessages;
-  invitation: ParentLinkMessages;
-  parentHistory: ParentHistoryMessages;
   staffAccess: StaffRoleMessages;
   attendance: AttendanceMessages;
   tap: AttendanceMessages;
   locale: Locale;
-  workspaceTitle: string;
   roleCopy: WorkspaceRoleMessages;
   welcome: ReactNode;
 }) {
   const [session, setSession] = useState<Session>("loading");
+  // The login is over. The app stays under the page that asks to sign in again, so the same person finds everything unsaved.
+  const [ended, setEnded] = useState(false);
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState(emptyPhoneDraft);
-  const [method, setMethod] = useState<"email" | "phone">("email");
+  const [method, setMethod] = useState<"phone" | "email" | null>(null);
   const [registering, setRegistering] = useState(false);
+  const [person, setPerson] = useState<Person | null>(null);
   const [profilePending, setProfilePending] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
-  const [invitationCode, setInvitationCode] = useState("");
   const [challenge, setChallenge] = useState<string | null>(null);
-  const [receivedInvite, setReceivedInvite] = useState<{ code: string; version: number } | null>(null);
   const [retryTimes, setRetryTimes] = useState(() => new Map<string, number>());
   const [clock, setClock] = useState(0);
   const [resent, setResent] = useState(false);
-  const [linkWarning, setLinkWarning] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [working, setWorking] = useState(false);
-  const [rosterLocked, setRosterLocked] = useState(false);
+  const [arrived, setArrived] = useState<Arrival | null>(null);
+  const [helpOpen, setHelpOpen] = useState<"trouble" | "help" | null>(null);
   const [sessionCheck, setSessionCheck] = useState(0);
-  const [accessRevision, setAccessRevision] = useState(0);
-  const [phoneLinkRevision, setPhoneLinkRevision] = useState(0);
-  const [scopes, setScopes] = useState<{ accountId: string; shivirs: ShivirAccess[] | null } | null>(null);
+  // The person whose downloads can be read while the server cannot be reached.
+  const [offlineReader, setOfflineReader] = useState<Remembered | null>(null);
   const otpField = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const moveFocus = useRef(false);
   const busy = useRef(false);
   const user = typeof session === "object" ? session.user : null;
-  const accountId = user?.id;
-  const canManageStaff = typeof session === "object" && session.canManageStaff;
   const localDemo = typeof session === "object" && session.mode !== "email";
   const demoOtp = typeof session === "object" ? session.demoOtp : undefined;
   const phoneEnabled = typeof session === "object" && session.phoneEnabled;
-  const phoneLinked = typeof session === "object" && session.phoneLinked;
-  const phoneSignIn = Boolean(phoneEnabled) && method === "phone";
+  const chosenMethod = method ?? "phone";
+  const phoneSignIn = Boolean(phoneEnabled) && chosenMethod === "phone";
   const normalizedPhone = normalizeSignInPhone(phone);
-  const policy = signupPolicy[locale];
+  const close = shellMessages[locale].close;
   const profileCopy = profileMessages[locale];
+  const help = signInMessages[locale];
   const receiverKey = phoneSignIn ? normalizedPhone ?? "" : email.trim().toLowerCase();
   const deadline = retryTimes.get(receiverKey) ?? 0;
   const wait = secondsRemaining(deadline, clock);
   const cooldownActive = wait > 0;
   const screen = authScreen(registering, profilePending, challenge);
-  const title = screen === "code" ? copy.verifyHeading : screen === "profile" ? profileCopy.heading : registering ? copy.signUp : copy.heading;
+  const title = ended && screen === "login" ? loginCoverMessages[locale].title : screen === "code" ? copy.verifyHeading : screen === "profile" ? profileCopy.heading : registering ? copy.signUp : copy.heading;
   const step = screen === "code" ? 2 : screen === "profile" ? 3 : 1;
   const errorText = feedback === "invalidPhone" ? phoneCopy.invalid : feedback ? copy[feedback] : null;
-  const currentScopes = scopes?.accountId === accountId ? scopes : null;
-  const access = currentScopes?.shivirs ? workspaceAccess(currentScopes.shivirs, Boolean(canManageStaff)) : null;
-
+  const hasUser = typeof session === "object" ? Boolean(session.user) : null;
+  useEffect(() => { if (hasUser !== null) rememberSignedIn(hasUser && !ended); }, [hasUser, ended]);
+  const userId = user?.id;
+  const userName = user?.displayName ?? "";
+  const manages = typeof session === "object" && Boolean(session.canManageStaff);
+  const remembered = typeof session === "object" && Boolean(session.remembered);
+  const freshLogin = useRef(false);
+  const confirmedAt = useRef(0);
+  useEffect(() => {
+    if (ended) return void lockBooks();
+    // Only an answer from the server decides whose downloads these are.
+    if (hasUser === null || remembered) return;
+    confirmedAt.current = Date.now();
+    void (userId ? claimBooks({ id: userId, displayName: userName }, manages, freshLogin.current, answeredAt) : lockBooks());
+    freshLogin.current = false;
+  }, [hasUser, remembered, userId, userName, manages, ended]);
+  // Nothing about the last person may stand in the form.
+  const clearForm = useCallback(() => {
+    moveFocus.current = true;
+    setEmail("");
+    setPhone(emptyPhoneDraft);
+    setRegistering(false);
+    setPerson(null);
+    setChallenge(null);
+    setProfilePending(false);
+    setFeedback(null);
+    setHelpOpen(null);
+  }, []);
+  const comeBack = useCallback(() => {
+    clearForm();
+    moveFocus.current = false;
+    setEnded(false);
+    loginReturned(true);
+  }, [clearForm]);
+  useEffect(() => {
+    if (!userId) return;
+    const cover = (event: Event) => {
+      event.preventDefault();
+      if (ended) return;
+      clearForm();
+      setEnded(true);
+    };
+    window.addEventListener(sessionEndedEvent, cover);
+    return () => window.removeEventListener(sessionEndedEvent, cover);
+  }, [userId, ended, clearForm]);
+  // The page that is open stays as it is, unless the server says that the login ended. No answer changes nothing.
+  const asking = useRef(false);
+  const confirmLogin = useCallback(async () => {
+    if (!userId || asking.current || netNow() !== "online" || document.visibilityState !== "visible") return;
+    asking.current = true;
+    const result = await readSession().catch(() => "unavailable" as const);
+    asking.current = false;
+    if (typeof result === "string") return;
+    confirmedAt.current = Date.now();
+    if (result.user?.id === userId) {
+      setSession(result);
+      // Signed in again in another tab.
+      if (ended) comeBack();
+      else void claimBooks(result.user, Boolean(result.canManageStaff), false, answeredAt);
+    } else if (!ended) window.dispatchEvent(new Event(sessionEndedEvent, { cancelable: true }));
+    // A remembered login never heard which ways of signing in the server offers.
+    else setSession((current) => typeof current === "object" ? { ...result, user: current.user, canManageStaff: current.canManageStaff, phoneLinked: current.phoneLinked } : current);
+  }, [userId, ended, comeBack]);
+  useBack(() => void confirmLogin(), Boolean(userId));
+  useEffect(() => {
+    if (!userId) return;
+    const look = () => { if (ended || Date.now() - confirmedAt.current > confirmEvery) void confirmLogin(); };
+    if (ended && remembered) look();
+    const timer = window.setInterval(look, remembered ? confirmSoon : confirmEvery);
+    document.addEventListener("visibilitychange", look);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", look);
+    };
+  }, [userId, remembered, ended, confirmLogin]);
   useEffect(() => {
     const controller = new AbortController();
-    function receiveInvite() {
-      const code = invitationFromHash(window.location.hash);
-      if (!code) return;
-      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
-      setReceivedInvite((previous) => ({ code, version: (previous?.version ?? 0) + 1 }));
-      setInvitationCode(code);
+    const arrive = (arrival: Omit<Arrival, "id">) => setArrived((previous) => ({ ...arrival, id: (previous?.id ?? 0) + 1 }));
+    function readAddress(event?: HashChangeEvent) {
+      const { hash } = window.location;
+      // Phone notifications about notices open the panel under the bell.
+      if (hash === "#notices") {
+        window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+        arrive({ view: "home", bell: true });
+        return;
+      }
+      // The open section is kept in the address, so refresh, the back button, and a language change all stay where you were.
+      const opened = placeFromHash(hash) ?? (event && !hash ? { view: "home" as const } : null);
+      if (opened) {
+        arrive(opened);
+        return;
+      }
+      const live = /^#live=([0-9A-Z]{6})$/i.exec(hash);
+      if (live) {
+        window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+        arrive({ view: "quizzes", liveCode: live[1] });
+      }
     }
 
-    window.addEventListener("hashchange", receiveInvite);
-    void readSession(controller.signal).then(
-      (result) => {
-        if (!controller.signal.aborted) {
-          receiveInvite();
-          setSession(result);
-        }
-      },
-      () => {
-        if (!controller.signal.aborted) {
-          receiveInvite();
-          setSession("unavailable");
-        }
-      },
-    );
+    window.addEventListener("hashchange", readAddress);
+    void (async () => {
+      const result = await readSession(controller.signal).catch(() => "unavailable" as const);
+      const reader = result === "unavailable" && !controller.signal.aborted ? await openWithoutInternet() : null;
+      if (controller.signal.aborted) return;
+      readAddress();
+      setOfflineReader(reader);
+      setSession(reader?.signedIn ? { user: { id: reader.id, displayName: reader.name }, canManageStaff: reader.staff, remembered: true } : result);
+    })();
     return () => {
       controller.abort();
-      window.removeEventListener("hashchange", receiveInvite);
+      window.removeEventListener("hashchange", readAddress);
     };
   }, [sessionCheck]);
+
+  useEffect(() => armMusic(), []);
+
+  // The page is already usable, so the rest of the app can download while someone types a number.
+  useEffect(() => void loadWorkspace().catch(() => undefined), []);
+
+  const signedIn = Boolean(user);
+  useEffect(() => { if (!signedIn) allowMusic(true); }, [signedIn]);
+
+  // Someone tapped a notification while the app was already open.
+  useEffect(() => {
+    const worker = navigator.serviceWorker as ServiceWorkerContainer | undefined;
+    const openPage = ({ data }: MessageEvent) => { if (typeof data?.open === "string" && (data.open === "#notices" || placeFromHash(data.open))) window.location.hash = data.open; };
+    worker?.addEventListener("message", openPage);
+    return () => worker?.removeEventListener("message", openPage);
+  }, []);
 
   useEffect(() => {
     if (!cooldownActive) return;
@@ -154,32 +290,15 @@ export function SignIn({
   }, [cooldownActive, deadline]);
 
   useEffect(() => {
-    if (!accountId) return;
-    const controller = new AbortController();
-    void (async () => {
-      try {
-        const response = await sessionFetch("/shivirs", { signal: controller.signal });
-        if (!response.ok) throw new Error("Could not read memberships");
-        const { shivirs } = await response.json() as { shivirs: ShivirAccess[] };
-        if (!Array.isArray(shivirs)) throw new Error("Missing membership data");
-        if (!controller.signal.aborted) setScopes({ accountId, shivirs });
-      } catch {
-        if (!controller.signal.aborted) setScopes({ accountId, shivirs: null });
-      }
-    })();
-    return () => controller.abort();
-  }, [accountId, accessRevision]);
-
-  useEffect(() => {
     if (moveFocus.current) {
-      if (screen === "code" && !user && window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+      if (screen === "code" && (!user || ended) && window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
         otpField.current?.focus();
       } else {
         heading.current?.focus();
       }
       moveFocus.current = false;
     }
-  }, [screen, challenge, user]);
+  }, [screen, challenge, user, ended]);
 
   async function run(action: () => Promise<void>) {
     if (busy.current) return;
@@ -204,11 +323,8 @@ export function SignIn({
     }
     setResent(false);
     void run(async () => {
-      const invite = invitationCode.trim();
       const response = registering
-        ? await post("registration/contact/start", {
-          ...(phoneSignIn ? { phone: normalizedPhone } : { email, ...(invite && { invitationCode: invite }) }),
-        })
+        ? await post("registration/contact/start", phoneSignIn ? { phone: normalizedPhone } : { email })
         : phoneSignIn ? await post("phone/otp/start", { phone: normalizedPhone }) : await post("otp/start", { email });
       if (response.ok || response.status === 429) {
         const { challengeId, retryAfterSeconds } = await response.json() as { challengeId?: string; retryAfterSeconds?: number };
@@ -236,19 +352,26 @@ export function SignIn({
     });
   }
 
-  async function enterWorkspace(invitationNotLinked: boolean) {
-    setLinkWarning(invitationNotLinked);
-    if (registering) setReceivedInvite(null);
-    const result = await readSession().catch(() => "unavailable" as const);
+  async function enterWorkspace() {
+    let result = await readSession().catch(() => "unavailable" as const);
+    if (ended && typeof result === "string") result = await readSession().catch(() => "unavailable" as const);
     setChallenge(null);
     setProfilePending(false);
     if (typeof result === "string" || !result.user) {
-      setSession("unavailable");
+      // The covered app is not given up for one lost answer.
+      if (ended) setFeedback("unavailable");
+      else setSession("unavailable");
       return;
     }
-    moveFocus.current = true;
+    freshLogin.current = true;
+    if (ended && result.user.id === userId) {
+      setSession(result);
+      return comeBack();
+    }
+    // Someone else: everything of the last person goes in the same step that shows the new one.
+    if (ended) forgetPerson();
+    setArrived((previous) => ({ ...previous, id: (previous?.id ?? 0) + 1, focus: true }));
     setSession(result);
-    setInvitationCode("");
   }
 
   function verifyCode(event: FormEvent<HTMLFormElement>) {
@@ -260,7 +383,7 @@ export function SignIn({
         setFeedback(response.status === 401 ? "invalidCode" : "unavailable");
         return;
       }
-      const outcome = response.status === 200 ? await response.json() as { next?: string; childLink?: string } : null;
+      const outcome = response.status === 200 ? await response.json() as { next?: string } : null;
       if (outcome?.next === "profile") {
         moveFocus.current = true;
         setChallenge(null);
@@ -268,7 +391,7 @@ export function SignIn({
         setProfileError(null);
         return;
       }
-      await enterWorkspace(outcome?.childLink === "not_linked");
+      await enterWorkspace();
     });
   }
 
@@ -282,79 +405,49 @@ export function SignIn({
         setProfileError(error ?? "unavailable");
         return;
       }
-      const outcome = response.status === 200 ? await response.json() as { childLink?: string } : null;
-      await enterWorkspace(outcome?.childLink === "not_linked");
+      await enterWorkspace();
     });
   }
 
-  function signOut() {
-    void run(async () => {
-      const response = await post("sign-out");
-      if (response.ok) {
-        moveFocus.current = true;
-        setEmail("");
-        setPhone(emptyPhoneDraft);
-        setRegistering(false);
-        setProfilePending(false);
-        setLinkWarning(false);
-        setReceivedInvite(null);
-        setInvitationCode("");
-        setScopes(null);
-        setSession((current) => typeof current === "object" ? { ...current, user: null } : current);
-      } else setFeedback("unavailable");
-    });
+  function forgetPerson() {
+    setArrived(null);
+    setEnded(false);
+    rememberRoom(null);
+    forgetCompanion();
+    loginReturned(false);
+    window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
   }
 
-  if (user) {
-    const refreshAccess = () => setAccessRevision((value) => value + 1);
-    const organizerScopes = access?.organizerShivirs ?? [];
-    const parentAccess = <ParentAccess copy={invitation} historyCopy={parentHistory} locale={locale}
-      initialInvitation={receivedInvite?.code} initialLinkWarning={linkWarning} onLinked={refreshAccess}
-      key={`parent-${user.id}-${receivedInvite?.version ?? 0}-${phoneLinkRevision}`} />;
-    const familySection = <div className="workspace-anchor" id="workspace-family" tabIndex={-1}>{parentAccess}</div>;
-    return (
-      <div className="workspace-shell">
-        <WorkspaceNavigation locale={locale} organizer={organizerScopes.length > 0} staff={Boolean(canManageStaff)} />
-        <div className="page-stack workspace-content">
-          <section className="workspace-header" aria-labelledby="workspace-heading">
-            <div className="workspace-title">
-              <h1 id="workspace-heading" ref={heading} tabIndex={-1}>{workspaceTitle}</h1>
-              <p>{copy.signedInAs} <strong>{user.displayName}</strong></p>
-              {access && (
-                <ul className="workspace-roles" aria-label={roleCopy.label}>
-                  {access.roles.map((role) => <li key={role}>{roleCopy.roles[role]}</li>)}
-                </ul>
-              )}
-            </div>
-            <button type="button" className="secondary" onClick={signOut}
-              disabled={working || rosterLocked}>{copy.signOut}</button>
-            {errorText && <p className="inline-notice" role="alert">{errorText}</p>}
-          </section>
-          {currentScopes?.shivirs === null && (
-            <div className="form-actions">
-              <p className="staff-feedback" role="alert">{roleCopy.unavailable}</p>
-              <button type="button" className="secondary" onClick={refreshAccess}>{copy.retry}</button>
-            </div>
-          )}
-          {receivedInvite && familySection}
-          {organizerScopes.length > 0 && (
-            <div className="workspace-anchor" id="workspace-shivir" tabIndex={-1}>
-              <StaffRegistration scopes={organizerScopes} copy={registration} invitation={invitation} attendance={attendance}
-                tap={tap} locale={locale} rosterLocked={rosterLocked} onRosterPending={setRosterLocked} key={`staff-${user.id}`} />
-            </div>
-          )}
-          {canManageStaff && (
-            <div className="workspace-anchor" id="workspace-staff" tabIndex={-1}>
-              <StaffAccess copy={staffAccess} key={`roles-${user.id}`} />
-            </div>
-          )}
-          {!receivedInvite && familySection}
-          {phoneEnabled && !phoneLinked && <PhoneLink copy={phoneCopy} auth={copy} locale={locale}
-            localDemo={localDemo} demoOtp={demoOtp} onLinked={() => { refreshAccess(); setPhoneLinkRevision((value) => value + 1); }}
-            key={`phone-${user.id}`} />}
-        </div>
-      </div>
-    );
+  function leaveAccount() {
+    clearForm();
+    forgetPerson();
+    // A remembered login never heard which ways of signing in the server offers.
+    if (remembered) checkAgain();
+    else setSession((current) => typeof current === "object" ? { ...current, user: null } : current);
+  }
+
+  function checkAgain() {
+    setSession("loading");
+    setSessionCheck((check) => check + 1);
+  }
+  useBack(checkAgain, session === "unavailable");
+
+  const guard = { failed: copy.unavailable, retry: copy.retry };
+  const app = user && typeof session === "object" && (
+    <div className="signed-in" inert={ended} data-ended={ended || undefined}>
+      <SectionGuard text={guard}><Suspense fallback={<AppSkeleton label={copy.loading} locale={locale} shown />}>
+        <Workspace copy={copy} phoneCopy={phoneCopy} registration={registration} staffAccess={staffAccess}
+          attendance={attendance} tap={tap} locale={locale} roleCopy={roleCopy} user={user} canManageStaff={Boolean(session.canManageStaff)}
+          localDemo={localDemo} demoOtp={demoOtp} phoneEnabled={Boolean(phoneEnabled)} phoneLinked={Boolean(session.phoneLinked)}
+          arrived={arrived} ended={ended} onLeave={leaveAccount} key={user.id} />
+      </Suspense></SectionGuard>
+    </div>
+  );
+  // The app keeps its place in the page in both cases, so covering it does not start it again.
+  if (app && !ended) return <>{app}{null}</>;
+
+  if (session === "unavailable") {
+    return <SectionGuard text={guard}><Suspense fallback={<Loading label={copy.loading} shape="shelf" rows={3} />}><OfflineShelf locale={locale} reader={offlineReader} before={knowsSomebody()} onRetry={checkAgain} /></Suspense></SectionGuard>;
   }
 
   function backToDetails() {
@@ -369,7 +462,7 @@ export function SignIn({
     ? <p className="otp-wait" id="otp-wait">{copy.availableIn} <bdi>{formatWait(wait)}</bdi></p>
     : null;
   const sendCodeButton = (
-    <button type="submit" className="sign-in-primary" disabled={working || cooldownActive}
+    <button type="submit" className="sign-in-primary" aria-busy={working} disabled={working || cooldownActive}
       aria-describedby={waitHint ? "otp-wait" : undefined}>{copy.requestCode}<Icon name="arrow" /></button>
   );
   const contactError = screen === "login" || screen === "signup"
@@ -378,9 +471,8 @@ export function SignIn({
     : null;
   const codeError = screen === "code" && feedback === "invalidCode" ? copy.invalidCode : null;
 
-  return (
-    <div className="entry-layout auth-entry">
-      {welcome}
+  const form = (
+    <>
       <section className="sign-in" id="sign-in" aria-labelledby="sign-in-heading" data-auth-screen={screen}>
         {typeof session === "object" && (registering || challenge || localDemo) && (
           <div className="entry-heading">
@@ -391,14 +483,12 @@ export function SignIn({
           </div>
         )}
         <h1 id="sign-in-heading" ref={heading} tabIndex={-1}>{title}</h1>
+        {ended && screen === "login" && <p className="login-cover-note" role="alert">{loginCoverMessages[locale].ended} <strong>{loginCoverMessages[locale].other}</strong></p>}
         {typeof session === "string" ? (
           <>
-            <p className={session === "loading" ? "session-loading" : undefined} role="status">{copy[session]}</p>
+            {session === "loading" ? <Loading label={copy.loading} shape="signin" /> : <p role="status">{copy[session]}</p>}
             {session !== "loading" && (
-              <button type="button" className="secondary" onClick={() => {
-                setSession("loading");
-                setSessionCheck((check) => check + 1);
-              }}>{copy.retry}</button>
+              <button type="button" className="secondary" onClick={checkAgain}>{copy.retry}</button>
             )}
           </>
         ) : screen === "code" ? (
@@ -407,9 +497,10 @@ export function SignIn({
             {demoOtp ? <p id="otp-instructions">{profileCopy.demoCode} <code>{demoOtp}</code></p> : localDemo && challenge ? (
               <DemoOtpFile key={challenge} id="otp-instructions" challenge={challenge} copy={copy} />
             ) : <p id="otp-instructions">{phoneSignIn ? phoneCopy.checkSms : copy.checkEmail}</p>}
+            <p className="group-note"><Icon name="shield" />{help.neverShare}</p>
             <div className="form-field">
               <label htmlFor="otp-code">{copy.code}</label>
-              <input key={challenge} ref={otpField} id="otp-code" name="code" inputMode="numeric" autoComplete="one-time-code" dir="ltr"
+              <input key={challenge} ref={otpField} id="otp-code" name="code" inputMode="numeric" enterKeyHint="go" autoComplete="one-time-code" dir="ltr"
                 readOnly={working}
                 onChange={(event) => {
                   event.currentTarget.value = normalizeOtp(event.currentTarget.value);
@@ -428,7 +519,7 @@ export function SignIn({
                 pattern="[0-9]{6}" maxLength={6} required />
               {codeError && <p id="otp-error" role="alert">{codeError}</p>}
             </div>
-            <button type="submit" className="sign-in-primary" disabled={working}>{registering ? copy.continue : copy.verify}</button>
+            <button type="submit" className="sign-in-primary" aria-busy={working} disabled={working}>{registering ? copy.continue : copy.verify}</button>
             <div className="auth-secondary-actions">
               <button type="button" className="auth-link" disabled={working || cooldownActive}
                 aria-describedby={waitHint ? "otp-wait" : undefined} onClick={requestCode}>{copy.resend}</button>
@@ -442,8 +533,10 @@ export function SignIn({
         ) : screen === "profile" ? (
           <>
             <p>{profileCopy.verified}: <strong><bdi>{phoneSignIn ? normalizedPhone : email.trim()}</bdi></strong></p>
-            <SignupProfileForm locale={locale} copy={copy} phoneVerified={phoneSignIn} working={working}
-              error={profileError} close={invitation.close} onBack={backToDetails} onSave={saveProfile} />
+            <SectionGuard text={guard}><Suspense fallback={<Loading label={copy.loading} shape="form" rows={4} />}>
+              <SignupProfileForm locale={locale} copy={copy} chosen={person} phoneVerified={phoneSignIn} working={working}
+                error={profileError} close={close} onBack={backToDetails} onSave={saveProfile} />
+            </Suspense></SectionGuard>
           </>
         ) : (
           <>
@@ -451,9 +544,9 @@ export function SignIn({
               <fieldset className="auth-methods" disabled={working}>
                 <legend>{phoneCopy.methods}</legend>
                 <div className="auth-method-options">
-                  {(["email", "phone"] as const).map((value) => (
+                  {(["phone", "email"] as const).map((value) => (
                     <label key={value}>
-                      <input type="radio" name="sign-in-method" value={value} checked={method === value}
+                      <input type="radio" name="sign-in-method" value={value} checked={chosenMethod === value}
                         onChange={() => {
                           setMethod(value);
                           setClock(Date.now());
@@ -465,8 +558,7 @@ export function SignIn({
                 </div>
               </fieldset>
             )}
-            <p id="account-info">{receivedInvite ? registering && phoneSignIn ? policy.useEmailForInvite : invitation.linkReady
-              : demoOtp ? profileCopy.demoContact
+            <p id="account-info">{demoOtp ? profileCopy.demoContact
                 : registering ? phoneSignIn ? phoneCopy.signupIntro : localDemo ? copy.demoSignupHint : copy.signUpIntro
                 : phoneSignIn ? localDemo ? phoneCopy.demoHint : phoneCopy.intro
                   : localDemo ? copy.demoEmailHint : copy.emailIntro}</p>
@@ -474,6 +566,7 @@ export function SignIn({
               event.preventDefault();
               requestCode();
             }}>
+              {registering && <FacePicker name="" text={avatarMessages[locale]} person={person} code={(value) => writeLook({ person: value }, "home")} disabled={working} onPerson={setPerson} />}
               {phoneSignIn ? (
                 <PhoneNumberFields id="sign-in-phone" copy={phoneCopy} locale={locale} value={phone}
                   disabled={working} error={contactError} onChange={(value) => {
@@ -484,22 +577,13 @@ export function SignIn({
               ) : (
                 <div className="form-field">
                   <label htmlFor="demo-email">{copy.email}</label>
-                  <input id="demo-email" name="email" type="email" autoComplete="email" autoCapitalize="none" maxLength={254}
+                  <input id="demo-email" name="email" type="email" enterKeyHint="go" autoComplete="email" autoCapitalize="none" maxLength={254}
                     aria-describedby={`account-info${contactError ? " auth-contact-error" : ""}`}
                     aria-invalid={Boolean(contactError)} value={email} readOnly={working}
                     onChange={(event) => { setEmail(event.target.value); setClock(Date.now()); setFeedback(null); }} required />
                   {contactError && <p id="auth-contact-error" role="alert">{contactError}</p>}
                 </div>
               )}
-              {registering && !phoneSignIn && <details className="account-disclosure">
-                <summary>{policy.invite}</summary>
-                <div className="form-field">
-                  <label htmlFor="registration-invitation">{copy.invitationCode}</label>
-                  <input id="registration-invitation" dir="ltr" autoComplete="off" autoCapitalize="none"
-                    spellCheck={false} maxLength={80} readOnly={working} value={invitationCode}
-                    onChange={(event) => { setInvitationCode(event.target.value); setFeedback(null); }} />
-                </div>
-              </details>}
               {sendCodeButton}
               {waitHint}
             </form>
@@ -511,12 +595,39 @@ export function SignIn({
                 setProfilePending(false);
                 setFeedback(null);
               }}>{registering ? copy.heading : copy.signUp}</button>
+              {!registering && <button type="button" className="auth-link" onClick={() => setHelpOpen("trouble")}><Icon name="lock" />{help.trouble}</button>}
+              <button type="button" className="auth-link auth-help" onClick={() => setHelpOpen("help")}><Icon name="help" />{help.open}</button>
             </div>
           </>
         )}
         {working && <p role="status">{copy.working}</p>}
-        {errorText && !contactError && !codeError && <p role="alert">{errorText}</p>}
+        {errorText && !contactError && !codeError && <p role="alert">{feedback === "unavailable" ? <Unsaved whole>{errorText}</Unsaved> : errorText}</p>}
       </section>
+      {helpOpen === "help" && <Sheet title={help.open} close={close} onClose={() => setHelpOpen(null)}><SectionGuard text={guard}><Suspense fallback={<Loading label={copy.loading} shape="help" />}><HelpCenter locale={locale} /></Suspense></SectionGuard></Sheet>}
+      {helpOpen === "trouble" && (
+        <Sheet title={help.trouble} close={close} onClose={() => setHelpOpen(null)}>
+          <p>{help.intro}</p>
+          <div className="faq">{help.items.map(({ q, a }, index) => <details key={q} open={index === 0}><summary><span className="feature-icon" data-tone="library"><Icon name="help" /></span><span>{q}</span></summary><p>{a}</p></details>)}</div>
+          {phoneEnabled && <button type="button" className="gold" onClick={() => { setMethod(phoneSignIn ? "email" : "phone"); setChallenge(null); setFeedback(null); setClock(Date.now()); setHelpOpen(null); }}>{phoneSignIn ? help.useEmail : help.usePhone}</button>}
+        </Sheet>
+      )}
+    </>
+  );
+  if (app) return <>{app}<LoginCover>{form}</LoginCover></>;
+
+  // The styles show one of the two while the session is checked: the app's outline for someone who was signed in, or this page.
+  return (
+    <>
+    {session === "loading" && <AppSkeleton label={copy.loading} locale={locale} />}
+    <div className="entry-layout auth-entry">
+      <Ambient scene="entry" />
+      <TouchLight />
+      {welcome}
+      {screen === "login" && (
+        <div className="auth-hero"><Sadhak look={{ person: "man" }} pose="vandan" /><span><Image src="/brand/emblem.webp" width={336} height={336} alt="" unoptimized priority /></span><Sadhak look={{ person: "woman" }} pose="vandan" /></div>
+      )}
+      {form}
     </div>
+    </>
   );
 }

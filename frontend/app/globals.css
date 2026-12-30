@@ -2,12 +2,51 @@
 @import "./_styles/layout.css";
 @import "./_styles/forms.css";
 @import "./_styles/attendance.css";
-@import "./_styles/parent-history.css";
+@import "./_styles/family.css";
 @import "./_styles/workspace.css";
+@import "./_styles/home.css";
+@import "./_styles/learning.css";
+@import "./_styles/account.css";
+@import "./_styles/companion.css";
+@import "./_styles/teacher.css";
+@import "./_styles/chat-options.css";
+@import "./_styles/quiz.css";
+@import "./_styles/live.css";
+@import "./_styles/quiz-play.css";
+@import "./_styles/reader.css";
+@import "./_styles/community.css";
+@import "./_styles/motion.css";
+@import "./_styles/sadhak.css";
+@import "./_styles/shell.css";
+@import "./_styles/help.css";
+@import "./_styles/shivir.css";
+@import "./_styles/programme.css";
+@import "./_styles/dashboard.css";
+@import "./_styles/skeleton.css";
+@import "./_styles/keyboard.css";
+@import "./_styles/reader-find.css";
+@import "./_styles/follow.css";
+@import "./_styles/profile-page.css";
+@import "./_styles/library.css";
+@import "./_styles/setup.css";
+@import "./_styles/connection.css";
+@import "./_styles/large-text.css";
+@import "./_styles/login-cover.css";
+@import "./_styles/picker.css";
+@import "./_styles/feedback.css";
 
 * {
   box-sizing: border-box;
 }
+
+html {
+  overflow-x: clip;
+  overscroll-behavior: none;
+  background: var(--background);
+}
+
+/* Outlines are for keyboards. A tap never leaves a colored ring behind. AppFeel sets data-keys. */
+:root:not([data-keys]) { --focus: transparent; }
 
 body {
   display: flex;
@@ -15,16 +54,30 @@ body {
   min-height: 100svh;
   flex-direction: column;
   margin: 0;
-  background: var(--background);
+  /* Held sideways, a phone's camera cut-out takes one edge. */
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
   color: var(--text);
-  font-family: system-ui, sans-serif;
+  font-family: var(--body);
+  font-size: var(--text-normal);
   line-height: 1.55;
-  overflow-wrap: anywhere;
+  /* A word moves to the next line whole. Only one that is wider than its box is split. */
+  overflow-wrap: break-word;
+  overscroll-behavior-y: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
-html[lang="hi"] body {
-  font-family: "Nirmala UI", "Noto Sans Devanagari", system-ui, sans-serif;
-}
+:is(code, a[href^="mailto:"]) { overflow-wrap: anywhere; }
+/* Browsers make the text of every open dialog selectable again, so sheets need this said once more. */
+dialog { -webkit-user-select: none; user-select: none; }
+:is(input, textarea, [contenteditable]) { -webkit-user-select: text; user-select: text; }
+* { -webkit-tap-highlight-color: transparent; }
+:is(img, a, svg, canvas, video) { -webkit-user-drag: none; }
+/* Only what a person types can be marked, and the words of the chat (see chat-options.css). Nowhere else may a highlight appear. */
+::selection { background: transparent; }
+:is(input, textarea, [contenteditable])::selection { background: var(--accent); color: var(--surface); }
 
 h1,
 h2,
@@ -38,30 +91,51 @@ h3 {
   line-height: 1.35;
 }
 
+h1,
 h2 {
-  font-size: 1.25rem;
-  font-weight: 720;
+  font-size: var(--text-heading);
+}
+
+h2 {
+  font-family: var(--display);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+h3,
+h4,
+h5,
+h6 {
+  font-size: var(--text-normal);
 }
 
 h3 {
-  font-size: 1rem;
-  font-weight: 700;
+  font-weight: 600;
+}
+
+small,
+code,
+kbd {
+  font-size: var(--text-small);
 }
 
 button,
 input,
-select {
+select,
+textarea {
   font-family: inherit;
   font-size: inherit;
   line-height: inherit;
 }
 
-:is(a, button, input, select, summary, [tabindex]):focus-visible {
+:is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 3px;
 }
 
 .theme-options input,
+.auth-method-options input,
+.attendance-choices input[type="radio"],
 .skip-link:not(:focus) {
   position: absolute;
   width: 1px;

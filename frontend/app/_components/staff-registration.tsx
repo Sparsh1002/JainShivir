@@ -1,56 +1,54 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { motion } from "motion/react";
+import { useEffect, useState, type FormEvent } from "react";
 import type { AttendanceMessages } from "../_i18n/attendance-messages";
 import { guardianPhoneMessages } from "../_i18n/guardian-phone";
 import { interfaceMessages } from "../_i18n/interface-messages";
 import type { Locale } from "../_i18n/messages";
-import type { ParentLinkMessages } from "../_i18n/parent-link-messages";
-import { phoneMessages } from "../_i18n/phone-messages";
 import type { RegistrationMessages } from "../_i18n/registration-messages";
+import { learningMessages } from "../_i18n/learning-messages";
+import { setupMessages } from "../_i18n/setup-messages";
 import { sessionFetch } from "../api-url";
 import { DailyRosterPanel } from "./attendance-panel";
+import { Avatar } from "./avatar";
+import { cleanName, errorOf, RegistrationForm, RosterChild, type Child, type ErrorKey } from "./child-registration";
+import { GroupFilter, useGroupFilter } from "./child-groups";
+import { groupQuery, type Group } from "./group-choice";
 import { Icon } from "./icon";
-import { InviteParent } from "./parent-linking";
-import { emptyPhoneDraft, normalizeSignInPhone, phoneDraftAfterInput, type PhoneDraft } from "./phone-number";
-import { PhoneNumberFields } from "./phone-number-fields";
+import { fill, send } from "./resource";
+import { RosterExport } from "./roster-export";
 import type { ShivirAccess } from "./workspace-access";
+import { Empty, Loading } from "./placeholders";
+import { CouldNotLoad, Unsaved } from "./trouble";
 
+export type StaffTool = "registration" | "attendance" | "tap";
 type Copy = RegistrationMessages;
-type Child = { id: string; displayName: string; parentPhone?: string | null };
-type Page = { children: Child[]; nextOffset: number | null };
-type ErrorKey = "invalid" | "unavailable" | "forbidden" | "sessionEnded";
-type Notice = "added" | "updated";
+type Page = { children: Child[]; nextOffset: number | null; groups?: Group[]; toCheck?: number };
+type Notice = "added" | "updated" | "phone";
 
 const pageSize = 30;
-const cleanName = (value: string) => value.normalize("NFC").trim().replace(/\s+/gu, " ");
-const responseError = (response: Response): ErrorKey => {
-  if (response.status === 400) return "invalid";
-  if (response.status === 401) return "sessionEnded";
-  if (response.status === 404) return "forbidden";
-  return "unavailable";
-};
-
-function write(path: string, method: "POST" | "PATCH", body: object) {
-  return sessionFetch(path, {
-    method,
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-}
-
-export function StaffRegistration({ scopes, copy, invitation, attendance, tap, locale, rosterLocked, onRosterPending }: {
+export function StaffRegistration({ scopes, request, copy, attendance, tap, locale, tool, onTool, focused, rosterLocked, onRosterPending }: {
   scopes: ShivirAccess[];
+  // The dashboard asked for a tool of one Shivir, and there perhaps for one child.
+  request: { id: number; shivirId: string; child?: string } | null;
   copy: Copy;
-  invitation: ParentLinkMessages;
   attendance: AttendanceMessages;
   tap: AttendanceMessages;
   locale: Locale;
+  tool: StaffTool;
+  onTool: (tool: StaffTool) => void;
+  // Opened straight from Home: the page is about this one tool, and its name is the page's heading.
+  focused: boolean;
   rosterLocked: boolean;
   onRosterPending: (pending: boolean) => void;
 }) {
   const [selectedShivir, setSelectedShivir] = useState("");
-  const [tool, setTool] = useState<"registration" | "attendance" | "tap">("registration");
+  const [answered, setAnswered] = useState<number>();
+  if (request && request.id !== answered && !rosterLocked) {
+    setAnswered(request.id);
+    setSelectedShivir(request.shivirId);
+  }
 
   const shivirId = scopes.find(({ id }) => id === selectedShivir)?.id ?? scopes[0]?.id;
   if (!shivirId) return null;
@@ -58,20 +56,14 @@ export function StaffRegistration({ scopes, copy, invitation, attendance, tap, l
   const tools = {
     registration: { heading: copy.heading, icon: "register" },
     attendance: { heading: attendance.heading, icon: "attendance" },
-    tap: { heading: tap.heading, icon: "book" },
+    tap: { heading: tap.heading, icon: "tap" },
   } as const;
   const active = tools[tool];
 
   return (
-    <section className="staff-registration" aria-labelledby="staff-tool-heading">
-      <div className="staff-header">
-        <div className="account-heading">
-          <span className="feature-icon"><Icon name={active.icon} /></span>
-          <div className="staff-title">
-            <p>{attendance.staffTools}</p>
-            <h2 id="staff-tool-heading">{active.heading}</h2>
-          </div>
-        </div>
+    <section className="staff-registration" data-focused={focused || undefined} aria-labelledby="staff-tool-heading">
+      <h2 className="sr-only" id="staff-tool-heading">{active.heading}</h2>
+      {!(focused && scopes.length === 1) && <div className="staff-header">
         <div className="form-field">
           <label htmlFor="registration-shivir">{copy.chooseShivir}</label>
           <select id="registration-shivir" value={shivirId} disabled={rosterLocked}
@@ -79,53 +71,62 @@ export function StaffRegistration({ scopes, copy, invitation, attendance, tap, l
             {scopes.map(({ id, name }) => <option value={id} key={id}>{name}</option>)}
           </select>
         </div>
-      </div>
+      </div>}
       <div className="form-actions staff-tool-switch" role="group" aria-label={attendance.staffTools}>
         {(["registration", "attendance", "tap"] as const).map((value) => (
-          <button key={value} type="button"
+          <button key={value} type="button" className="tool-tab"
             aria-pressed={tool === value} disabled={rosterLocked && tool !== value}
-            onClick={() => setTool(value)}>
+            onClick={() => onTool(value)}>
+            {tool === value && <motion.span className="nav-pill" layoutId="tool-pill" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}
             <Icon name={tools[value].icon} />
-            {value === "registration" ? interfaceMessages[locale].childrenTool : tools[value].heading}
+            <span>{value === "registration" ? interfaceMessages[locale].childrenTool : tools[value].heading}</span>
           </button>
         ))}
       </div>
       {tool === "registration" ? (
-        <Roster key={shivirId} path={`/shivirs/${shivirId}/children`} copy={copy} invitation={invitation} locale={locale} />
-      ) : (
+        <Roster key={request?.shivirId === shivirId ? `${shivirId}:${request.id}` : shivirId} child={request?.shivirId === shivirId ? request.child : undefined} shivirId={shivirId} path={`/shivirs/${shivirId}/children`} copy={copy} locale={locale} focused={focused} />
+      ) : (<>
         <DailyRosterPanel key={`${shivirId}:${tool}`} shivirId={shivirId} kind={tool} locale={locale}
           copy={tool === "attendance" ? attendance : tap} locked={rosterLocked} onPendingChange={onRosterPending} />
-      )}
+        <RosterExport key={`export-${shivirId}`} shivir={scopes.find(({ id }) => id === shivirId) ?? scopes[0]} locale={locale} />
+      </>)}
     </section>
   );
 }
 
-function Roster({ path, copy, invitation, locale }: { path: string; copy: Copy; invitation: ParentLinkMessages; locale: Locale }) {
-  const [search, setSearch] = useState("");
-  const [request, setRequest] = useState({ search: "", offset: 0 });
-  const [result, setResult] = useState<{ request: typeof request; data: Page | ErrorKey } | null>(null);
+function Roster({ shivirId, child = "", path, copy, locale, focused }: { shivirId: string; child?: string; path: string; copy: Copy; locale: Locale; focused: boolean }) {
+  const [formOpen, setFormOpen] = useState(false);
+  const [search, setSearch] = useState(child);
+  const [request, setRequest] = useState({ search: child, offset: 0, check: false });
+  const [result, setResult] = useState<{ request: typeof request; group: string; data: Page | ErrorKey } | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [newChild, setNewChild] = useState<Child | null>(null);
-  const page = result?.request === request ? result.data : null;
+  const filter = useGroupFilter(shivirId);
+  const { group, groups, choose, listed } = filter;
+  const [picking, setPicking] = useState(false);
+  const labels = guardianPhoneMessages[locale];
+  const page = result?.request === request && result.group === group ? result.data : null;
 
   useEffect(() => {
     const controller = new AbortController();
     void (async () => {
-      const query = new URLSearchParams({ search: request.search, offset: String(request.offset) });
+      const query = new URLSearchParams({ search: request.search, offset: String(request.offset), ...(request.check && { check: "true" }) });
       try {
-        const response = await sessionFetch(`${path}?${query}`, { signal: controller.signal });
-        const data = response.ok ? await response.json() as Page : responseError(response);
-        if (!controller.signal.aborted) setResult({ request, data });
+        const response = await sessionFetch(`${path}?${query}${groupQuery(group)}`, { signal: controller.signal });
+        const data = response.ok ? await response.json() as Page : errorOf(response.status);
+        if (controller.signal.aborted) return;
+        setResult({ request, group, data });
+        if (typeof data !== "string") listed(data.groups);
       } catch {
-        if (!controller.signal.aborted) setResult({ request, data: "unavailable" });
+        if (!controller.signal.aborted) setResult({ request, group, data: "unavailable" });
       }
     })();
     return () => controller.abort();
-  }, [path, request]);
+  }, [path, request, group, listed]);
 
   function showName(name: string) {
     setSearch(name);
-    setRequest({ search: name, offset: 0 });
+    setRequest({ search: name, offset: 0, check: false });
   }
 
   function saved(action: Notice, name: string) {
@@ -135,53 +136,65 @@ function Roster({ path, copy, invitation, locale }: { path: string; copy: Copy; 
 
   return (
     <div className="staff-roster">
-      <div className="registration-entry">
+      {/* On a phone the list comes first, so the form waits behind its button. A wide screen shows both side by side. */}
+      {focused && (
+        <button type="button" className="secondary registration-toggle" aria-expanded={formOpen} aria-controls="registration-entry" onClick={() => setFormOpen(!formOpen)}>
+          <Icon name={formOpen ? "close" : "register"} />{copy.add}
+        </button>
+      )}
+      <div className="registration-entry" id="registration-entry" data-closed={(focused && !formOpen) || undefined}>
         <RegistrationForm path={path} copy={copy} locale={locale} onSaved={(child) => {
           setNewChild(child);
+          // A new child has no group yet, so everyone is shown again.
+          choose("");
           saved("added", child.displayName);
         }} onMatch={(name) => {
           setNotice(null);
+          choose("");
           showName(name);
         }} />
         {notice && <p className="success-message" role="status">
-          {copy[notice]} {notice === "added" && newChild && <strong><bdi>{newChild.displayName}</bdi></strong>}
+          {notice === "phone" ? labels.saved : copy[notice]} {notice === "added" && newChild && <strong><bdi>{newChild.displayName}</bdi></strong>}
         </p>}
-        {notice === "added" && newChild && (
-          <div className="roster-actions form-actions">
-            <InviteParent key={newChild.id} childPath={`${path}/${newChild.id}`} childName={newChild.displayName} copy={invitation} />
-          </div>
-        )}
       </div>
       <div className="registration-results">
         <h3>{copy.results}</h3>
         <form className="staff-form" onSubmit={(event) => {
           event.preventDefault();
           setNotice(null);
-          setRequest({ search: cleanName(search), offset: 0 });
+          setRequest({ ...request, search: cleanName(search), offset: 0 });
         }}>
           <label htmlFor="roster-search">{copy.searchLabel}</label>
           <div className="form-actions">
-            <input id="roster-search" type="search" value={search} maxLength={120}
+            <input id="roster-search" type="search" enterKeyHint="search" value={search} maxLength={120}
               onChange={(event) => setSearch(event.target.value)} />
             <button type="submit" className="secondary">{copy.search}</button>
           </div>
         </form>
+        <GroupFilter filter={filter} locale={locale} onChoose={(next) => { choose(next); setNotice(null); setRequest({ ...request, offset: 0 }); }} />
+        {typeof page === "object" && page && (request.check || Boolean(page.toCheck)) && (
+          <button type="button" className="secondary check-numbers" aria-pressed={request.check} onClick={() => { setNotice(null); setPicking(false); setSearch(""); setRequest({ search: "", offset: 0, check: !request.check }); }}>
+            <Icon name={request.check ? "people" : "phone"} />{request.check ? labels.showAll : fill(labels.toCheck, { count: page.toCheck ?? 0 })}
+          </button>
+        )}
         {!page ? (
-          <p role="status">{copy.loading}</p>
-        ) : typeof page === "string" ? (
+          <Loading label={copy.loading} shape="people" rows={4} />
+        ) : page === "unavailable" ? <CouldNotLoad onRetry={() => setRequest({ ...request })}>{copy[page]}</CouldNotLoad>
+          : typeof page === "string" ? <p role="alert">{copy[page]}</p> : (
           <>
-            <p role="alert">{copy[page]}</p>
-            {page === "unavailable" && <button type="button" onClick={() => setRequest({ ...request })}>{copy.retry}</button>}
-          </>
-        ) : (
-          <>
-            {page.children.length ? (
+            {groups.length > 0 && page.children.length > 0 && !picking && (
+              <button type="button" className="secondary" onClick={() => { setNotice(null); setPicking(true); }}><Icon name="people" />{setupMessages[locale].groups.choose}</button>
+            )}
+            {groups.length > 0 && page.children.length > 0 && picking ? (
+              <GroupPicker shivirId={shivirId} groups={groups} list={page.children} locale={locale} onClose={() => setPicking(false)}
+                onSaved={() => { setPicking(false); setNotice("updated"); setRequest({ ...request }); }} />
+            ) : page.children.length ? (
               <ul className="staff-list">
                 {page.children.map((child) =>
-                  <RosterChild key={child.id} path={`${path}/${child.id}`} child={child} copy={copy} invitation={invitation} locale={locale}
-                    onSaved={(name) => saved("updated", name)} />)}
+                  <RosterChild key={child.id} path={`${path}/${child.id}`} child={child} group={groups.find(({ id }) => id === child.groupId)?.name} copy={copy} locale={locale}
+                    onSaved={(name, what) => saved(what, name)} />)}
               </ul>
-            ) : <p role="status">{copy.empty}</p>}
+            ) : <Empty>{group && !request.search ? setupMessages[locale].groups.empty : request.check ? labels.allChecked : copy.empty}</Empty>}
             {(request.offset > 0 || page.nextOffset !== null) && (
               <div className="form-actions">
                 <button type="button" className="secondary" disabled={!request.offset} onClick={() =>
@@ -198,211 +211,54 @@ function Roster({ path, copy, invitation, locale }: { path: string; copy: Copy; 
   );
 }
 
-function RegistrationForm({ path, copy, locale, onSaved, onMatch }: {
-  path: string; copy: Copy; locale: Locale; onSaved: (child: Child) => void; onMatch: (name: string) => void;
+// Ticks take the place of the buttons on each child while several are put in a group.
+function GroupPicker({ shivirId, groups, list, locale, onSaved, onClose }: {
+  shivirId: string; groups: Group[]; list: Child[]; locale: Locale; onSaved: () => void; onClose: () => void;
 }) {
-  const [name, setName] = useState("");
+  const { groups: text, cancel, problems } = setupMessages[locale];
+  const [picked, setPicked] = useState<string[]>([]);
   const [working, setWorking] = useState(false);
-  const [outcome, setOutcome] = useState<ErrorKey | "sameName" | null>(null);
-  const [phone, setPhone] = useState(emptyPhoneDraft);
-  const [confirmed, setConfirmed] = useState(false);
-  const [phoneError, setPhoneError] = useState(false);
-  const pending = useRef<{ name: string; phone: string | null; id: string } | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const everyone = picked.length === list.length;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const displayName = cleanName(name);
-    if (!displayName) {
-      setOutcome("invalid");
-      return;
-    }
-    const parentPhone = phone.number.trim() ? normalizeSignInPhone(phone) : null;
-    if (phone.number.trim() && (!parentPhone || !confirmed)) {
-      setPhoneError(true);
-      return;
-    }
-
-    const allowSameName = outcome === "sameName";
+    const groupId = String(new FormData(event.currentTarget).get("group") ?? "") || null;
+    if (working || !picked.length) return;
     setWorking(true);
-    if (!allowSameName) setOutcome(null);
-    try {
-      if (pending.current?.name !== displayName || pending.current.phone !== parentPhone) {
-        pending.current = { name: displayName, phone: parentPhone, id: crypto.randomUUID() };
-      }
-      const response = await write(path, "POST", {
-        displayName, requestId: pending.current.id, allowSameName,
-        ...(parentPhone && { parentPhone, parentPhoneConfirmed: true }),
-      });
-      if (response.status === 409) {
-        setOutcome("sameName");
-        onMatch(displayName);
-      } else if (response.ok) {
-        const { child }: { child: Child } = await response.json();
-        pending.current = null;
-        setName("");
-        setPhone(emptyPhoneDraft);
-        setConfirmed(false);
-        setPhoneError(false);
-        setOutcome(null);
-        onSaved(child);
-      } else {
-        setOutcome(responseError(response));
-      }
-    } catch {
-      setOutcome("unavailable");
-    } finally {
-      setWorking(false);
-    }
+    setProblem(null);
+    const { ok, status } = await send(`/shivirs/${shivirId}/child-groups`, { groupId, childIds: picked });
+    setWorking(false);
+    if (ok) onSaved();
+    else setProblem(status === 404 ? problems.not_found : learningMessages[locale].unavailable);
   }
 
   return (
-    <form className="staff-form" onSubmit={submit}>
-      <div className="form-field">
-        <label htmlFor="register-child-name">{copy.name}</label>
-        <input id="register-child-name" maxLength={120} required value={name} disabled={working}
-          onChange={(event) => { setName(event.target.value); setOutcome(null); }} />
-      </div>
-      <GuardianPhoneFields id="register-parent" locale={locale} phone={phone} confirmed={confirmed} working={working}
-        error={phoneError} onPhone={(value) => { setPhone(value); setConfirmed(false); setPhoneError(false); }}
-        onConfirmed={setConfirmed} />
-      {outcome && <p role="alert">{copy[outcome]}</p>}
-      <button type="submit" disabled={working}>
-        {working ? copy.saving : outcome === "sameName" ? copy.confirm : copy.add}
-      </button>
-    </form>
-  );
-}
-
-function RosterChild({ path, child, copy, invitation, locale, onSaved }: {
-  path: string; child: Child; copy: Copy; invitation: ParentLinkMessages; locale: Locale; onSaved: (name: string) => void;
-}) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const [working, setWorking] = useState(false);
-  const [error, setError] = useState<ErrorKey | null>(null);
-  const fieldId = `child-name-${child.id}`;
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const displayName = cleanName(draft ?? "");
-    if (!displayName) {
-      setError("invalid");
-      return;
-    }
-    setWorking(true);
-    setError(null);
-    try {
-      const response = await write(path, "PATCH", { displayName });
-      if (!response.ok) setError(responseError(response));
-      else {
-        const { child: saved }: { child: Child } = await response.json();
-        onSaved(saved.displayName);
-      }
-    } catch {
-      setError("unavailable");
-    } finally {
-      setWorking(false);
-    }
-  }
-
-  return (
-    <li>
-      <div>
-        <p>{child.displayName}</p>
-        <small>{copy.reference}: <code>{child.id.slice(-8)}</code></small>
-      </div>
-      {draft === null ? (
-        <div className="roster-actions form-actions">
-          <button type="button" className="secondary" aria-label={`${copy.edit}: ${child.displayName}`}
-            onClick={() => setDraft(child.displayName)}>{copy.edit}</button>
-          <InviteParent childPath={path} childName={child.displayName} copy={invitation} />
-          <GuardianPhoneEditor path={path} child={child} copy={copy} locale={locale} onSaved={() => onSaved(child.displayName)} />
-        </div>
-      ) : (
-        <form className="staff-form" onSubmit={submit}>
-          <div className="form-field">
-            <label htmlFor={fieldId}>{copy.name}</label>
-            <input id={fieldId} maxLength={120} required value={draft} disabled={working}
-              onChange={(event) => { setDraft(event.target.value); setError(null); }} />
-          </div>
-          {error && <p role="alert">{copy[error]}</p>}
-          <div className="form-actions">
-            <button type="submit" disabled={working}>{working ? copy.saving : copy.save}</button>
-            <button type="button" className="secondary" disabled={working} onClick={() => {
-              setDraft(null);
-              setError(null);
-            }}>{copy.cancel}</button>
-          </div>
-        </form>
-      )}
-    </li>
-  );
-}
-
-function GuardianPhoneFields({ id, locale, phone, confirmed, working, error, onPhone, onConfirmed }: {
-  id: string; locale: Locale; phone: PhoneDraft; confirmed: boolean; working: boolean; error: boolean;
-  onPhone: (value: PhoneDraft) => void; onConfirmed: (value: boolean) => void;
-}) {
-  const copy = guardianPhoneMessages[locale];
-  return (
-    <div className="form-field">
-      <PhoneNumberFields id={id} locale={locale} copy={{ ...phoneMessages[locale], number: copy.label, hint: copy.hint }}
-        value={phone} disabled={working} required={false} error={error ? copy.invalid : null} onChange={onPhone} />
-      {phone.number.trim() && (
-        <label className="signup-acknowledgement">
-          <input type="checkbox" required disabled={working} checked={confirmed}
-            onChange={(event) => onConfirmed(event.target.checked)} />
-          {copy.confirm}
-        </label>
-      )}
-    </div>
-  );
-}
-
-function GuardianPhoneEditor({ path, child, copy, locale, onSaved }: {
-  path: string; child: Child; copy: Copy; locale: Locale; onSaved: () => void;
-}) {
-  const labels = guardianPhoneMessages[locale];
-  const [phone, setPhone] = useState(() => phoneDraftAfterInput(emptyPhoneDraft, child.parentPhone ?? ""));
-  const [confirmed, setConfirmed] = useState(false);
-  const [error, setError] = useState<ErrorKey | "phone" | null>(null);
-  const [working, setWorking] = useState(false);
-
-  async function save(remove: boolean) {
-    const parentPhone = remove ? null : normalizeSignInPhone(phone);
-    if (!remove && (!parentPhone || !confirmed)) {
-      setError("phone");
-      return;
-    }
-    setWorking(true);
-    setError(null);
-    try {
-      const response = await write(`${path}/parent-phone`, "PATCH", {
-        parentPhone, ...(parentPhone && { parentPhoneConfirmed: true }),
-      });
-      if (response.ok) onSaved();
-      else setError(responseError(response));
-    } catch {
-      setError("unavailable");
-    } finally {
-      setWorking(false);
-    }
-  }
-
-  return (
-    <details className="account-disclosure">
-      <summary>{labels.edit}</summary>
-      <form className="staff-form" onSubmit={(event) => { event.preventDefault(); void save(false); }}>
-        <GuardianPhoneFields id={`parent-${child.id}`} locale={locale} phone={phone} confirmed={confirmed} working={working}
-          error={error === "phone"} onPhone={(value) => { setPhone(value); setConfirmed(false); setError(null); }}
-          onConfirmed={setConfirmed} />
-        {error && error !== "phone" && <p role="alert">{copy[error]}</p>}
+    <form className="staff-form group-picker" onSubmit={(event) => void submit(event)}>
+      <p>{text.chooseHint}</p>
+      <label className="check-field"><input type="checkbox" checked={everyone} disabled={working} onChange={() => setPicked(everyone ? [] : list.map(({ id }) => id))} />{text.everyone}</label>
+      <ul className="staff-list">
+        {list.map(({ id, displayName, groupId }) => (
+          <li key={id}>
+            <label className="pick-child">
+              <input type="checkbox" checked={picked.includes(id)} disabled={working} onChange={() => setPicked(picked.includes(id) ? picked.filter((other) => other !== id) : [...picked, id])} />
+              <span className="person"><Avatar name={displayName} /><span>{displayName}<small>{groups.find((group) => group.id === groupId)?.name ?? text.without}</small></span></span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      <div className="pick-bar">
+        {problem && <p role="alert"><Unsaved only={learningMessages[locale].unavailable}>{problem}</Unsaved></p>}
+        <label htmlFor="pick-group">{text.group} <small role="status">{fill(text.chosen, { count: picked.length })}</small></label>
         <div className="form-actions">
-          <button type="submit" disabled={working}>{working ? copy.saving : copy.save}</button>
-          {child.parentPhone && (
-            <button type="button" className="secondary" disabled={working} onClick={() => void save(true)}>{labels.remove}</button>
-          )}
+          <select id="pick-group" name="group" disabled={working}>
+            {groups.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+            <option value="">{text.takeOut}</option>
+          </select>
+          <button type="submit" aria-busy={working} disabled={working || !picked.length}>{text.put}</button>
+          <button type="button" className="secondary" disabled={working} onClick={onClose}>{cancel}</button>
         </div>
-      </form>
-    </details>
+      </div>
+    </form>
   );
 }

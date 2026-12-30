@@ -60,14 +60,22 @@ test("text, buttons, form borders, and focus indicators contrast in both themes"
   const light = palette(css.match(/:root\s*\{([^}]+)\}/)[1]);
   const dark = { ...light, ...palette(css.match(/:root\[data-theme="dark"\]\s*\{([^}]+)\}/)[1]) };
 
-  for (const [name, tokens] of Object.entries({ light, dark })) {
+  const themes = { light, dark };
+  for (const [, tone, rule] of css.matchAll(/^\[data-tone="(\w+)"\]\s*\{([^}]+)\}/gm)) {
+    const night = css.match(new RegExp(`:root\\[data-theme="dark"\\] \\[data-tone="${tone}"\\]\\s*\\{([^}]+)\\}`))?.[1];
+    assert.ok(night, `${tone} has no dark colours`);
+    themes[`light ${tone}`] = { ...light, ...palette(rule) };
+    themes[`dark ${tone}`] = { ...dark, ...palette(rule), ...palette(night) };
+  }
+  assert.equal(Object.keys(themes).length, 16);
+  for (const [name, tokens] of Object.entries(themes)) {
     for (const [foreground, background, minimum] of [
       ["text", "background", 4.5], ["text", "surface", 4.5], ["text", "surface-subtle", 4.5],
       ["muted", "surface", 4.5], ["muted", "surface-subtle", 4.5], ["muted", "background", 4.5],
       ["accent", "surface", 4.5], ["accent", "accent-soft", 4.5],
       ...["hero-text", "hero-muted", "hero-accent"].flatMap((token) =>
-        ["hero", "hero-depth"].map((background) => [token, background, 4.5])),
-      ["on-accent", "accent", 4.5], ["on-accent", "accent-hover", 4.5],
+        ["hero"].map((background) => [token, background, 4.5])),
+      ["on-accent", "fill-from", 4.5], ["on-accent", "fill-to", 4.5],
       ["notice-text", "notice-bg", 4.5], ["success-text", "success-bg", 4.5],
       ["control-line", "surface", 3], ["focus", "surface", 3], ["focus", "background", 3],
     ]) {

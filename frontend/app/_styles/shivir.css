@@ -1,0 +1,98 @@
+/* The Shivir page and the country list. */
+.shivir-home { display: grid; min-width: 0; gap: 1.25rem; }
+.shivir-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1rem; margin: 0; padding: 0; list-style: none; }
+.shivir-card { position: relative; display: grid; align-content: start; gap: 0.35rem; padding: 1.2rem; border-radius: var(--radius-lg); background: var(--gloss), radial-gradient(16rem 9rem at 100% 0, color-mix(in srgb, var(--glow) 65%, transparent), transparent 72%), var(--fill); box-shadow: 0 16px 28px -18px var(--cast); color: #ffffff; }
+.shivir-card h2 { margin: 0; font-size: var(--text-heading); line-height: 1.3; }
+.shivir-card p { display: flex; align-items: center; gap: 0.5rem; margin: 0; }
+.shivir-card p svg { width: 1.2rem; height: 1.2rem; flex: none; }
+.shivir-state { justify-self: start; padding: 0.15rem 0.8rem; border-radius: 999px; background: #ffffff33; font-size: var(--text-small); font-weight: 600; }
+.shivir-state[data-on] { background: #ffffff; color: #0b5e4c; }
+.shivir-card .role-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.4rem 0 0; padding: 0; list-style: none; }
+.shivir-card .role-chips li { padding: 0.1rem 0.7rem; border-radius: 999px; background: #ffffff2e; box-shadow: inset 0 0 0 1px #ffffff55; font-size: var(--text-small); }
+.shivir-none { display: grid; justify-items: center; gap: 0.4rem; padding: 1.25rem; border-radius: var(--radius-lg); background: var(--card); box-shadow: var(--shadow); text-align: center; }
+.shivir-none > div { display: flex; justify-content: center; }
+.shivir-none .sadhak { width: 7.5rem; }
+.shivir-none h2, .shivir-none p { margin: 0; }
+.shivir-none p { max-width: 34rem; color: var(--muted); }
+/* With one Shivir, its card and the links share a row, and the programme goes below them. */
+@media (min-width: 70rem) {
+  .shivir-home:has(> .shivir-cards > .shivir-card:only-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .shivir-home > .shivir-cards:has(> .shivir-card:only-child) ~ .link-list { display: grid; }
+  .shivir-home > .link-list > li { display: grid; }
+}
+
+/* The Ask button: Sadhu ji's face. While he answers on another page, and when the answer has come, a mark sits on the edge of the circle. With large text it stays small enough to leave his face clear. */
+.nav-item[data-view="guide"] .nav-icon .sadhak { width: 2rem; height: 2rem; border-radius: 50%; background: radial-gradient(circle at 50% 35%, #fff4d6, #ffc7e4 72%); }
+/* In the phone's bar he fills the round button, inside a thin ring of its colour. */
+@media (width < 48rem) { .nav-item[data-view="guide"] .nav-icon > .sadhak { width: 93.4%; height: 93.4%; } }
+.ask-mark { position: absolute; inset: -0.2rem -0.2rem auto auto; display: grid; width: min(1.15rem, 38%); height: min(1.15rem, 38%); place-items: center; border-radius: 50%; background: #ffffff; box-shadow: 0 2px 5px #1a062680; }
+.ask-mark[data-work="thinking"]::before { width: 61%; height: 17.4%; background: radial-gradient(circle, #8a1fb0 46%, transparent 50%) 0 0 / 33.3% 100%; content: ""; animation: ask-dots 1.8s steps(3) infinite; }
+.ask-mark[data-work="ready"] { background: #0a7b4f; color: #ffffff; box-shadow: 0 0 0 2px #ffffff, 0 2px 5px #1a062680; }
+.nav-item[data-view="guide"] .ask-mark svg { width: 70%; height: 70%; stroke-width: 3.2; }
+/* The circle cuts off what passes its edge, so the light that crosses it rests while the mark is there. */
+.nav-item[data-view="guide"] .nav-icon:has(.ask-mark) { overflow: visible; }
+.nav-item[data-view="guide"] .nav-icon:has(.ask-mark)::before { content: none; }
+@keyframes ask-dots { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+
+.country-list { display: grid; gap: 0.15rem; margin: 0; padding: 0; list-style: none; }
+.country-list button { width: 100%; min-height: 48px; justify-content: flex-start; gap: 0.75rem; padding: 0.3rem 0.8rem; border-radius: var(--radius-sm); background: none; box-shadow: none; color: var(--text); font-weight: 400; text-align: start; }
+.country-list button:not(:disabled):hover { background: var(--surface-subtle); filter: none; }
+.country-list button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.country-list bdi { margin-inline-start: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+.country-list li[data-last] { margin-block-end: 0.4rem; padding-block-end: 0.4rem; border-block-end: 1px solid var(--line); }
+.country-search { position: sticky; z-index: 1; top: 0; padding-block: 0.25rem 0.6rem; background: var(--surface); }
+.sheet:has(.country-list) { width: min(100%, 26rem); max-height: min(66dvh, 34rem); }
+button.phone-country { width: auto; min-height: 48px; border-radius: 0; border-inline-end: 1.5px solid var(--line); background: none; box-shadow: none; color: var(--text); font-weight: 500; }
+button.phone-country:not(:disabled):hover { background: none; filter: none; }
+
+/* One heading height for Hindi, English, and Hinglish, so every page lines up in all three. */
+:is(h1, h2, h3, h4):is(:lang(hi), :lang(en)) { line-height: 1.4; }
+
+@media (width < 30rem) {
+  .roster-actions { gap: 0.5rem; }
+  .roster-actions > .secondary { padding-inline: 0.7rem; font-size: var(--text-small); }
+  .shelf .auth-link { padding-inline: 0.25rem; font-size: var(--text-small); }
+  .learning-card .form-actions .auth-link { padding-inline: 0.4rem; }
+}
+
+/* The main button of a card has its own row; the plain links share the next one. */
+.learning-card .form-actions:has(> .auth-link) > :not(.auth-link):first-child { flex: 1 0 100%; }
+.auth-footer .auth-link { text-align: start; }
+.thought-card .form-actions .glass-chip { gap: 0.3rem; padding-inline: 0.3rem; }
+.thought-card .form-actions .glass-chip svg { width: 1rem; height: 1rem; }
+
+.companion-top .glass-chip { flex: none; white-space: nowrap; }
+@media (width < 27rem) {
+  .companion-top { gap: 0.25rem; }
+  .companion-top .glass-chip { padding-inline: 0.6rem; }
+  .companion-top .glass-chip svg { display: none; }
+  .companion-title .ai-badge { margin-inline-start: 0.25rem; padding-inline: 0.35rem; }
+}
+@media (width < 24rem) { .choice-chips { gap: 0.3rem; } .choice-chips span { padding-inline: 0.65rem; } }
+@media (width < 22rem) { .companion-face { display: none; } }
+
+/* A tool opened from Home. Its name is a slim bar, so the list itself is on the first screen. */
+.workspace-header[data-tool] { min-height: 0; padding: 0.7rem 1.25rem; border-radius: 1.4rem; }
+.workspace-header[data-tool] .workspace-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.9rem; }
+.workspace-header[data-tool] h1 { font-size: var(--text-heading); }
+.workspace-header[data-tool] p { margin: 0; }
+[data-focused] .staff-header label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.registration-toggle { display: none; }
+
+@media (width < 50rem) {
+  .registration-toggle { display: inline-flex; justify-self: start; }
+  .registration-entry[data-closed] { display: none; }
+  .staff-registration[data-focused] { gap: 0.75rem; }
+  [data-focused] .attendance-panel { gap: 0.6rem; }
+  [data-focused] .registration-results { padding-block-start: 0; border-top: 0; }
+}
+
+@media (width < 36rem) {
+  [data-focused] .attendance-heading { flex-wrap: nowrap; }
+  [data-focused] .attendance-heading h3 { min-width: 0; font-size: var(--text-normal); }
+  /* The instructions stay for screen readers. On a small screen the children matter more. */
+  [data-focused] .attendance-help:has(+ .roster-counts) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  [data-focused] .roster-counts > div { padding-block: 0.35rem; }
+  [data-focused] .attendance-date { width: 10rem; flex: none; }
+  [data-focused] .attendance-date label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}

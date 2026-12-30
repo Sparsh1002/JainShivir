@@ -143,12 +143,10 @@ test("phone OTP preserves account access and links only confirmed, current guard
       assert.equal(secondRegistration.statusCode, 201);
       const firstChild = firstRegistration.json().child.id;
       const secondChild = secondRegistration.json().child.id;
-      const expiredRegistration = await add("Expired Phone Child", newPhone);
-      assert.equal(expiredRegistration.statusCode, 201);
-      const expiredChild = expiredRegistration.json().child.id;
-      await client.query("UPDATE child_parent_phone_access SET expires_at = now() - interval '1 second' WHERE child_id = $1", [expiredChild]);
-      const history = (child) => `/parent${shivir}/children/${child}/history`;
-      assert.equal((await request(history(firstChild), undefined, memberByPhone)).statusCode, 404);
+      const elsewhere = (await add("Somebody Else", "+12025550118")).json().child.id;
+      const history = (child) => `/parent${shivir}/children/${child}/summary`;
+      // The number was verified before the child was registered, so nobody has to sign in again.
+      assert.equal((await request(history(firstChild), undefined, memberByPhone)).statusCode, 200);
 
       await letResend(newPhone);
       const nextOtp = challenge(await phoneLogin(newPhone));
@@ -156,7 +154,7 @@ test("phone OTP preserves account access and links only confirmed, current guard
       const linked = (await request("/parent/children", undefined, parentWithChildren)).json().children;
       assert.deepEqual(linked.map(({ childId }) => childId), [firstChild, secondChild]);
       assert.ok(linked.every((child) => !("parentPhone" in child)));
-      assert.equal((await request(history(expiredChild), undefined, parentWithChildren)).statusCode, 404);
+      assert.equal((await request(history(elsewhere), undefined, parentWithChildren)).statusCode, 404);
       assert.deepEqual((await request("/shivirs", undefined, parentWithChildren)).json().shivirs[0].roles, ["parent"]);
       assert.equal((await request(history(firstChild), undefined, parentWithChildren)).statusCode, 200);
       assert.equal((await request(`${shivir}/children/${firstChild}/parent-phone`, { parentPhone: null }, parentWithChildren, "PATCH")).statusCode, 404);

@@ -3,7 +3,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { Icon } from "./icon";
 
-export function Preferences({ label, children }: { label: string; children: ReactNode }) {
+export function Preferences({ label, language, children }: { label: string; language: string; children: ReactNode }) {
   const disclosure = useRef<HTMLDetailsElement>(null);
   const trigger = useRef<HTMLElement>(null);
 
@@ -27,7 +27,7 @@ export function Preferences({ label, children }: { label: string; children: Reac
         trigger.current?.focus();
       }
     }}>
-      <summary ref={trigger}><Icon name="settings" />{label}</summary>
+      <summary ref={trigger}><Icon name="globe" /><span className="sr-only">{label}: </span>{language}</summary>
       <div className="preferences-panel">{children}</div>
     </details>
   );

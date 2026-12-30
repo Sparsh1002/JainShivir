@@ -1,0 +1,126 @@
+/* Asking and answering: the question card, its clock, languages, and the quiz builder. */
+.live-room:not(:fullscreen):has(.question-card) { padding: 0; background: none; box-shadow: none; }
+
+.question-card {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  gap: 0.9rem;
+  margin-block-start: 2.25rem;
+  padding: 2.75rem clamp(1rem, 3vw, 1.75rem) clamp(1rem, 3vw, 1.75rem);
+  border: 2px solid color-mix(in srgb, var(--clock, var(--accent)) 45%, var(--surface));
+  border-radius: 2rem;
+  background: var(--card) padding-box;
+  box-shadow: var(--shadow);
+  transition: border-color 400ms;
+}
+
+.question-card[data-level="full"] { --clock: #12915a; }
+.question-card[data-level="half"] { --clock: #d97a00; }
+.question-card[data-level="last"] { --clock: #d41c4e; }
+
+/* The clock sits on the middle of the top border. */
+.question-clock {
+  position: absolute;
+  z-index: 1;
+  inset: -2.4rem auto auto 50%;
+  display: grid;
+  width: 4.75rem;
+  height: 4.75rem;
+  place-items: center;
+  padding: 0.3rem;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--clock, var(--accent)) 45%, var(--surface)), 0 10px 20px -10px #1a062680;
+  transform: translateX(-50%);
+}
+
+.question-clock .ring { --ring-on: var(--clock); width: 100%; }
+.question-clock .kamal { width: 3.6rem; }
+.question-top { display: flex; min-height: 44px; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem 1rem; }
+.question-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.4rem; margin-inline-start: auto; }
+.question-prompt { font-family: var(--display); font-size: var(--text-heading); font-weight: 700; line-height: 1.35; overflow-wrap: break-word; white-space: pre-line; }
+
+.language-switch { display: inline-flex; max-width: 100%; flex: none; flex-wrap: wrap; gap: 0.2rem; padding: 0.2rem; border-radius: 1.5rem; background: var(--surface-hover); }
+.language-switch button { min-height: 44px; flex: none; white-space: nowrap; padding: 0.3rem 0.9rem; border-radius: 999px; background: none; box-shadow: none; color: var(--text); font-size: var(--text-small); font-weight: 500; }
+.language-switch button[aria-pressed="true"] { background: var(--surface); box-shadow: 0 3px 8px -4px #1a062680; color: var(--accent); font-weight: 600; }
+.language-switch small { color: inherit; font-weight: 400; }
+
+.card-badges { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.35rem; }
+.card-badge { display: inline-flex; flex: none; align-items: center; gap: 0.25rem; }
+.card-badge svg { width: 0.95rem; height: 0.95rem; }
+.card-badge[data-good] { background: var(--success-bg); color: var(--success-text); }
+.card-facts { display: grid; gap: 0.35rem; margin: 0.2rem 0 0.5rem; padding: 0; list-style: none; }
+.card-facts li { display: flex; align-items: flex-start; gap: 0.5rem; font-size: var(--text-small); }
+.card-facts svg { width: 1.15rem; height: 1.15rem; flex: none; margin-block-start: 0.15rem; color: var(--accent); }
+.learning-card .form-actions { width: 100%; align-items: center; }
+:is(.learning-card, .form-actions, .suggest) button svg { width: 1.15rem; height: 1.15rem; flex: none; }
+
+.player-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; margin: 0.5rem 0 0; padding: 0; list-style: none; }
+.player-chips .avatar { width: 2.25rem; height: 2.25rem; margin-inline-end: 0.5rem; font-size: var(--text-small); }
+.player-chips li { display: inline-flex; align-items: center; padding-inline-start: 0.25rem; border-radius: 999px; background: var(--surface); font-weight: 500; }
+.fast-flag { display: flex; align-items: center; gap: 0.25rem; }
+.fast-flag svg { width: 1rem; height: 1rem; }
+
+/* Small screens: every option should be in view while the clock runs. */
+@media (width < 40rem) and (height < 48rem) {
+  .question-card { gap: 0.6rem; margin-block-start: 1.75rem; padding: 2rem 0.9rem 0.9rem; }
+  .question-clock { inset-block-start: -2.1rem; width: 4rem; height: 4rem; }
+  .question-clock .kamal { width: 3rem; }
+  .question-card .quiz-progress { display: none; }
+  .question-card .answer-grid { gap: 0.5rem; }
+  .question-card button.answer { min-height: 3.25rem; padding-block: 0.4rem; }
+}
+
+/* Quiz builder. While someone writes a quiz, the rest of the page steps aside. */
+.workspace-anchor:has(.builder) > :not(:has(.builder)) { display: none; }
+.builder { gap: 1.1rem; }
+.builder :is(small, .role-hint, .row-text small, .staff-title p),
+.staff-registration:has(.builder) .staff-title p { font-size: var(--text-small); }
+.builder-steps { display: grid; width: 100%; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
+.builder-steps li { position: relative; }
+.builder-steps li + li::before { position: absolute; z-index: 0; inset: 1.35rem 50% auto -50%; height: 3px; background: var(--surface-hover); content: ""; }
+.builder-steps li:has([data-done]) + li::before { background: var(--accent); }
+button.step-button { z-index: 1; width: 100%; flex-direction: column; gap: 0.3rem; padding: 0.2rem; background: none; box-shadow: none; color: var(--muted); font-size: var(--text-small); font-weight: 500; line-height: 1.3; }
+.step-button span { display: grid; width: 2.4rem; height: 2.4rem; place-items: center; border-radius: 50%; background: var(--surface-hover); color: var(--text); font-family: var(--display); font-size: var(--text-normal); font-weight: 700; line-height: 1; }
+.step-button[data-done] span { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); color: var(--accent); }
+.step-button[aria-current] { color: var(--accent); font-weight: 600; }
+.step-button[aria-current] span { background: var(--gloss), var(--fill); box-shadow: 0 6px 14px -6px var(--cast); color: #ffffff; }
+
+.more-options { width: 100%; border-radius: var(--radius-md); background: var(--surface-subtle); }
+.more-options summary { display: flex; min-height: 3.25rem; align-items: center; gap: 0.6rem; padding: 0.5rem 1.1rem; font-weight: 600; cursor: pointer; list-style: none; }
+.more-options summary::-webkit-details-marker { display: none; }
+.more-options summary::after { width: 0.5rem; height: 0.5rem; margin-inline: auto 0.25rem; border: solid var(--accent); border-width: 0 2px 2px 0; transform: rotate(45deg); content: ""; }
+.more-options[open] summary::after { transform: rotate(225deg); }
+.more-options .bell-count { position: static; }
+.more-options > div { display: grid; justify-items: start; gap: 1.1rem; padding: 0.25rem 1.1rem 1.25rem; }
+.more-options .role-hint { margin-block-start: -0.6rem; }
+.answer-feedback { display: grid; gap: 0.6rem; }
+
+.translate-bar { display: grid; width: 100%; justify-items: start; gap: 0.75rem; padding: 1rem; border-radius: var(--radius-md); background: var(--accent-soft); }
+.question-list { display: grid; width: 100%; gap: 0.6rem; margin: 0; padding: 0; list-style: none; }
+.question-editor { min-width: 0; overflow: hidden; border-radius: var(--radius-md); background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--line); }
+.question-editor[data-open] { box-shadow: inset 0 0 0 2px var(--accent); }
+button.question-toggle { width: 100%; justify-content: flex-start; padding: 0.6rem 0.8rem; border-radius: var(--radius-md); background: none; box-shadow: none; color: var(--text); font-weight: 500; text-align: start; }
+.question-number { display: grid; width: 2rem; height: 2rem; flex: none; place-items: center; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.question-preview { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.question-toggle .card-badge { background: var(--notice-bg); color: var(--notice-text); }
+.question-toggle .card-badge[data-good] { background: var(--success-bg); color: var(--success-text); }
+.question-fields { display: grid; gap: 0.8rem; padding: 0.4rem 0.9rem 1rem; }
+.question-tools { align-items: center; }
+.issue-list ul { margin: 0; padding: 0; list-style: none; }
+.issue-list .auth-link { color: inherit; text-align: start; }
+.builder-preview { display: grid; width: 100%; gap: 0.75rem; }
+.builder-actions { width: 100%; align-items: center; padding-block-start: 1rem; border-top: 1px solid var(--line); }
+.builder-actions .auth-link { margin-inline-start: auto; }
+
+@media (width < 40rem) {
+  .builder-actions > button:not(.auth-link) { flex: 1 1 8rem; }
+}
+
+@media (forced-colors: active) {
+  .question-card { border-color: CanvasText; }
+  :is(.segmented, .language-switch) [aria-pressed="true"] { outline: 2px solid Highlight; }
+}
+
+.issue-list svg { flex: none; }

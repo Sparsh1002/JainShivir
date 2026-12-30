@@ -2,12 +2,22 @@
 
 import { useEffect, useReducer, useRef, useState } from "react";
 import type { AttendanceMessages } from "../_i18n/attendance-messages";
+import { extraMessages } from "../_i18n/extra-messages";
 import type { Locale } from "../_i18n/messages";
+import { setupMessages } from "../_i18n/setup-messages";
 import { sessionFetch } from "../api-url";
+import { Avatar } from "./avatar";
 import {
   attendanceBatch, attendanceDraftLocked, attendanceReducer, confirmsAttendanceBatch, initialAttendanceState, isEventDate,
-  selectedStatus, shivirToday, type AttendanceMark, type AttendancePage, type AttendanceStatus,
+  selectedStatus, shivirToday, tapChoices, type AttendanceMark, type AttendancePage, type AttendanceStatus,
 } from "./attendance-state";
+import { GroupFilter, useGroupFilter } from "./child-groups";
+import { DateField } from "./date-field";
+import { groupQuery, type Group } from "./group-choice";
+import { Icon } from "./icon";
+import { Loading } from "./placeholders";
+import { fill } from "./resource";
+import { CouldNotLoad, Unsaved } from "./trouble";
 
 type Copy = AttendanceMessages;
 const choices = [
@@ -24,6 +34,7 @@ export function DailyRosterPanel({ shivirId, kind, locale, copy, locked, onPendi
   const [date, setDate] = useState(shivirToday);
   const [offsets, setOffsets] = useState([0]);
   const heading = useRef<HTMLHeadingElement>(null);
+  const filter = useGroupFilter(shivirId);
   const offset = offsets[offsets.length - 1];
   const validDate = isEventDate(date);
 
@@ -36,36 +47,45 @@ export function DailyRosterPanel({ shivirId, kind, locale, copy, locked, onPendi
     <div className="attendance-panel">
       <div className="attendance-heading">
         <h3 ref={heading} tabIndex={-1}>{copy.roster}</h3>
-        <div className="form-field attendance-date">
-          <label htmlFor="attendance-date">{copy.date}</label>
-          <input id="attendance-date" type="date" min="0001-01-01" max="9999-12-31"
-            value={date} disabled={locked} aria-invalid={!validDate} onChange={(event) => {
-              setDate(event.target.value);
-              setOffsets([0]);
-            }} />
+        <div className="attendance-date">
+          <DateField id="attendance-date" label={copy.date} locale={locale} required quick={[0, -1]} value={date} disabled={locked} onChange={(day) => {
+            setDate(day);
+            setOffsets([0]);
+          }} />
         </div>
       </div>
+      <GroupFilter filter={filter} locale={locale} disabled={locked} onChoose={(group) => { filter.choose(group); setOffsets([0]); }} />
       {validDate ? (
-        <RosterEntries key={`${date}:${offset}`} path={`/shivirs/${shivirId}/${kind}/${date}`}
-          kind={kind} locale={locale} offset={offset} copy={copy} onPendingChange={onPendingChange} navigate={navigate} />
+        <RosterEntries key={`${date}:${offset}:${filter.group}`} path={`/shivirs/${shivirId}/${kind}/${date}`}
+          kind={kind} locale={locale} offset={offset} group={filter.group} onGroups={filter.listed} copy={copy} onPendingChange={onPendingChange} navigate={navigate} />
       ) : <p role="status">{copy.chooseDate}</p>}
     </div>
   );
 }
 
-function RosterEntries({ path, kind, locale, offset, copy, onPendingChange, navigate }: {
-  path: string; kind: RosterKind; locale: Locale; offset: number;
+function RosterEntries({ path, kind, locale, offset, group, onGroups, copy, onPendingChange, navigate }: {
+  path: string; kind: RosterKind; locale: Locale; offset: number; group: string; onGroups: (groups?: Group[]) => void;
   copy: Copy; onPendingChange: (pending: boolean) => void;
   navigate: (next?: number) => void;
 }) {
   const [state, dispatch] = useReducer(attendanceReducer, initialAttendanceState);
   const [loadVersion, setLoadVersion] = useState(0);
+  const [find, setFind] = useState("");
   const saving = useRef(false);
   const batch = attendanceBatch(state);
   const pending = batch.length > 0;
   const conflictRows = new Map(state.conflicts.map((mark) => [mark.childId, mark]));
   const canSave = !state.conflicts.length && state.feedback !== "sessionEnded" && state.feedback !== "rosterChanged";
   const catalog = state.page?.catalog ?? [];
+  const extra = extraMessages[locale].attendance;
+  const children = state.page?.children ?? [];
+  const shown = children.filter(({ displayName }) => displayName.toLowerCase().includes(find.trim().toLowerCase()));
+  const unmarked = children.filter((row) => selectedStatus(state, row) === null);
+  const countOf = (status: AttendanceStatus) => children.filter((row) => selectedStatus(state, row) === status).length;
+  const counts = kind === "tap"
+    ? [{ label: extra.marked, count: children.length - unmarked.length, look: "present" }, { label: extra.unmarked, count: unmarked.length, look: "unmarked" }]
+    : [{ label: copy.present, count: countOf("present"), look: "present" }, { label: copy.absent, count: countOf("absent"), look: "absent" },
+      { label: copy.unmarked, count: unmarked.length, look: "unmarked" }];
   function labelFor(status: AttendanceStatus) {
     if (status === null) return copy.unmarked;
     if (kind === "tap") return catalog.find(({ code }) => code === status)?.labels[locale] ?? status;
@@ -92,7 +112,7 @@ function RosterEntries({ path, kind, locale, offset, copy, onPendingChange, navi
     const controller = new AbortController();
     void (async () => {
       try {
-        const response = await sessionFetch(`${path}?offset=${offset}`, { signal: controller.signal });
+        const response = await sessionFetch(`${path}?offset=${offset}${groupQuery(group)}`, { signal: controller.signal });
         if (!response.ok) {
           if (!controller.signal.aborted) dispatch({
             type: "loadFailed",
@@ -104,13 +124,15 @@ function RosterEntries({ path, kind, locale, offset, copy, onPendingChange, navi
         if (!Array.isArray(page?.children) || (kind === "tap" && !Array.isArray(page.catalog))) {
           throw new Error("Missing roster data");
         }
-        if (!controller.signal.aborted) dispatch({ type: "loaded", page });
+        if (controller.signal.aborted) return;
+        dispatch({ type: "loaded", page });
+        onGroups(page.groups);
       } catch {
         if (!controller.signal.aborted) dispatch({ type: "loadFailed", error: "loadFailed" });
       }
     })();
     return () => controller.abort();
-  }, [path, kind, offset, loadVersion]);
+  }, [path, kind, offset, group, onGroups, loadVersion]);
 
   function reload() {
     dispatch({ type: "reset" });
@@ -138,7 +160,7 @@ function RosterEntries({ path, kind, locale, offset, copy, onPendingChange, navi
       } else {
         dispatch({
           type: "saveFailed",
-          error: response.status === 401 ? "sessionEnded" : response.status === 404 ? "rosterChanged" : "saveFailed",
+          error: response.status === 401 ? "sessionEnded" : response.status === 404 || response.status === 400 ? "rosterChanged" : "saveFailed",
         });
       }
     } catch {
@@ -150,27 +172,36 @@ function RosterEntries({ path, kind, locale, offset, copy, onPendingChange, navi
 
   return (
     <>
-      {state.loadError ? (
-        <>
-          <p role="alert">{copy[state.loadError]}</p>
-          {state.loadError === "loadFailed" && <button type="button" className="secondary" onClick={reload}>{copy.retryLoad}</button>}
-        </>
-      ) : !state.page ? <p role="status">{copy.loading}</p> : state.page.children.length ? (
+      {state.loadError === "loadFailed" ? <CouldNotLoad onRetry={reload}>{copy[state.loadError]}</CouldNotLoad>
+      : state.loadError ? <p role="alert">{copy[state.loadError]}</p> : !state.page ? <Loading label={copy.loading} shape={kind} rows={4} /> : state.page.children.length ? (
         <>
           <p className="attendance-help">{copy.instructions}</p>
+          <dl className="roster-counts" aria-label={extra.summary}>
+            {counts.map(({ label, count, look }) => <div key={look} data-look={look}><dt>{label}</dt><dd>{count}</dd></div>)}
+          </dl>
+          <div className="roster-tools">
+            <div className="search-field"><Icon name="search" />
+              <input type="search" enterKeyHint="search" aria-label={extra.find} placeholder={extra.find} value={find} onChange={(event) => setFind(event.target.value)} /></div>
+            {kind === "attendance" && !find.trim() && unmarked.length > 0 && (
+              <button type="button" className="secondary" disabled={attendanceDraftLocked(state)}
+                onClick={() => { for (const { childId } of unmarked) dispatch({ type: "choose", childId, status: "present" }); }}><Icon name="check" />{extra.allPresent}</button>
+            )}
+          </div>
+          {shown.length === 0 && <p role="status">{extra.noMatch}</p>}
           <ul className="attendance-list">
-            {state.page.children.map((row) => {
+            {shown.map((row) => {
               const conflict = conflictRows.get(row.childId);
-              const reference = row.childId.slice(-8);
-              const childLabel = `${row.displayName}, ${copy.reference}: ${reference}`;
+              const same = row.sameName && [fill(copy.sameName, { number: row.sameName.number, total: row.sameName.total }), row.sameName.phoneEnd && fill(copy.phoneEnd, { end: row.sameName.phoneEnd })].filter(Boolean).join(", ");
+              const childLabel = same ? `${row.displayName}, ${same}` : row.displayName;
               const selected = selectedStatus(state, row);
               return (
                 <li className="attendance-row" key={row.childId}>
-                  <div>
+                  <div className="person"><Avatar name={row.displayName} /><div>
                     <p className="attendance-name">{row.displayName}</p>
-                    <small>{copy.reference}: <code>{reference}</code> · {copy.savedMark}: {labelFor(row.status)}</small>
+                    {same && <p className="same-name">{same}</p>}
+                    <small>{copy.savedMark}: {labelFor(row.status)}</small>
                     {conflict && <p className="attendance-conflict">{copy.latest}: {labelFor(conflict.status)}</p>}
-                  </div>
+                  </div></div>
                   {kind === "tap" ? (
                     <select className="tap-select" aria-label={`${copy.heading}: ${childLabel}`}
                       value={selected ?? ""} disabled={attendanceDraftLocked(state)}
@@ -178,7 +209,7 @@ function RosterEntries({ path, kind, locale, offset, copy, onPendingChange, navi
                         type: "choose", childId: row.childId, status: event.target.value || null,
                       })}>
                       <option value="">{copy.unmarked}</option>
-                      {catalog.map(({ code, labels }) => <option value={code} key={code}>{labels[locale]}</option>)}
+                      {tapChoices(catalog, row).map(({ code, labels }) => <option value={code} key={code}>{labels[locale]}</option>)}
                     </select>
                   ) : (
                     <fieldset className="attendance-choices" disabled={attendanceDraftLocked(state)}>
@@ -197,7 +228,7 @@ function RosterEntries({ path, kind, locale, offset, copy, onPendingChange, navi
             })}
           </ul>
         </>
-      ) : <p role="status">{copy.empty}</p>}
+      ) : <p role="status">{group ? setupMessages[locale].groups.empty : copy.empty}</p>}
 
       {(offset > 0 || state.page?.nextOffset != null) && (
         <div className="form-actions attendance-pagination">
@@ -213,7 +244,7 @@ function RosterEntries({ path, kind, locale, offset, copy, onPendingChange, navi
           {state.conflicts.length > 0 && <p role="alert">{copy.conflict}</p>}
           {state.feedback && (
             <p role={state.feedback === "saved" || state.feedback === "reviewed" ? "status" : "alert"}
-              className={state.feedback === "saved" ? "success-message" : undefined}>{copy[state.feedback]}</p>
+              className={state.feedback === "saved" ? "success-message" : undefined}>{state.feedback === "saveFailed" ? <Unsaved>{copy[state.feedback]}</Unsaved> : copy[state.feedback]}</p>
           )}
           {pending && (
             <>

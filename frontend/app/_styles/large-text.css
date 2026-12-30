@@ -1,0 +1,324 @@
+/* With larger text on a phone only the words grow. Pictures stop at a share of the screen, so nothing is pushed off its edge. */
+@media (width < 48rem) {
+  .app-bar .brand-mark { width: min(2.5rem, 11.2vw); height: min(2.5rem, 11.2vw); }
+  .app-bar .wordmark svg { height: min(2.1rem, 9.4vw); }
+  button.app-face .avatar { width: min(2.6rem, 13vw); height: min(2.6rem, 13vw); }
+
+  .hero-art > .scene { width: min(clamp(7rem, 26vw, 10.5rem), 31.2vw); }
+  .hero-art .scene-home .sadhak { width: min(clamp(6.5rem, 24vw, 10.5rem), 28vw); }
+  .hero-art .scene-home:has(.sadhak + .sadhak) .sadhak { width: min(clamp(4rem, 17.5vw, 9rem), 18vw); }
+  .hero-art .scene-family .sadhak { width: min(clamp(4.5rem, 17vw, 8.5rem), 18.5vw); }
+  .hero-art .scene-family .sadhak-front { width: min(clamp(3.75rem, 14vw, 7rem), 15.5vw); }
+
+  .workspace-shell .nav-item[data-view="guide"] .nav-icon { width: min(3.75rem, 18.5vw); height: min(3.75rem, 18.5vw); }
+  .answer-text { flex-basis: 5rem; }
+  .app-tools { gap: min(0.4rem, 1.6vw); }
+  .staff-tool-switch button { padding-inline: 0.2rem; }
+  .recap-list .answer-text { flex-basis: 7rem; }
+  .live-lobby { padding-inline: min(1rem, 4vw); }
+}
+
+@media (48rem <= width < 72rem) { .staff-tool-switch button { gap: 0.25rem; padding-inline: 0.2rem; } }
+
+@media (width < 23rem) {
+  .hero-art .scene-family .sadhak { width: min(3.3rem, 16.5vw); }
+  .hero-art .scene-family .sadhak-front { width: min(2.8rem, 14vw); }
+}
+
+.card-top { flex-wrap: wrap; }
+.live-lobby,
+.live-message,
+.answer-chart li,
+.standings,
+.standings > ol:not(.live-podium) { grid-template-columns: minmax(0, 1fr); }
+.own-result { grid-template-columns: auto minmax(0, 1fr); }
+
+/* Faces keep inside their own column. */
+.kind-choice label > span,
+.standings .live-podium li { grid-template-columns: minmax(0, 1fr); }
+.kind-choice .avatar,
+.standings .live-podium li > .avatar { height: auto; max-width: 100%; aspect-ratio: 1; }
+.answer-chart .answer-letter { height: auto; max-width: 100%; aspect-ratio: 1; }
+
+/* These boxes are measured in letters, not pixels, so the rules start when the text has little room left. */
+.header-inner,
+.workspace-header,
+.live-room[data-host],
+.notice-panel,
+.standings,
+.link-list { container-type: inline-size; }
+
+/* The greeting needs the sky's place when its letters are larger. */
+@container (width < 58rem) { .scene-home > .scene { display: none; } }
+
+/* On a tablet the pictures give way in the same manner. */
+@media (width >= 48rem) {
+  @container (width < 30rem) {
+    .hero-art > .scene,
+    .hero-art .kamal,
+    .hero-art .scene-shivir { width: 17vw; }
+    .hero-art .scene-home .sadhak { width: 17vw; }
+    .hero-art .scene-home:has(.sadhak + .sadhak) .sadhak { width: 12vw; }
+    .hero-art .scene-family .sadhak { width: 10vw; }
+    .hero-art .scene-family .sadhak-front { width: 8vw; }
+  }
+}
+
+/* The close button stays in the corner, and posting gets its own line in every language. */
+@container (width < 24rem) {
+  .notice-panel > header { flex-wrap: wrap; }
+  .notice-panel > header h2 { flex: 1 0 auto; }
+  .notice-panel > header button:not(.round-button) { flex: 1 0 100%; order: 1; }
+  .live-room[data-host] > .form-actions { gap: 0.45rem; }
+  .live-room[data-host] > .form-actions button { padding-inline: 0.75rem; }
+}
+
+@container (width < 19rem) {
+  .notice-card > .feature-icon { display: none; }
+  .notice-time > :is(span, b) { min-width: 0; flex: 0 1 auto; white-space: normal; }
+  .notice-card { grid-template-columns: minmax(0, 1fr) auto; }
+}
+
+@container (width < 15rem) {
+  .header-inner .brand-mark { width: 12vw; height: 12vw; }
+  .header-inner .wordmark svg { height: 8.4vw; }
+  /* The picture on Profile stays, because it is the way to change it. */
+  .workspace-header:not([data-view="profile"]) .hero-art,
+  .standings ol:not(.live-podium) .avatar { display: none; }
+  .link-row { gap: 0.5rem 0.7rem; padding-inline: 0.75rem; }
+  .link-row > .feature-icon { display: none; }
+  .link-row > .secondary { margin-inline-start: 0; }
+}
+
+/* Stacked buttons would hide the code, so here they wait at the end of the page. */
+@container (width < 14rem) {
+  .live-room[data-host] > .form-actions { position: static; }
+}
+
+@container (width < 11rem) {
+  .standings ol:not(.live-podium) li { flex-wrap: wrap; }
+  .standings ol:not(.live-podium) bdi { flex-basis: calc(100% - 3.5rem); }
+  .standings ol:not(.live-podium) strong { margin-inline-start: 3.05rem; }
+}
+
+@container (width < 10rem) {
+  button.link-row { flex-wrap: wrap; }
+  .link-row .row-text { flex-basis: 100%; }
+}
+
+/* Text at twice its size, set in the browser or the phone. A grid column is as wide as its longest line unless it may shrink.
+   These have no weight, so a layout with its own columns keeps them. The sizes start below 20rem, which no phone reaches with normal text. */
+:where(.sheet-body, .sheet-form, .staff-registration, .staff-form, .staff-list, .profile, .profile-layout, .profile-end, .profile-lists > section, .attendance-panel, .attendance-save, .family, .family-grid, .family-card,
+  .book-sheet, .avatar-builder, .board-list, .board-tools, .board-options, .sadhana, .sadhana-sheet, .tap-choice, .tap-totals, .sun-card, .entry-layout, .bubble-reply, .companion-welcome,
+  .finder-panel, .finder-results, .finder-results section, .policy, .policy-page, .policy-article, .policy-text, .policy-text > section, .policy-table dl > div, .more-options > div, .country-list, .made-by, .activity-list, .learning-card, .workspace-anchor, .help-panel, .help-steps, .faq, .shivir-home, .home-pages, .overview) { grid-template-columns: minmax(0, 1fr); }
+
+@media (width < 20rem) {
+  .staff-registration:not(.section-plain),
+  .sign-in { padding-inline: min(1rem, 5vw); }
+  .sadhana,
+  .thought-card,
+  .sun-card,
+  .policy-text { padding-inline: min(1.1rem, 5.5vw); }
+  .workspace-header { padding-inline: min(1.25rem, 6.5vw); }
+
+  .bell-count { min-width: min(1.35rem, 6.8vw); height: min(1.35rem, 6.8vw); }
+
+  .thought-card .kamal { width: min(clamp(4.75rem, 18vw, 8rem), 24vw); }
+  .thought-card .form-actions { grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.75rem), 1fr)); }
+  .gatha-top { flex-wrap: wrap; }
+  .week span { gap: min(0.35rem, 1.75vw); }
+  .week i { width: min(1.15rem, 5.75vw); height: min(1.15rem, 5.75vw); }
+
+  .sadhana header { display: flex; flex-wrap: wrap; justify-content: space-between; }
+  .sadhana header h2 { flex: 1 1 7rem; }
+  .sadhana header p { flex: 1 0 100%; order: 1; }
+  .sadhana-items { grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); }
+  .month-grid { gap: min(0.4rem, 2vw); }
+
+  .attendance-choices { grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.6rem), 1fr)); }
+  .roster-counts { flex-wrap: wrap; }
+  .roster-counts div { flex: 1 1 4.5rem; }
+
+  .companion-face { width: min(2.9rem, 14.5vw); height: min(2.9rem, 14.5vw); }
+  .companion-face .sadhak { width: min(2.75rem, 13.75vw); height: min(2.75rem, 13.75vw); }
+
+  .made-by { max-width: 100%; padding-inline: min(1.75rem, 6vw); }
+  .made-by span { flex-wrap: wrap; justify-content: center; }
+
+  /* Icons and faces give their room to the words. */
+  .feature-icon { max-width: 15vw; max-height: 15vw; }
+  .feature-icon svg { max-width: 60%; max-height: 60%; }
+  .sadhana-item .feature-icon,
+  .tap-record .feature-icon,
+  .link-row .feature-icon,
+  .faq .feature-icon { width: min(2.4rem, 12vw); height: min(2.4rem, 12vw); }
+  .person > .avatar,
+  .activity-list .avatar { max-width: 13vw; max-height: 13vw; }
+  .turn-reply { grid-template-columns: min(2.25rem, 9vw) minmax(0, 1fr); gap: min(0.5rem, 2.5vw); }
+  .turn-face { width: min(2.25rem, 9vw); height: min(2.25rem, 9vw); }
+  .turn-face .sadhak { width: min(2rem, 8vw); height: min(2rem, 8vw); }
+  .bubble { padding-inline: min(1rem, 4.5vw); }
+  .chat-box .chat-item { gap: min(0.75rem, 3vw); padding-inline: min(0.75rem, 3vw); }
+  .podium .avatar { width: min(3.5rem, 17.5vw); height: min(3.5rem, 17.5vw); }
+  .podium li:first-child .avatar { width: min(4.5rem, 22.5vw); height: min(4.5rem, 22.5vw); }
+
+  /* The longest words of the app fit whole. */
+  .link-row,
+  .sadhana-item,
+  .faq summary,
+  .more-options summary { gap: min(0.75rem, 3.5vw); padding-inline: min(1rem, 4vw); }
+  button.sadhana-item { padding-inline: min(0.5rem, 2.5vw); }
+  .thought-card { column-gap: min(clamp(0.9rem, 3vw, 1.75rem), 4.5vw); }
+  .account-disclosure { padding-inline: min(1rem, 4vw); }
+  .account-disclosure button { max-width: 100%; padding-inline: min(1.35rem, 4vw); }
+  .score-row,
+  .board-pages,
+  .country-list button { flex-wrap: wrap; }
+  .board-pages { justify-content: center; }
+  .policy-table dl > div { padding-inline: min(0.9rem, 3.5vw); }
+  .allow-steps li { grid-template-columns: min(2rem, 10vw) minmax(0, 1fr); gap: min(0.75rem, 3vw); padding-inline: min(0.8rem, 3vw); }
+  .allow-steps li::before { width: min(2rem, 10vw); height: min(2rem, 10vw); }
+  button.follow-choice { padding-inline: min(0.8rem, 1vw); }
+  .theme-options,
+  .language-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 4rem), 1fr)); }
+
+  /* A list opened from Home keeps its title and date in one line only while both fit. */
+  [data-focused] .attendance-heading { flex-wrap: wrap; }
+  [data-focused] .attendance-heading h3 { flex: 1 1 4.9rem; }
+  [data-focused] .attendance-date { width: min(10rem, 100%); }
+}
+
+@media (width < 20rem) {
+  .header-inner .wordmark svg { height: min(2.5rem, 9vw); }
+  .app-bar .wordmark svg { height: min(2.1rem, 9vw); }
+  .preferences > summary { padding-inline: min(0.85rem, 3.5vw); }
+  .auth-hero { padding-inline: min(1rem, 2.5vw); }
+  .auth-hero span { width: min(8.5rem, 42vw); height: min(8.5rem, 42vw); }
+  .auth-hero img { width: min(7.7rem, 38vw); }
+  .help-panel { padding-inline: min(1.25rem, 4vw); }
+  .help-steps { padding-inline-start: min(1.25rem, 6vw); }
+  .operator-pending { padding-inline: min(1rem, 3.5vw); }
+  .help-permissions .feature-icon { width: min(2.4rem, 12vw); height: min(2.4rem, 12vw); }
+  .help-permissions li { gap: min(0.75rem, 3vw); }
+}
+
+/* Only a phone with its text about twice as large is this narrow. The words matter more than the small icons. */
+@media (width < 14rem) {
+  .faq summary .feature-icon,
+  .help-permissions .feature-icon,
+  .operator-pending > svg { display: none; }
+  .faq p { padding-inline-start: 1rem; }
+}
+
+@media (width < 14rem) {
+  /* Rows that are swiped with normal text stand below each other. */
+  .vows ol { grid-auto-flow: row; grid-auto-columns: minmax(0, 1fr); }
+  .section-plain > .finder > .choice-chips { flex-wrap: wrap; }
+  .vows li { padding-inline: 5vw; }
+  .profile-tiles { grid-auto-flow: row; }
+  .group-list > li > div.link-row { flex-wrap: wrap; }
+  .group-list > li > div.link-row .row-text { flex-basis: 100%; }
+  .group-row .feature-icon,
+  .group-list > li > .link-row > .feature-icon,
+  .companion-log .starter svg { display: none; }
+  .companion-log { overflow-x: clip; padding-inline: 4vw; }
+}
+
+@media (width < 14rem) {
+  .follow button.follow-line { padding-inline: 1vw; }
+  button.follow-play { width: 20vw; height: 20vw; }
+  .follow-controls { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 1vw; }
+  .attendance-panel .form-actions button { padding-inline: 3vw; }
+  .month-top { gap: 2vw; }
+  .month-top button { flex: none; }
+  .month-top h3 { min-width: 0; text-align: center; }
+  .tap-sheet .month-grid li { height: 44px; }
+}
+
+@media (width < 14rem) {
+  .type-cards label { gap: 3vw; padding: 3.5vw; }
+  .shelf > ul { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .shelf .book-open > strong { -webkit-line-clamp: 3; }
+  .library-tabs button { padding-inline: 1vw; }
+  .net-strip span { gap: 2vw; padding-inline: 2.5vw; }
+  .net-strip svg { width: 5.5vw; height: 5.5vw; }
+  .workspace-header[data-view="profile"] { flex-direction: column-reverse; align-items: flex-start; }
+  .workspace-header[data-view="profile"] .workspace-title { width: 100%; flex: none; }
+}
+
+/* On the narrowest phones the longest English names of the daily list need a line of their own, at every text size. */
+@media (width < 22rem) {
+  .sadhana-items { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.4rem), 1fr)); }
+}
+
+/* The app's own larger sizes. The longest names of the daily list need a line of their own on a phone. */
+@media (width < 30rem) {
+  :root[data-text-size] .sadhana-items { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.4rem), 1fr)); }
+}
+@media (width < 24rem) {
+  button.sadhana-item { gap: 0.35rem; }
+  .sadhana-item .feature-icon { width: 2.1rem; height: 2.1rem; }
+  :root:not([lang="hi"]) button.sadhana-item { padding-inline: 0.3rem; }
+}
+
+/* The bottom menu keeps its letters. On a narrow phone it gives up its edges first, then Ask takes two lines,
+   and with very large text only the open page shows its name. The others keep it for screen readers. */
+@media (width < 22rem) {
+  .workspace-shell .workspace-nav { padding-inline: 0; }
+  .roster-counts div { padding-inline: 0.5rem; }
+  .attendance-heading,
+  [data-focused] .attendance-heading { flex-wrap: wrap; }
+  .attendance-heading h3,
+  [data-focused] .attendance-heading h3 { min-width: max-content; }
+}
+@media (width < 20rem) {
+  body:has(.workspace-shell) { --workspace-dock-space: calc(6.3rem + env(safe-area-inset-bottom, 0px)); }
+  .workspace-shell .workspace-nav { align-items: flex-end; }
+  .nav-item[data-view="guide"] .nav-label { width: min-content; min-width: 3.4rem; line-height: 1.2; white-space: normal; }
+}
+@media (width < 15rem) {
+  body:has(.workspace-shell) { --workspace-dock-space: calc(5rem + env(safe-area-inset-bottom, 0px)); }
+  .workspace-shell .nav-item:not([aria-current="page"]) .nav-label { position: absolute; width: 1px; min-width: 0; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+
+/* The app's own larger text does not change the width a media query sees, so it says the same again. */
+@media (width < 27rem) {
+  :root[data-text-size] body:has(.workspace-shell) { --workspace-dock-space: calc(6.3rem + env(safe-area-inset-bottom, 0px)); }
+  :root[data-text-size] .workspace-shell .workspace-nav { align-items: flex-end; padding-inline: 0; }
+  :root[data-text-size] .nav-item[data-view="guide"] .nav-label { width: min-content; min-width: 3.4rem; line-height: 1.2; white-space: normal; }
+  :root[data-text-size] .roster-counts { flex-wrap: wrap; gap: 0.4rem; }
+  :root[data-text-size] .roster-counts div { flex: 1 1 auto; padding-inline: 0.45rem; }
+  :root[data-text-size] .attendance-heading { flex-wrap: wrap; }
+  :root[data-text-size] .attendance-heading h3 { min-width: max-content; }
+  :root[data-text-size] .staff-tool-switch { gap: 0.1rem; padding-inline: 0.2rem; }
+  :root[data-text-size] button.tool-tab { padding-inline: 0; letter-spacing: -0.02em; }
+  :root[data-text-size] button.step-button { padding-inline: 0; letter-spacing: -0.04em; }
+}
+
+/* Text at twice its size on a phone: choices stand below each other, and a time stands above its words. */
+@media (width < 14rem) {
+  .workspace-shell .nav-item { flex: 1 1 0; }
+  .workspace-shell .nav-item[aria-current="page"] { min-width: 2.7rem; flex: 0 0 auto; }
+  .workspace-shell .nav-item:not([data-view="guide"]) .nav-icon { width: min(2.5rem, 100%); }
+  .workspace-shell .nav-item svg:not(.sadhak) { max-width: 100%; }
+  .segmented,
+  .segmented:has(> :nth-child(4)),
+  .staff-tool-switch { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); }
+  .programme-items > li { grid-template-columns: minmax(0, 1fr) auto; }
+  .programme-items > li > * { grid-column: 1 / -1; }
+  .programme-items > li > .programme-time { grid-column: 1; }
+  .programme-time :is(time, small) { white-space: normal; }
+  .programme-items > li > .round-button { grid-row: 1; grid-column: 2; }
+  .programme-items > li:not(:has(.round-button)) > .card-badge { grid-row: auto; grid-column: 1 / -1; }
+  .builder-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 0.4rem; }
+  .builder-steps li + li::before { display: none; }
+  .builder-steps button.step-button { padding-inline: 0; }
+  .family-steps li { padding-inline: 0.4rem; }
+  .dash-card header .feature-icon,
+  .lotus-card > svg { display: none; }
+  button.lotus-card { grid-template-columns: minmax(0, 1fr); padding-inline: 0.6rem; }
+  .notice-panel > header { gap: 0.2rem; padding: 0.4rem 0.3rem 0.4rem 0.6rem; }
+  .notice-panel > header .round-button { width: 48px; min-width: 48px; height: 48px; min-height: 48px; padding: 0; }
+  .sheet[data-full] .sheet-header h2 { overflow: visible; line-height: 1.25; white-space: normal; }
+  .secondary { padding-inline: 0.5rem; }
+}

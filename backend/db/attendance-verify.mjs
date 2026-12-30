@@ -87,7 +87,7 @@ test("attendance and daily Tap are scoped, atomic, versioned, and auditable", as
         assert.equal((await save([mark(firstChild, "present")], staff, invalidDate)).statusCode, 400);
       }
       assert.equal((await roster(day, "?offset=-1")).statusCode, 400);
-      assert.deepEqual((await request(path(emptyShivir, day), staff)).json(), { eventDate: day, children: [], nextOffset: null });
+      assert.deepEqual((await request(path(emptyShivir, day), staff)).json(), { eventDate: day, groups: [], children: [], nextOffset: null });
       const initial = await roster();
       assert.equal(initial.headers["cache-control"], "no-store");
       assert.ok(initial.json().children.every(({ status, revision }) => status === null && revision === 0));
@@ -122,7 +122,7 @@ test("attendance and daily Tap are scoped, atomic, versioned, and auditable", as
       assert.equal((await save([mark(firstChild, "absent", 3)])).statusCode, 409);
 
       assert.equal((await save([mark(firstChild, null, 2)])).json().marks[0].revision, 3);
-      assert.deepEqual(await entry(firstChild), { childId: firstChild, displayName: "Sample Child One", status: null, revision: 3 });
+      assert.deepEqual(await entry(firstChild), { childId: firstChild, displayName: "Sample Child One", sameName: null, status: null, revision: 3 });
       assert.equal((await save(firstBatch)).statusCode, 409);
       assert.equal((await entry(firstChild, otherDay)).revision, 0);
       assert.equal((await save([mark(firstChild, "present")], staff, otherDay)).statusCode, 200);
@@ -197,6 +197,17 @@ test("attendance and daily Tap are scoped, atomic, versioned, and auditable", as
         { revision: 2, previous_status: "ayambil", status: "upvas", changed_by: otherOrganizer },
         { revision: 3, previous_status: "upvas", status: null, changed_by: organizer },
       ]);
+
+      assert.ok((await roster()).json().children.every(({ sameName }) => sameName === null), "different names need no help");
+      const { rows: twins } = await client.query(
+        "INSERT INTO children (shivir_id, display_name) VALUES ($1, 'Asha Jain'), ($1, 'asha  jain') RETURNING id", [shivir]);
+      await client.query("INSERT INTO child_parent_phone_access (shivir_id, child_id, phone, recorded_by) VALUES ($1, $2, '+919800004321', $3)", [shivir, twins[0].id, organizer]);
+      const same = (await roster()).json().children.filter(({ sameName }) => sameName);
+      assert.deepEqual(same.map(({ sameName }) => [sameName.number, sameName.total]).sort(), [[1, 2], [2, 2]]);
+      assert.equal(same.find(({ childId }) => childId === twins[0].id).sameName.phoneEnd, "4321");
+      assert.equal(same.find(({ childId }) => childId === twins[1].id).sameName.phoneEnd, null);
+      assert.deepEqual((await tapRoster()).json().children.filter(({ sameName }) => sameName).length, 2);
+      await client.query("DELETE FROM children WHERE id = ANY($1::uuid[])", [twins.map(({ id }) => id)]);
 
       const { rows: pagingChildren } = await client.query(`
         INSERT INTO children (shivir_id, display_name)

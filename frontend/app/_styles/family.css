@@ -1,0 +1,157 @@
+/* A parent's page about each child, and the parent's number on the staff list. Three text sizes: 1.5rem, the page's own, and 0.9375rem. */
+.family, .family-grid { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.family :is(p, h2, h3, ul, ol, dl, dd) { margin: 0; }
+.family :is(ul, ol) { min-width: 0; padding: 0; list-style: none; }
+.family :is(small, dt) { font-size: var(--text-small); line-height: 1.4; }
+.family bdi { font-variant-numeric: tabular-nums; }
+
+/* Which child */
+.family-switch { display: flex; min-width: 0; flex-wrap: wrap; gap: 0.6rem; }
+.family-switch button { min-width: 0; max-width: 100%; min-height: 3.5rem; flex: 1 1 12rem; justify-content: flex-start; gap: 0.7rem; padding: 0.4rem 1rem 0.4rem 0.5rem; border-radius: var(--radius-md); text-align: start; }
+.family-switch .avatar { width: 2.4rem; height: 2.4rem; flex: none; font-size: var(--text-normal); }
+.family-switch button > span:last-child { display: grid; min-width: 0; line-height: 1.35; }
+.family-switch strong { font-weight: 600; overflow-wrap: anywhere; }
+.family-switch small { color: var(--muted); font-weight: 400; }
+.family-switch button[aria-pressed="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 2.5px var(--accent); }
+.family-select { width: min(100%, 30rem); }
+
+/* Today is the one coloured card. */
+.family-today, .family-card { display: grid; min-width: 0; align-content: start; gap: 0.75rem; padding: min(1.1rem, 5vw); border-radius: var(--radius-lg); container-type: inline-size; animation: family-in 420ms ease-out backwards; }
+@keyframes family-in { from { opacity: 0; transform: translateY(0.6rem); } }
+.family-today, .family-card { grid-template-columns: minmax(0, 1fr); }
+.family-card { background: var(--card); box-shadow: var(--shadow); }
+.family-card:nth-child(2) { animation-delay: 60ms; }
+.family-card:nth-child(3) { animation-delay: 120ms; }
+.family-card:nth-child(n + 4) { animation-delay: 180ms; }
+.family-today { background: var(--gloss), radial-gradient(18rem 10rem at 100% 0, color-mix(in srgb, var(--glow) 55%, transparent), transparent 72%), var(--fill); box-shadow: 0 16px 28px -18px var(--cast); color: #ffffff; }
+:is(.family-today, .family-card) > header { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
+:is(.family-today, .family-card) > header > :is(div, h3) { min-width: 0; flex: 1 1 7rem; }
+.family-today .avatar { width: 3.25rem; height: 3.25rem; flex: none; box-shadow: 0 0 0 3px #ffffff; font-size: var(--text-heading); }
+.family h2 { font-family: var(--display); font-size: var(--text-heading); font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.family-today header p { overflow-wrap: anywhere; }
+.family-state { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+.family-state strong { min-width: 0; flex: 1 1 7rem; font-family: var(--display); font-size: var(--text-heading); font-weight: 700; line-height: 1.25; }
+.family-state > span { display: grid; width: 2.6rem; height: 2.6rem; flex: none; place-items: center; border-radius: 50%; background: #ffffff; color: #a3123f; }
+.family-state svg { width: 1.5rem; height: 1.5rem; stroke-width: 2.6; }
+.family-today ul { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.family-today li { display: inline-flex; min-width: 0; align-items: center; gap: 0.4rem; padding: 0.3rem 0.85rem; border-radius: 999px; background: #ffffff2e; box-shadow: inset 0 0 0 1px #ffffff66; font-size: var(--text-small); font-weight: 500; }
+.family-today li svg { width: 1.1rem; height: 1.1rem; flex: none; }
+
+.family-card h3 { color: var(--accent); font-size: var(--text-normal); }
+.family-card > header .feature-icon { width: 2.6rem; height: 2.6rem; flex: none; }
+.family-card > header .feature-icon svg { width: 1.3rem; height: 1.3rem; }
+.family-card > .auth-link { justify-self: start; }
+.family-headline { font-family: var(--display); font-size: var(--text-heading); font-weight: 700; line-height: 1.3; text-wrap: balance; }
+
+.family-plan { display: grid; gap: 0.5rem; }
+.family-plan > div { display: grid; grid-template-columns: minmax(4.5rem, auto) minmax(0, 1fr); align-items: baseline; gap: 0.25rem 0.75rem; padding: 0.6rem 0.8rem; border-radius: var(--radius-sm); background: var(--accent-soft); }
+.family-plan dt { color: var(--accent); font-weight: 600; }
+.family-plan dd { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.family-plan strong { font-weight: 600; }
+.family-plan small { color: var(--muted); }
+@container (width < 15rem) { .family-plan > div { grid-template-columns: minmax(0, 1fr); } }
+
+/* Seven days, and the month below: a tick for here, a line for absent, a leaf for Tap. The signs carry the meaning, and the colour only helps. */
+.family-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.4rem; }
+.family-week li { display: grid; min-width: 0; justify-items: center; gap: 0.2rem; }
+.family-week li > small { color: var(--muted); }
+.family-week li[data-today] > small { color: var(--accent); font-weight: 700; }
+.family-week li > span:last-child { position: relative; display: grid; width: 100%; max-width: 3rem; height: 2.75rem; place-items: center; border-radius: 0.9rem; background: var(--surface-hover); }
+.family-week svg { width: 1.25rem; height: 1.25rem; stroke-width: 2.6; }
+.family-week .tap-mark, .family-month .tap-mark { position: absolute; display: grid; place-items: center; border-radius: 50%; background: var(--surface); color: #0b7a55; }
+:root[data-theme="dark"] :is(.family-week, .family-month, .family-key) .tap-mark { color: #7ee2b4; }
+.family-week .tap-mark { inset: -0.3rem -0.1rem auto auto; width: 1.25rem; height: 1.25rem; box-shadow: 0 0 0 1px var(--line); }
+.family-week .tap-mark svg { width: 0.9rem; height: 0.9rem; }
+.family-week li[data-look="present"] > span:last-child,
+.family-key li[data-look="present"] > span { background: var(--gloss), linear-gradient(160deg, #149a5f, #0b7a4b); color: #ffffff; }
+.family-week li[data-look="absent"] > span:last-child,
+.family-key li[data-look="absent"] > span { background: none; box-shadow: inset 0 0 0 2px var(--notice-text); color: var(--notice-text); }
+
+.family-month { display: grid; min-width: 0; gap: 0.75rem; }
+.family-month .month-grid { gap: 0.3rem; }
+@container (width < 15rem) { .family-month .month-top { flex-wrap: wrap; justify-content: center; } }
+.family-month .month-top h3 { color: var(--text); }
+.family-month .month-grid li { height: 3.1rem; aspect-ratio: auto; max-height: none; }
+.family-month .month-grid .month-name { height: auto; font-size: var(--text-small); }
+.family-month .month-grid button { position: relative; display: grid; width: 100%; min-width: 0; height: 100%; min-height: 0; align-content: center; justify-items: center; gap: 0; overflow: visible; padding: 0; border-radius: inherit; background: none; box-shadow: none; color: inherit; font-weight: 500; line-height: 1.25; }
+.family-month .month-grid button::after { content: none; }
+.family-month .month-grid button > svg { width: 1rem; height: 1rem; stroke-width: 3; }
+.family-month .month-grid .tap-mark { inset: -0.15rem -0.1rem auto auto; width: 1.1rem; height: 1.1rem; box-shadow: 0 0 0 1px var(--line); }
+.family-month .month-grid .tap-mark svg { width: 0.8rem; height: 0.8rem; }
+.family-month .month-grid li[data-look="present"] { background: var(--gloss), linear-gradient(160deg, #149a5f, #0b7a4b); color: #ffffff; }
+.family-month .month-grid li[data-look="absent"] { background: none; box-shadow: inset 0 0 0 2px var(--notice-text); color: var(--notice-text); }
+.family-month .month-grid button[aria-pressed="true"] { outline: 3px solid var(--accent); outline-offset: 1px; }
+.family-day { min-height: 3.4rem; }
+.family-day strong { font-weight: 600; }
+.family-day p { color: var(--muted); }
+.family-key { display: flex; flex-wrap: wrap; gap: 0.4rem 1.1rem; font-size: var(--text-small); }
+.family-key li { display: inline-flex; align-items: center; gap: 0.4rem; }
+.family-key li > span { display: grid; width: 1.6rem; height: 1.6rem; flex: none; place-items: center; border-radius: 0.5rem; }
+.family-key li:last-child > span { color: #0b7a55; }
+:root[data-theme="dark"] .family-key li:last-child > span { color: #7ee2b4; }
+.family-key svg { width: 1rem; height: 1rem; stroke-width: 2.8; }
+
+.family-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr)); gap: 0.6rem; }
+.family-facts > div { display: flex; min-width: 0; flex-direction: column-reverse; justify-content: flex-end; padding: 0.6rem 0.8rem; border-radius: var(--radius-sm); background: var(--accent-soft); }
+.family-facts dd { color: var(--accent); font-family: var(--display); font-size: var(--text-heading); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.family-steps { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.family-steps li { display: inline-flex; min-width: 0; max-width: 100%; overflow-wrap: anywhere; align-items: center; gap: 0.4rem; padding: 0.35rem 0.85rem; border-radius: 999px; background: var(--gloss), var(--fill); color: #ffffff; font-size: var(--text-small); font-weight: 500; }
+.family-steps svg { width: 1.1rem; height: 1.1rem; flex: none; }
+
+.family-call { width: 100%; min-width: 0; justify-content: flex-start; gap: 0.75rem; text-align: start; }
+.family-call svg { flex: none; }
+.family-call > span { display: grid; min-width: 0; line-height: 1.35; overflow-wrap: anywhere; }
+.family-call small { color: var(--muted); font-weight: 400; }
+.family-refuse { display: grid; justify-items: center; gap: 0.4rem; }
+.family-refuse .auth-link { color: var(--muted); font-size: var(--text-small); font-weight: 400; }
+
+.family-empty { display: grid; width: 100%; max-width: 34rem; min-width: 0; justify-items: center; justify-self: center; gap: 0.75rem; padding: 1.5rem 1.1rem; border-radius: var(--radius-lg); background: var(--card); box-shadow: var(--shadow); text-align: center; }
+.family-empty > .kamal { width: 6.5rem; height: auto; }
+.family-empty > p { max-width: 28rem; }
+.family-empty .phone-link { width: 100%; max-width: 24rem; text-align: start; }
+.family-number, .number-check > p { display: grid; gap: 0.1rem; }
+.family-number { padding: 0.6rem 1.25rem; border-radius: var(--radius-sm); background: var(--accent-soft); }
+:is(.family-number, .number-check) strong { color: var(--accent); font-family: var(--display); font-size: var(--text-heading); font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; line-height: 1.3; }
+
+/* On the staff list */
+.number-check { display: grid; min-width: 0; gap: 0.6rem; margin-block-start: 0.4rem; padding: 0.8rem 1rem; border-radius: var(--radius-md); background: var(--accent-soft); }
+.number-check p { margin: 0; }
+.number-check small { font-size: var(--text-small); }
+.same-child { display: grid; min-width: 0; gap: 0.6rem; padding: 0.8rem 1rem; border-radius: var(--radius-md); background: var(--notice-bg); }
+.same-child p { margin: 0; }
+.same-child > p:first-child { display: flex; gap: 0.5rem; color: var(--notice-text); font-weight: 500; }
+.same-child svg { width: 1.25rem; height: 1.25rem; flex: none; }
+.staff-list small:is(.parent-number, .needs-check) { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.6rem; font-size: var(--text-small); }
+.staff-list .parent-number bdi { color: var(--text); font-variant-numeric: tabular-nums; }
+.staff-list small.needs-check { flex-wrap: nowrap; gap: 0.35rem; color: var(--notice-text); font-weight: 500; }
+.needs-check svg { width: 1.1rem; height: 1.1rem; flex: none; }
+.old-links { display: flex; width: 100%; min-width: 0; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.75rem; padding: 0.5rem 0.8rem; border-radius: var(--radius-sm); background: var(--surface-subtle); }
+.old-links small { min-width: 0; flex: 1 1 12rem; font-size: var(--text-small); overflow-wrap: anywhere; }
+
+@media (min-width: 48rem) {
+  .family-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: dense; }
+  .family-today { padding: 1.4rem; }
+  .family-card[data-tall] { grid-row: span 2; }
+  .family-switch button { flex: 0 1 17rem; }
+}
+@media (width < 22rem) { .family-week, .family-month .month-grid { gap: 0.2rem; } }
+/* Narrow days on a phone: the leaf is smaller and sits on the edge, so it never covers the date. */
+@container (width < 22rem) {
+  .family-month .month-grid button { padding-top: 0.3rem; }
+  .family-month .month-grid .tap-mark { inset: -0.35rem 0 auto; width: 0.95rem; height: 0.95rem; margin-inline: auto; }
+  .family-month .month-grid .tap-mark svg { width: 0.7rem; height: 0.7rem; }
+}
+/* Very large text on a phone. */
+@container (width < 15rem) {
+  .family-week, .family-month .month-grid { gap: 2px; }
+  .family-week li { grid-template-columns: minmax(0, 1fr); }
+  .family-week li > span:last-child, .family-month .month-grid li { border-radius: 0.5rem; }
+  .family-week li > span:last-child > svg, .family-month .month-grid button > svg { width: min(1rem, 90%); }
+  .family-month .month-grid li { height: 3.4rem; }
+  .family-month .month-grid .month-name { height: auto; }
+  .family-month .month-grid button { padding-top: 0.35rem; font-size: inherit; }
+  :is(.family-week, .family-month .month-grid) .tap-mark { inset: -0.2rem 0 auto; width: 0.75rem; height: 0.75rem; margin-inline: auto; }
+  :is(.family-week, .family-month .month-grid) .tap-mark svg { width: 0.55rem; height: 0.55rem; }
+}
+@media (prefers-reduced-motion: reduce) { .family-today, .family-card { animation: none; } }
+@media (forced-colors: active) { .family-week li > span:last-child, .family-month .month-grid li, .family-key li > span { border: 1px solid CanvasText; } }

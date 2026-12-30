@@ -59,8 +59,11 @@ export async function provisionOrganizer(client: Client, email: string, displayN
   if (!scope) return false;
   const accountId = await ensureEmailAccount(client, email, displayName);
   await client.query(`
-    INSERT INTO memberships (shivir_id, account_id, role) VALUES ($1, $2, 'organizer')
-    ON CONFLICT (shivir_id, account_id, role) DO NOTHING
+    WITH granted AS (
+      INSERT INTO memberships (shivir_id, account_id, role) VALUES ($1, $2, 'organizer')
+      ON CONFLICT (shivir_id, account_id, role) DO NOTHING RETURNING shivir_id, account_id
+    )
+    INSERT INTO audit_events (account_id, shivir_id, action) SELECT account_id, shivir_id, 'organizer_granted' FROM granted
   `, [scope.id, accountId]);
   return true;
 }
@@ -71,7 +74,9 @@ export async function provisionSuperAdmin(client: Client, email: string) {
       SELECT account_id FROM auth_email_identities WHERE email = $1 AND verified_at IS NOT NULL
     ), granted AS (
       INSERT INTO platform_super_admins (account_id)
-      SELECT account_id FROM target ON CONFLICT DO NOTHING
+      SELECT account_id FROM target ON CONFLICT DO NOTHING RETURNING account_id
+    ), noted AS (
+      INSERT INTO audit_events (account_id, action) SELECT account_id, 'super_admin_granted' FROM granted
     )
     SELECT EXISTS (SELECT 1 FROM target) AS found
   `, [email]);

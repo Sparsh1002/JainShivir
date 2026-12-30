@@ -1,12 +1,13 @@
 import type { ReactNode } from "react";
-import { SiteDocument, siteMetadata } from "../_components/site-document";
-import { translatedLocales } from "../_i18n/messages";
+import { SiteDocument, siteMetadata, siteViewport } from "../_components/site-document";
+import { languageOrder } from "../_i18n/messages";
 import { getRouteLocale, type LocaleRouteProps } from "./route-locale";
 
 export const dynamicParams = false;
+export const viewport = siteViewport;
 
 export function generateStaticParams() {
-  return translatedLocales.map((locale) => ({ locale }));
+  return languageOrder.map((locale) => ({ locale }));
 }
 
 export async function generateMetadata({ params }: LocaleRouteProps) {

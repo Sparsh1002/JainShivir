@@ -1,0 +1,113 @@
+/* Ask Sadhu ji: the options box, deleting the chat, the first message, the whole answer at once, and references that were asked for. */
+
+.chat-options { flex: none; }
+.companion-top .chat-options[data-open] > .round-button { background: #ffffff38; }
+
+.chat-box {
+  position: fixed;
+  z-index: 9;
+  inset: auto;
+  width: min(20rem, calc(100vw - 1.25rem));
+  margin: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  padding: 0.4rem;
+  border: 0;
+  border-radius: 1.4rem;
+  outline: none;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line), var(--overlay-shadow);
+  color: var(--text);
+  animation: chat-box 180ms cubic-bezier(0.2, 0.9, 0.3, 1);
+  transform-origin: 100% 0;
+}
+@keyframes chat-box { from { opacity: 0; transform: translateY(-0.4rem) scale(0.96); } }
+
+.chat-box .chat-item {
+  display: flex;
+  width: 100%;
+  min-height: 3rem;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.75rem;
+  padding: 0.45rem 0.75rem;
+  border-radius: 1rem;
+  background: none;
+  box-shadow: none;
+  color: var(--text);
+  font-family: var(--body);
+  font-size: var(--text-normal);
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: start;
+  text-decoration: none;
+}
+.chat-box :is(button, a).chat-item::before,
+.chat-box :is(button, a).chat-item::after { content: none; }
+.chat-box .chat-item > svg { width: 1.35rem; height: 1.35rem; flex: none; color: var(--accent); }
+.chat-box .chat-item > span { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.chat-box .chat-item small { display: block; color: var(--muted); font-size: var(--text-small); font-weight: 400; }
+.chat-box :is(button, a).chat-item:not(:disabled):hover { background: var(--accent-soft); transform: none; }
+.chat-box .chat-length { flex-wrap: wrap; row-gap: 0.4rem; }
+.chat-length > .segmented { flex: 1 1 10.5rem; padding: 0.2rem; background: var(--surface-hover); box-shadow: none; }
+.chat-box .chat-length > span { flex: 0 1 auto; }
+.chat-length .segmented button { min-height: 2.75rem; }
+.segmented.chat-teachers { flex-basis: 100%; }
+.chat-teachers button { display: flex; align-items: center; justify-content: center; gap: 0.4rem; padding: 0.3rem 0.35rem; white-space: nowrap; }
+.chat-teachers i { width: 2.1rem; height: 2.1rem; flex: none; overflow: hidden; border-radius: 50%; background: radial-gradient(circle at 50% 35%, #fff4d6, #ffc7e4 72%); }
+.chat-teachers i > svg { display: block; width: 100%; height: 100%; }
+.after-answer > .teacher-now { margin: 0; color: var(--muted); font-size: var(--text-small); text-align: center; }
+.chat-box hr { height: 1px; margin: 0.4rem 0.75rem; border: 0; background: var(--line); }
+.chat-box .chat-item[data-danger]:not(:disabled) { color: var(--notice-text); }
+.chat-box .chat-item[data-danger]:not(:disabled) > svg { color: inherit; }
+.chat-box .chat-item[data-danger]:not(:disabled):hover { background: var(--notice-bg); }
+.chat-box .chat-item:disabled { opacity: 1; color: var(--muted); }
+.chat-box .chat-item:disabled > svg { color: inherit; }
+
+.chat-delete { display: grid; gap: 1rem; }
+.chat-also { display: flex; align-items: flex-start; gap: 0.8rem; padding: 0.85rem 1rem; border-radius: var(--radius-md); background: var(--surface-subtle); font-weight: 500; line-height: 1.4; cursor: pointer; }
+.chat-also input { width: 1.4rem; height: 1.4rem; min-height: 0; flex: none; margin: 0; accent-color: var(--accent); }
+.chat-also small { display: block; margin-block-start: 0.15rem; color: var(--muted); font-size: var(--text-small); font-weight: 400; }
+.sheet-actions:has(> [data-danger]) > button { padding-inline: 0.6rem; }
+.sheet-actions button[data-danger] { --fill: linear-gradient(135deg, #d4183f, #b0127a); --ledge: #7d0f3f; background: var(--gloss), var(--fill); color: #ffffff; }
+
+.companion-log > .first-message { width: 100%; }
+.companion-welcome > .first-message { width: min(100%, 34rem); text-align: start; }
+.companion-welcome:has(> .first-message) > .sadhak { width: min(9.5rem, 42vw); }
+
+/* The newest question stands at the top, and its answer has the rest of the screen to grow into. */
+.exchange { display: flex; flex-direction: column; gap: 0.85rem; }
+.exchange[data-last] { min-height: 100%; }
+.exchange > * { flex: none; }
+/* One width from the first word on, so finished lines never wrap again. */
+.turn-reply .bubble-reply:not(.typing) { width: 100%; }
+
+/* In the row of the box, so it stays in one place while the text grows. */
+.composer-row > .show-all { min-height: 44px; flex: none; padding: 0.3rem 0.8rem; border-radius: 999px; background: var(--accent-soft); box-shadow: none; color: var(--accent); font-size: var(--text-small); font-weight: 500; white-space: nowrap; }
+.composer-row textarea::placeholder { overflow: hidden; text-overflow: ellipsis; }
+
+/* Words of the chat can be selected and copied. The rest of the app stays as it is. */
+:is(.bubble, .visit-end blockquote) { -webkit-touch-callout: default; -webkit-user-select: text; user-select: text; }
+.bubble :is(footer, button, .form-actions) { -webkit-user-select: none; user-select: none; }
+:is(.bubble-reply, .visit-end)::selection, :is(.bubble-reply, .visit-end) ::selection { background: #f4b0e0; color: #2a0a3d; }
+[data-theme="dark"] :is(.bubble-reply, .visit-end)::selection, [data-theme="dark"] :is(.bubble-reply, .visit-end) ::selection { background: #a32bc2; color: #ffffff; }
+.bubble-user::selection { background: #ffffff; color: #7a1596; }
+
+.chat-references { display: grid; gap: 0.45rem; padding-block-start: 0.6rem; border-block-start: 1px solid var(--line); }
+.chat-references > strong { font-size: var(--text-small); font-weight: 600; }
+.bubble-reply .chat-references ul { display: grid; gap: 0.4rem; padding: 0; list-style: none; }
+.chat-references .chat-reference { display: flex; min-height: 3.25rem; align-items: center; gap: 0.6rem; padding: 0.3rem 0.35rem 0.3rem 0.8rem; border-radius: 0.9rem; background: var(--accent-soft); font-size: var(--text-small); font-weight: 500; line-height: 1.35; }
+.chat-reference > svg { width: 1.15rem; height: 1.15rem; flex: none; color: var(--accent); }
+.chat-reference > span { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.chat-reference small { display: block; color: var(--muted); font-size: var(--text-small); font-weight: 400; }
+.chat-reference > :is(a, button) { display: inline-flex; min-height: 44px; flex: none; align-items: center; padding: 0.3rem 0.9rem; border-radius: 999px; background: var(--surface); box-shadow: none; color: var(--accent); font-size: var(--text-small); font-weight: 600; text-decoration: none; }
+
+/* The row around the box already shows where the typing goes. */
+.composer-row textarea:focus-visible { outline: none; }
+
+/* A low screen with the keyboard open has no room for the count. */
+:root[data-typing="tight"] .chat-limit[data-low] { display: none; }
+
+@media (forced-colors: active) {
+  .chat-box { border: 1px solid; }
+}

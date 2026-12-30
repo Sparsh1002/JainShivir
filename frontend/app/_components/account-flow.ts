@@ -1,21 +1,7 @@
-const invitePattern = /^[A-Za-z0-9_-]{43}$/;
-
 export function authScreen(registering: boolean, profilePending: boolean, challenge: string | null) {
   if (challenge) return "code";
   if (!registering) return "login";
   return profilePending ? "profile" : "signup";
-}
-
-export function invitationFromHash(hash: string) {
-  const code = hash.startsWith("#invite=") ? hash.slice(8) : "";
-  return invitePattern.test(code) ? code : null;
-}
-
-export function invitationLink(page: URL, code: string) {
-  const link = new URL(page.origin);
-  link.pathname = page.pathname;
-  link.hash = `invite=${code}`;
-  return link.href;
 }
 
 export function retrySeconds(value: unknown) {

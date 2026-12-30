@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { AuthMessages } from "../_i18n/auth-messages";
 import type { Locale } from "../_i18n/messages";
 import type { PhoneMessages } from "../_i18n/phone-messages";
@@ -10,11 +10,13 @@ import { formatWait, normalizeOtp, retrySeconds, secondsRemaining } from "./acco
 import { DemoOtpFile } from "./demo-otp-file";
 import { emptyPhoneDraft, normalizeSignInPhone } from "./phone-number";
 import { PhoneNumberFields } from "./phone-number-fields";
+import { Unsaved } from "./trouble";
 
 type Hint = "invalid" | "reauth" | "invalidLink" | "unavailable";
 
-export function PhoneLink({ copy, auth, locale, localDemo, demoOtp, onLinked }: {
-  copy: PhoneMessages; auth: AuthMessages; locale: Locale; localDemo: boolean; demoOtp?: string; onLinked?: () => void;
+// Folded under its name on Profile. "plain" shows it open, where it is the one step to take.
+export function PhoneLink({ copy, auth, locale, localDemo, demoOtp, plain, onLinked }: {
+  copy: PhoneMessages; auth: AuthMessages; locale: Locale; localDemo: boolean; demoOtp?: string; plain?: boolean; onLinked?: () => void;
 }) {
   const [phone, setPhone] = useState(emptyPhoneDraft);
   const [challenge, setChallenge] = useState<string | null>(null);
@@ -24,6 +26,7 @@ export function PhoneLink({ copy, auth, locale, localDemo, demoOtp, onLinked }: 
   const [timing, setTiming] = useState<{ phone: string; until: number } | null>(null);
   const [clock, setClock] = useState(0);
   const busy = useRef(false);
+  const id = useId();
   const destination = normalizeSignInPhone(phone);
   const wait = timing && timing.phone === destination ? secondsRemaining(timing.until, clock) : 0;
   const waiting = wait > 0;
@@ -73,9 +76,8 @@ export function PhoneLink({ copy, auth, locale, localDemo, demoOtp, onLinked }: 
     }
   }
 
-  return (
-    <details className="account-disclosure phone-link">
-      <summary>{copy.add}</summary>
+  const step = (
+    <>
       {linked ? <p className="success-message" role="status">{copy.linked}</p> : (
         <form className="staff-form" onSubmit={(event) => void submit(event)}>
           {challenge ? (
@@ -83,22 +85,22 @@ export function PhoneLink({ copy, auth, locale, localDemo, demoOtp, onLinked }: 
               {demoOtp ? <p>{profileMessages[locale].demoCode} <code>{demoOtp}</code></p>
                 : localDemo ? <DemoOtpFile key={challenge} challenge={challenge} copy={auth} /> : <p>{copy.checkSms}</p>}
               <div className="form-field">
-                <label htmlFor="phone-link-code">{auth.code}</label>
-                <input id="phone-link-code" name="code" inputMode="numeric" autoComplete="one-time-code" dir="ltr"
-                  aria-describedby={hint === "invalidLink" ? "phone-link-code-error" : undefined}
+                <label htmlFor={`${id}-code`}>{auth.code}</label>
+                <input id={`${id}-code`} name="code" inputMode="numeric" enterKeyHint="go" autoComplete="one-time-code" dir="ltr"
+                  aria-describedby={hint === "invalidLink" ? `${id}-code-error` : undefined}
                   aria-invalid={hint === "invalidLink"}
                   onChange={(event) => {
                     event.currentTarget.value = normalizeOtp(event.currentTarget.value);
                     setHint(null);
                   }}
                   pattern="[0-9]{6}" maxLength={6} required readOnly={working} />
-                {hint === "invalidLink" && <p id="phone-link-code-error" role="alert">{copy.invalidLink}</p>}
+                {hint === "invalidLink" && <p id={`${id}-code-error`} role="alert">{copy.invalidLink}</p>}
               </div>
             </>
           ) : (
             <>
-              <p>{copy.addIntro}</p>
-              <PhoneNumberFields id="phone-link" copy={copy} locale={locale} value={phone} disabled={working}
+              {!plain && <p>{copy.addIntro}</p>}
+              <PhoneNumberFields id={id} copy={copy} locale={locale} value={phone} disabled={working}
                 error={hint === "invalid" ? copy.invalid : undefined} onChange={(value) => {
                   setPhone(value);
                   setClock(Date.now());
@@ -107,7 +109,7 @@ export function PhoneLink({ copy, auth, locale, localDemo, demoOtp, onLinked }: 
             </>
           )}
           <div className="form-actions">
-            <button type="submit" disabled={working || (!challenge && waiting)}>{challenge ? copy.verify : auth.requestCode}</button>
+            <button type="submit" aria-busy={working} disabled={working || (!challenge && waiting)}>{challenge ? copy.verify : auth.requestCode}</button>
             {challenge && <button type="button" className="secondary" disabled={working} onClick={() => {
               setChallenge(null);
               setHint(null);
@@ -116,10 +118,11 @@ export function PhoneLink({ copy, auth, locale, localDemo, demoOtp, onLinked }: 
           {waiting && !challenge && <p>{auth.availableIn} <bdi>{formatWait(wait)}</bdi></p>}
           {working && <p role="status">{auth.working}</p>}
           {hint && hint !== "invalid" && hint !== "invalidLink" && (
-            <p className="inline-notice" role="alert">{hint === "unavailable" ? auth.unavailable : copy[hint]}</p>
+            <p className="inline-notice" role="alert">{hint === "unavailable" ? <Unsaved>{auth.unavailable}</Unsaved> : copy[hint]}</p>
           )}
         </form>
       )}
-    </details>
+    </>
   );
+  return plain ? <div className="phone-link">{step}</div> : <details className="account-disclosure phone-link"><summary>{copy.add}</summary>{step}</details>;
 }

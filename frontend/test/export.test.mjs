@@ -5,28 +5,28 @@ import { runInNewContext } from "node:vm";
 
 const output = new URL("../out/", import.meta.url);
 const pages = [
-  { route: "/", tag: "en", title: "Jain Shivir", heading: "Sign in", button: "Check connection" },
-  { route: "/hi/", tag: "hi", title: "जैन शिविर", heading: "साइन इन करें", button: "कनेक्शन जाँचें" },
-  { route: "/hinglish/", tag: "hi-Latn", title: "Jain Shivir", heading: "Sign in karein", button: "Connection check karein" },
+  { route: "/", tag: "hi", title: "जिनालय", heading: "लॉगिन करें" },
+  { route: "/en/", tag: "en", title: "Jinalya", heading: "Sign in" },
+  { route: "/hinglish/", tag: "hi-Latn", title: "Jinalya", heading: "Sign in karein" },
 ];
 
 function readPage(route) {
   return readFile(new URL(`${route.slice(1)}index.html`, output), "utf8");
 }
 
-for (const { route, tag, title, heading, button } of pages) {
+for (const { route, tag, title, heading } of pages) {
   test(`${route} exports a translated sign-in screen and labeled preferences`, async () => {
     const html = await readPage(route);
     assert.ok(html.includes(`<html lang="${tag}"`));
     assert.ok(html.includes(`<title>${title}</title>`));
     assert.match(html, new RegExp(`<h1[^>]*id="sign-in-heading"[^>]*>${heading}</h1>`));
-    assert.match(html, /data-brand-symbol="ahimsa"/);
-    assert.match(html, /href="\/shivir-icon\.svg"/);
-    assert.match(html, /src="\/shivir-icon\.svg"/);
+    assert.match(html, /data-brand-symbol="yuva-kamal"/);
+    assert.match(html, /href="\/brand\/icon-64\.png"/);
+    assert.match(html, /src="\/brand\/emblem\.webp"/);
     assert.match(html, /<a [^>]*href="#main-content"/);
     assert.match(html, /<main [^>]*id="main-content"/);
-    assert.match(html, /<p role="status">/);
-    assert.ok(html.includes(`>${button}</button>`));
+    assert.match(html, /<div class="loading" aria-busy="true"><span class="sr-only" role="status">/);
+    assert.doesNotMatch(html, /\/health|\/ready|connection-heading/, "tools for developers are not shown to people");
     assert.match(html, /<section [^>]*id="sign-in"[^>]*aria-labelledby="sign-in-heading"/);
     assert.match(html, /class="entry-layout auth-entry"/);
     assert.match(html, /data-auth-screen="login"/);
@@ -73,7 +73,7 @@ test("the exported page loads narrow and wide layouts", async () => {
   const authMainRules = [...css.matchAll(/main:has\(\.auth-entry\)\s*\{([^}]+)\}/g)];
   assert.ok(authMainRules.some(([, rule]) => /width:\s*100%/.test(rule) && /padding:\s*0(?:;|$)/.test(rule)));
   assert.match(css, /\.auth-entry\s+\.sign-in\s*\{[^}]*border-radius:\s*0/);
-  assert.match(css, /\.phone-number-row\s*\{[^}]*grid-template-columns:\s*5rem\s+minmax\(0,\s*1fr\)/);
+  assert.match(css, /\.phone-number-row\s*\{[^}]*grid-template-columns:\s*auto\s+minmax\(0,\s*1fr\)/, "the dialling code takes the width it needs");
   assert.doesNotMatch(css, /(?:main:has\(\.auth-entry\)|\.auth-entry|\.sign-in)\s*\{[^}]*overflow(?:-y)?:\s*(?:hidden|clip)/);
   assert.match(css, /\.preferences-panel\s*\{[^}]*width:\s*min\(22rem,\s*100vw\s*-\s*2rem\)|\.preferences-panel\s*\{[^}]*width:\s*min\(22rem,\s*calc\(100vw\s*-\s*2rem\)\)/);
   assert.match(css, /\.staff-tool-switch\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/);

@@ -1,0 +1,95 @@
+/* What changes while a phone's keyboard is open. keyboard.ts sets data-typing and the sizes on the root element. */
+
+/* An iPhone enlarges the page when the letters in a box are smaller than 16px. */
+@media (pointer: coarse) {
+  :root :is(input, select, textarea):not(.code-input) { font-size: var(--text-normal); }
+}
+
+/* The page keeps its height and its background, and its last box can still be scrolled above the keyboard. */
+:root[data-typing] body { min-height: var(--full-height, 100svh); padding-block-end: calc(var(--workspace-dock-space, 0px) + var(--keyboard, 0px)); }
+:root[data-typing] .backdrop { height: var(--full-height, auto); }
+
+/* Everything that floats steps aside and returns afterwards. */
+.ask-float { transition: translate 220ms ease-out, opacity 220ms ease-out, visibility 220ms; }
+:root[data-typing] .ask-float { visibility: hidden; opacity: 0; translate: 0 1rem; }
+:root[data-typing] .toast-area { inset-block-end: calc(var(--keyboard, 0px) + 0.75rem); }
+
+@media (width < 48rem) {
+  .workspace-nav { transition: translate 240ms ease-out, visibility 240ms; }
+  :root[data-typing] .workspace-nav { visibility: hidden; translate: 0 calc(100% + 2.5rem); }
+}
+
+@media (min-width: 48rem) {
+  :root[data-typing] .workspace-nav { height: calc(var(--full-height, 100dvh) - var(--bar) - 2.5rem); }
+}
+
+/* Held sideways, the keyboard leaves a narrow strip. The top bar scrolls away with the page. */
+:root[data-typing="tight"] .app-bar { position: static; }
+
+/* Sheets use the part of the screen that is left. The title and the main button stay in view, and only the middle scrolls. */
+:root[data-typing] .sheet { inset-block: var(--visible-top, 0px) var(--keyboard, 0px); max-height: calc(var(--visible-height, 100dvh) - 0.75rem); }
+:root[data-typing] .sheet[data-full] { height: var(--visible-height, 100dvh); max-height: none; }
+:root[data-typing] .sheet:not([data-full]) > .sheet-body { padding-block-end: 0.6rem; }
+:root[data-typing] .auth-dialog { inset-block: var(--visible-top, 0px) var(--keyboard, 0px); max-block-size: calc(var(--visible-height, 100dvh) - 0.75rem); }
+
+@media (width < 40rem), (height < 32rem) {
+  .sheet:not([data-full]) > .sheet-body > .sheet-header { position: sticky; z-index: 2; top: 0; margin: -0.5rem -1.1rem; padding: 0.5rem 1.1rem; background: var(--surface); }
+}
+
+:root[data-typing="tight"] {
+  .sheet:not([data-full]) { width: min(100%, 44rem); max-height: var(--visible-height, 100dvh); border-radius: 1.25rem; }
+  .sheet:not([data-full]) > .sheet-body { padding-block: 0.6rem 0.25rem; }
+  .sheet:not([data-full], :has(.finder-panel)) > .sheet-body { gap: 0.6rem; }
+  .sheet:not([data-full]) > .sheet-body::before { display: none; }
+  .sheet:not([data-full], :has(.finder-panel)) > .sheet-body > .sheet-header { position: static; margin-block: 0; padding-block: 0; }
+  button.sheet-close { width: 44px; min-width: 44px; min-height: 44px; }
+  .sheet-actions { padding-block: 0.35rem 0.5rem; }
+  .sheet-actions button { min-height: 44px; padding-block: 0.4rem; }
+}
+
+/* The app's search: its box is at the top, beside the close button, however many results there are. */
+.sheet:has(.finder-panel) {
+  > .sheet-body { row-gap: 0; }
+  > .sheet-body > .sheet-header { position: sticky; z-index: 3; top: 0.6rem; height: 3rem; justify-content: flex-end; margin: 0 0 -3rem; padding: 0; background: none; pointer-events: none; }
+  > .sheet-body > .sheet-header h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .sheet-close { pointer-events: auto; }
+  .finder-panel { gap: 0.4rem; }
+  .search-field { position: sticky; z-index: 2; top: 0.6rem; margin-block-end: 0.6rem; padding-inline-end: 3.75rem; background: var(--surface); box-shadow: 0 0.6rem 0 var(--surface), 0 -1.25rem 0 var(--surface); }
+  /* A result has a second line, which needs the whole width. */
+  .finder-list:has(small) { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (width >= 40rem) and (height >= 32rem) { .sheet:has(.finder-panel) { max-height: calc(100dvh - min(12dvh, 6rem) - 1.5rem); margin-block: min(12dvh, 6rem) auto; } }
+
+@media (width < 40rem), (height < 32rem) {
+  .sheet:has(.finder-panel),
+  :root[data-typing] .sheet:has(.country-list) { height: calc(var(--visible-height, 100dvh) - 0.75rem); max-height: none; }
+  .sheet:has(.finder-panel) > .sheet-body { padding-block-start: 0.75rem; }
+  .sheet:has(.finder-panel) > .sheet-body::before { display: none; }
+  .country-search { top: 3.9rem; }
+  :root[data-typing="tight"] .country-search { top: 0; }
+}
+
+/* Long forms on a page: the main buttons ride on the keyboard. */
+@media (width < 48rem) {
+  :root[data-typing] .builder-actions { position: sticky; z-index: 2; bottom: var(--keyboard, 0px); flex-wrap: nowrap; padding-block: 0.6rem; background: var(--card); }
+  :root[data-typing] .builder-actions > .auth-link { display: none; }
+}
+
+/* The chat fills the visible part (companion.css), so its box sits on the keyboard and the last message is just above it. */
+:root[data-typing="tight"] .companion:not([data-corner]) { position: fixed; z-index: 8; inset: var(--visible-top, 0px) 0 auto; height: var(--visible-height, 100dvh); min-height: 0; border-radius: 0; background: var(--background); }
+:root[data-typing] .ask-corner { inset-block-end: calc(1.25rem + var(--keyboard, 0px)); }
+:root[data-typing] .ask-corner .companion { height: min(42rem, calc(var(--visible-height, 100dvh) - 2.25rem)); }
+
+@media (pointer: coarse) {
+  :root[data-typing] .companion-composer { padding-block-end: 0.5rem; }
+  :root[data-typing] .companion-welcome > .sadhak { width: 5.5rem; }
+}
+
+:root[data-typing="tight"] {
+  .companion-top { padding-block: 0.25rem; }
+  .companion-face { display: none; }
+  .companion-title p { display: none; }
+  .companion-composer { padding-block-start: 0.25rem; }
+  .composer-row textarea { max-height: 4.5rem; }
+}

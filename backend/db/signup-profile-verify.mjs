@@ -11,7 +11,7 @@ import { migrate, seed, withDatabase } from "./operations.mjs";
 const local = "http://127.0.0.1:3000";
 const staging = "https://shivir.example.invalid";
 const fields = {
-  displayName: "Sample Profile", age: 28, state: "MH", city: "Pune",
+  displayName: "Sample Profile", birthDate: "1995-04-12", avatar: "young-home-2-white-plain", state: "MH", city: "Pune",
   adultConfirmed: true, noticeVersion: signupNoticeVersion,
 };
 
@@ -88,7 +88,8 @@ test("contact verification grants only a one-use profile step; secondary contact
       assert.equal((await client.query("SELECT 1 FROM auth_email_identities WHERE email = $1", [email])).rowCount, 0);
       assert.equal((await finish(undefined, { ...fields, contactPhone: secondaryPhone })).statusCode, 401);
       assert.equal((await finish(proof, fields)).json().error, "contact_required");
-      assert.equal((await finish(proof, { ...fields, age: 17 })).json().error, "invalid_age");
+      assert.equal((await finish(proof, { ...fields, birthDate: `${new Date().getFullYear() - 17}-01-01` })).json().error, "invalid_birth_date");
+      assert.equal((await finish(proof, { ...fields, avatar: "dadaji" })).json().error, "invalid_avatar");
       assert.equal((await finish(proof, { ...fields, state: "DL" })).json().error, "invalid_location");
       assert.equal((await finish(proof, { ...fields, adultConfirmed: false })).json().error, "signup_notice_required");
       const signedIn = await finish(proof, { ...fields, contactPhone: secondaryPhone });
@@ -99,9 +100,9 @@ test("contact verification grants only a one-use profile step; secondary contact
       assert.equal(viewer.user.displayName, fields.displayName);
       assert.equal(viewer.phoneLinked, false);
       const { rows: [saved] } = await client.query(`
-        SELECT age_at_signup, state_code, city, contact_phone FROM account_profiles WHERE account_id = $1
+        SELECT p.avatar, a.birth_date::text, p.state_code, p.city, p.contact_phone FROM account_profiles p JOIN accounts a ON a.id = p.account_id WHERE p.account_id = $1
       `, [viewer.user.id]);
-      assert.deepEqual(saved, { age_at_signup: 28, state_code: "MH", city: "Pune", contact_phone: secondaryPhone });
+      assert.deepEqual(saved, { avatar: fields.avatar, birth_date: fields.birthDate, state_code: "MH", city: "Pune", contact_phone: secondaryPhone });
       const fakeLogin = await request("/auth/phone/otp/start", { phone: secondaryPhone });
       assert.equal((await verify(fakeLogin.json().challengeId, "000000")).statusCode, 401);
 

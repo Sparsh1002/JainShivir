@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { test } from "node:test";
 import pg from "pg";
 import { buildApp } from "../dist/app.js";
@@ -36,7 +36,7 @@ test("SMTP mode requires explicit TLS configuration and a shared key", () => {
   assert.throws(() => readEmailAuthConfig(env, ["http://localhost:3000"]), /HTTPS/);
 });
 
-test("open sign-up, optional parent linking, and scoped staff permissions work across API instances", async () => {
+test("open sign-up, parent access, and scoped staff permissions work across API instances", async () => {
   const schema = `shivir_onboarding_${randomUUID().replaceAll("-", "")}`;
   await withDatabase(async (client) => {
     await client.query(`CREATE SCHEMA "${schema}"`);
@@ -80,11 +80,7 @@ test("open sign-up, optional parent linking, and scoped staff permissions work a
         });
       const verify = (app, challengeId, code) => call(app, "/auth/otp/verify", "POST", { challengeId, code });
       const signOut = (cookie) => call(first, "/auth/sign-out", "POST", undefined, cookie);
-      const invite = async (parentEmail, cookie) => {
-        const response = await call(first, `${child}/parent-invitations`, "POST", { parentEmail }, cookie);
-        assert.equal(response.statusCode, 201);
-        return response.json().code;
-      };
+      const childrenOf = async (cookie) => (await call(first, "/parent/children", "GET", undefined, cookie)).json().children.map(({ childId }) => childId);
       const throttleBack = (email) => client.query(
         "UPDATE auth_otp_challenges SET resend_after = clock_timestamp() - interval '1 second' WHERE destination = $1", [email],
       );
@@ -103,12 +99,6 @@ test("open sign-up, optional parent linking, and scoped staff permissions work a
         assert.ok(header.includes("Secure") && header.includes("HttpOnly") && header.includes("SameSite=Strict"));
         assert.ok(!header.includes("Domain="));
         return header.split(";")[0];
-      };
-      const verifyWithoutLink = async ({ challengeId, code }) => {
-        const response = await verify(second, challengeId, code);
-        const cookie = cookieFrom(response, 200);
-        assert.deepEqual(response.json(), { childLink: "not_linked" });
-        return cookie;
       };
 
       assert.deepEqual((await call(first, "/auth/session")).json(), { user: null, mode: "email" });
@@ -183,8 +173,8 @@ test("open sign-up, optional parent linking, and scoped staff permissions work a
       assert.equal(memberSession.user.displayName, "Pilot Member");
       assert.equal(memberSession.canManageStaff, undefined);
       assert.deepEqual((await call(first, "/shivirs", "GET", undefined, memberCookie)).json(), { shivirs: [] });
-      assert.deepEqual((await call(first, "/parent/children", "GET", undefined, memberCookie)).json(), { children: [] });
-      assert.equal((await call(first, `/parent${child}/history`, "GET", undefined, memberCookie)).statusCode, 404);
+      assert.deepEqual(await childrenOf(memberCookie), []);
+      assert.equal((await call(first, `/parent${child}/summary`, "GET", undefined, memberCookie)).statusCode, 404);
       assert.equal((await requestRole(memberCookie, shivirId, memberEmail, "organizer")).statusCode, 404);
       const { rows: [acknowledgement] } = await client.query(`
         SELECT e.verified_at, a.notice_version FROM auth_email_identities e
@@ -193,12 +183,7 @@ test("open sign-up, optional parent linking, and scoped staff permissions work a
       assert.ok(acknowledgement.verified_at instanceof Date);
       assert.equal(acknowledgement.notice_version, signupNoticeVersion);
 
-      const code = await invite(parentEmail, staffCookie);
-      const registration = { invitationCode: code, displayName: "  Pilot   Parent ", role: "organizer" };
-      const wrongEmail = "wrong@example.invalid";
-      const wrongAddress = expectCode(await start(wrongEmail, registration), wrongEmail);
-      const wrongCookie = await verifyWithoutLink(wrongAddress);
-      assert.deepEqual((await call(first, "/parent/children", "GET", undefined, wrongCookie)).json(), { children: [] });
+      const registration = { displayName: "  Pilot   Parent ", role: "organizer" };
       assert.equal((await call(first, "/auth/registration/start", "POST", {
         email: parentEmail, birthDate: "1990-01-01", adultConfirmed: true, noticeVersion: signupNoticeVersion, ...registration,
       },
@@ -211,58 +196,42 @@ test("open sign-up, optional parent linking, and scoped staff permissions work a
       const parentCookie = cookieFrom(attempts.find(({ statusCode }) => statusCode === 204));
       const user = (await call(second, "/auth/session", "GET", undefined, parentCookie)).json().user;
       assert.equal(user.displayName, "Pilot Parent");
+      // An account by itself shows no child. The verified number does.
+      assert.deepEqual(await childrenOf(parentCookie), []);
+      assert.equal((await call(first, `${child}/parent-phone`, "PATCH", { parentPhone: "+12025550130", parentPhoneConfirmed: true }, staffCookie)).statusCode, 204);
+      assert.deepEqual(await childrenOf(parentCookie), []);
+      await client.query("INSERT INTO auth_phone_identities (phone, account_id) VALUES ('+12025550130', $1)", [user.id]);
+      assert.deepEqual(await childrenOf(parentCookie), [childId]);
       assert.deepEqual((await call(first, "/shivirs", "GET", undefined, parentCookie)).json().shivirs[0].roles, ["parent"]);
-      assert.deepEqual((await call(first, "/parent/children", "GET", undefined, parentCookie)).json().children
-        .map(({ childId }) => childId), [childId]);
       assert.equal((await call(first, `${shivir}/children`, "GET", undefined, parentCookie)).statusCode, 404);
-      assert.equal((await call(first, `${child}/parent-invitations`, "POST", { parentEmail }, parentCookie)).statusCode, 404);
-
-      const other = "expired-parent@example.invalid";
-      const expiringInvite = await invite(other, staffCookie);
-      const expiring = expectCode(await start(other, { invitationCode: expiringInvite, displayName: "Expired Parent" }), other);
-      await client.query("UPDATE parent_invitations SET expires_at = now() - interval '1 second' WHERE code_hash = $1",
-        [createHash("sha256").update(expiringInvite).digest()]);
-      const expiredInviteCookie = await verifyWithoutLink(expiring);
-      assert.equal((await call(first, "/auth/session", "GET", undefined, expiredInviteCookie)).json().user.displayName, "Expired Parent");
-      assert.deepEqual((await call(first, "/parent/children", "GET", undefined, expiredInviteCookie)).json(), { children: [] });
+      assert.equal((await call(first, `${child}/parent-invitations`, "POST", { parentEmail }, staffCookie)).statusCode, 404);
 
       const typoEmail = "typo@example.invalid";
+      // An older app may still send a code. It changes nothing.
       const typo = { displayName: "Pilot Typo", invitationCode: "not-a-code" };
       const oldCode = expectCode(await start(typoEmail, typo), typoEmail);
       assert.equal((await start(typoEmail, typo)).statusCode, 429);
       await throttleBack(typoEmail);
       const resent = expectCode(await start(typoEmail, typo), typoEmail);
       assert.equal((await verify(second, oldCode.challengeId, oldCode.code)).statusCode, 401);
-      const typoCookie = await verifyWithoutLink(resent);
-      assert.deepEqual((await call(first, "/parent/children", "GET", undefined, typoCookie)).json(), { children: [] });
+      assert.deepEqual(await childrenOf(cookieFrom(await verify(second, resent.challengeId, resent.code))), []);
 
       assert.equal((await signOut(parentCookie)).statusCode, 204);
       assert.equal((await call(second, "/auth/session", "GET", undefined, parentCookie)).json().user, null);
       await throttleBack(parentEmail);
-      const spentCookie = await verifyWithoutLink(expectCode(await start(parentEmail, registration), parentEmail));
-      assert.deepEqual((await call(first, "/parent/children", "GET", undefined, spentCookie)).json().children
-        .map(({ childId }) => childId), [childId]);
-      await throttleBack(parentEmail);
       const returning = expectCode(await start(parentEmail), parentEmail);
       const returningCookie = cookieFrom(await verify(second, returning.challengeId, returning.code));
       assert.equal((await call(first, "/auth/session", "GET", undefined, returningCookie)).json().user.id, user.id);
-      const unverifiedEmail = "unverified-parent@example.invalid";
-      await client.query("INSERT INTO auth_email_identities (account_id, email) VALUES ($1, $2)", [user.id, unverifiedEmail]);
-      const unverifiedInvite = await invite(unverifiedEmail, staffCookie);
-      const unverifiedClaim = await call(first, "/parent-invitations/claim", "POST", { code: unverifiedInvite }, returningCookie);
-      assert.equal(unverifiedClaim.statusCode, 404);
-      assert.deepEqual(unverifiedClaim.json(), { error: "invalid_invitation" });
-
       assert.equal(await provisionSuperAdmin(client, "organizer@example.test"), false);
       assert.equal(await provisionSuperAdmin(client, staffEmail), true);
       assert.equal(await provisionSuperAdmin(client, staffEmail), true);
       assert.equal((await call(first, "/auth/session", "GET", undefined, staffCookie)).json().canManageStaff, true);
       const allScopes = (await call(first, "/admin/shivirs", "GET", undefined, staffCookie)).json().shivirs;
       assert.equal(allScopes.length, 2);
-      assert.ok(allScopes.every(({ canManageAdmins }) => canManageAdmins));
+      assert.ok(allScopes.every(({ roles }) => roles.length === 4));
       const superSelf = await requestRole(staffCookie, otherShivirId, staffEmail, "organizer");
       assert.equal(superSelf.statusCode, 403);
-      assert.deepEqual(superSelf.json(), { error: "self_grant" });
+      assert.deepEqual(superSelf.json(), { error: "self_change" });
       assert.equal((await requestRole(staffCookie, shivirId, "parent@example.test", "organizer")).json().error, "account_not_found");
       assert.equal((await requestRole(staffCookie, shivirId, memberEmail, "super_admin")).statusCode, 400);
       const delegated = await requestRole(staffCookie, shivirId, memberEmail, "shivir_admin");
@@ -270,27 +239,22 @@ test("open sign-up, optional parent linking, and scoped staff permissions work a
       assert.deepEqual(delegated.json(), { changed: true });
       assert.equal((await call(first, "/auth/session", "GET", undefined, memberCookie)).json().canManageStaff, true);
       const ownScopes = (await call(first, "/admin/shivirs", "GET", undefined, memberCookie)).json().shivirs;
-      assert.deepEqual(ownScopes.map(({ id, canManageAdmins }) => ({ id, canManageAdmins })), [{ id: shivirId, canManageAdmins: false }]);
+      assert.deepEqual(ownScopes.map(({ id, roles }) => ({ id, roles })), [{ id: shivirId, roles: ["organizer", "quiz_admin", "live_host"] }]);
       assert.equal((await call(first, `${shivir}/children`, "GET", undefined, memberCookie)).statusCode, 404);
       assert.equal((await requestRole(memberCookie, otherShivirId, parentEmail, "organizer")).statusCode, 404);
       assert.equal((await requestRole(memberCookie, shivirId, parentEmail, "shivir_admin")).statusCode, 404);
       const adminSelf = await requestRole(memberCookie, shivirId, memberEmail, "organizer");
       assert.equal(adminSelf.statusCode, 403);
-      assert.deepEqual(adminSelf.json(), { error: "self_grant" });
+      assert.deepEqual(adminSelf.json(), { error: "self_change" });
 
       assert.deepEqual((await requestRole(memberCookie, shivirId, parentEmail, "organizer")).json(), { changed: true });
       assert.deepEqual((await requestRole(memberCookie, shivirId, parentEmail, "organizer")).json(), { changed: false });
       assert.equal((await call(first, `${shivir}/children`, "GET", undefined, returningCookie)).statusCode, 200);
       assert.deepEqual((await requestRole(memberCookie, shivirId, parentEmail, "organizer", "revoke")).json(), { changed: true });
       assert.equal((await call(first, `${shivir}/children`, "GET", undefined, returningCookie)).statusCode, 404);
-      assert.deepEqual((await call(first, "/parent/children", "GET", undefined, returningCookie)).json().children
-        .map(({ childId }) => childId), [childId]);
+      assert.deepEqual(await childrenOf(returningCookie), [childId]);
       assert.deepEqual((await requestRole(staffCookie, shivirId, memberEmail, "shivir_admin", "revoke")).json(), { changed: true });
       assert.equal((await requestRole(memberCookie, shivirId, parentEmail, "organizer")).statusCode, 404);
-      const laterInvite = await invite(memberEmail, staffCookie);
-      assert.equal((await call(first, "/parent-invitations/claim", "POST", { code: laterInvite }, memberCookie)).statusCode, 204);
-      assert.deepEqual((await call(first, "/parent/children", "GET", undefined, memberCookie)).json().children
-        .map(({ childId }) => childId), [childId]);
       assert.equal((await call(first, "/auth/session", "GET", undefined, memberCookie)).json().user.id, memberSession.user.id);
       assert.deepEqual((await client.query("SELECT role, action FROM staff_role_changes ORDER BY id")).rows, [
         { role: "shivir_admin", action: "grant" }, { role: "organizer", action: "grant" },

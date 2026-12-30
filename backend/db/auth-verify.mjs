@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -32,7 +32,7 @@ test("local auth can only be enabled with a database on loopback outside product
   assert.throws(() => localAuthEnabled(local, "127.0.0.1", [origin], false));
 });
 
-test("local OTP, scoped child registration, and one-time parent linking", async () => {
+test("local OTP, scoped child registration, and parent access", async () => {
   const schema = `shivir_auth_${randomUUID().replaceAll("-", "")}`;
   const outbox = await mkdtemp(join(tmpdir(), "shivir-otp-test-"));
 
@@ -88,18 +88,10 @@ test("local OTP, scoped child registration, and one-time parent linking", async 
           headers: { origin: requestOrigin, ...(cookie && { cookie }) },
           payload,
         });
-        const invite = (path, cookie, parentEmail, requestOrigin = origin) => app.inject({
-          method: "POST",
-          url: `${path}/parent-invitations`,
-          headers: { origin: requestOrigin, ...(cookie && { cookie }) },
-          payload: { parentEmail },
+        const invite = (path, cookie) => app.inject({
+          method: "POST", url: `${path}/parent-invitations`, headers: { origin, cookie }, payload: { parentEmail: parent },
         });
-        const redeem = (code, cookie, requestOrigin = origin) => app.inject({
-          method: "POST",
-          url: "/parent-invitations/claim",
-          headers: { origin: requestOrigin, ...(cookie && { cookie }) },
-          payload: { code },
-        });
+        const number = { parentPhone: "+1 202 555 0120", parentPhoneConfirmed: true };
         const start = (email) => request("otp/start", { email });
         const verify = (id, code) => request("otp/verify", { challengeId: id, code });
         const issue = async (email) => {
@@ -156,10 +148,9 @@ test("local OTP, scoped child registration, and one-time parent linking", async 
         await denied(scoped(localPath, cookie, { displayName: "Parent edit" }));
         await denied(scoped(foreignPath, cookie, { displayName: "Parent edit" }));
         await denied(scoped(rosterPath(firstShivir), cookie));
-        await denied(invite(localPath, cookie, parent));
         const originalLinks = await scoped("/parent/children", cookie);
         assert.deepEqual(originalLinks.json().children.map(({ childId }) => childId), [linkedChild]);
-        const sampleRegistration = { requestId: randomUUID(), displayName: "New Demo Child" };
+        const sampleRegistration = { requestId: randomUUID(), displayName: "New Demo Child", ...number };
         assert.equal((await register(firstShivir, undefined, sampleRegistration)).statusCode, 401);
         await denied(register(firstShivir, cookie, sampleRegistration));
 
@@ -239,10 +230,10 @@ test("local OTP, scoped child registration, and one-time parent linking", async 
         assert.equal(replay.statusCode, 200);
         assert.deepEqual(replay.json(), confirmed.json());
         assert.equal((await list("?search=UPDATED")).json().children.length, 2);
-        assert.deepEqual((await list("?search=missing")).json(), { children: [], nextOffset: null });
-        assert.equal((await create({ requestId: randomUUID(), displayName: "Sample Child Two" })).statusCode, 201);
+        assert.deepEqual((await list("?search=missing")).json(), { groups: [], toCheck: 2, children: [], nextOffset: null });
+        assert.equal((await create({ requestId: randomUUID(), displayName: "Sample Child Two", ...number })).statusCode, 201);
 
-        const concurrent = { requestId: randomUUID(), displayName: "समान नाम" };
+        const concurrent = { requestId: randomUUID(), displayName: "समान नाम", ...number };
         const submissions = await Promise.all([
           create(concurrent),
           create({ ...concurrent, requestId: randomUUID() }),
@@ -263,74 +254,41 @@ test("local OTP, scoped child registration, and one-time parent linking", async 
         assert.equal(secondPage.nextOffset, null);
         assert.equal(new Set([...firstPage.children, ...secondPage.children].map(({ id }) => id)).size, 32);
 
-        const invitedEmail = "second-parent@example.test";
-        const { rows: [{ id: invitedAccount }] } = await client.query(
+        const secondEmail = "second-parent@example.test";
+        const { rows: [{ id: secondAccount }] } = await client.query(
           "INSERT INTO accounts (display_name) VALUES ('Second Demo Parent') RETURNING id",
         );
-        await client.query("INSERT INTO auth_email_identities (email, account_id) VALUES ($1, $2)", [invitedEmail, invitedAccount]);
-        const verification = await issue(invitedEmail);
-        const invitedLogin = await verify(verification.id, verification.code);
-        assert.equal(invitedLogin.statusCode, 204);
-        const invitedCookie = invitedLogin.headers["set-cookie"].split(";")[0];
+        await client.query("INSERT INTO auth_email_identities (email, account_id) VALUES ($1, $2)", [secondEmail, secondAccount]);
+        const verification = await issue(secondEmail);
+        const secondLogin = await verify(verification.id, verification.code);
+        assert.equal(secondLogin.statusCode, 204);
+        const secondCookie = secondLogin.headers["set-cookie"].split(";")[0];
         const linkedPath = childPath(firstShivir, unlinkedChild);
         assert.equal((await scoped("/parent/children")).statusCode, 401);
-        assert.equal((await invite(linkedPath, undefined, invitedEmail)).statusCode, 401);
-        assert.equal((await invite(linkedPath, expiringCookie, invitedEmail, "http://other.invalid")).statusCode, 403);
-        assert.equal((await invite(linkedPath, expiringCookie, "parent@example.com")).statusCode, 400);
-        await denied(invite(foreignPath, expiringCookie, invitedEmail));
-        await denied(invite(childPath(firstShivir, otherChild), expiringCookie, invitedEmail));
-        await denied(scoped(linkedPath, invitedCookie));
-        assert.deepEqual((await scoped("/parent/children", invitedCookie)).json(), { children: [] });
-        assert.deepEqual((await scoped("/shivirs", invitedCookie)).json(), { shivirs: [] });
+        // Invitation codes are gone, for staff too.
+        assert.equal((await invite(linkedPath, expiringCookie)).statusCode, 404);
+        assert.equal((await request("../parent-invitations/claim", { code: "x".repeat(43) }, { cookie: secondCookie })).statusCode, 404);
 
-        const issueInvitation = async () => {
-          const response = await invite(linkedPath, expiringCookie, "  SECOND-PARENT@EXAMPLE.TEST  ");
-          assert.equal(response.statusCode, 201);
-          assert.equal(response.headers["cache-control"], "no-store");
-          const data = response.json();
-          assert.ok(/^[A-Za-z0-9_-]{43}$/.test(data.code));
-          assert.ok(Date.parse(data.expiresAt) > Date.now());
-          return data.code;
-        };
-        const expiredInvitation = await issueInvitation();
-        await client.query(
-          "UPDATE parent_invitations SET expires_at = now() - interval '1 second' WHERE code_hash = $1",
-          [createHash("sha256").update(expiredInvitation).digest()],
-        );
-        const expiredClaim = await redeem(expiredInvitation, invitedCookie);
-        const unknownClaim = await redeem(randomBytes(32).toString("base64url"), invitedCookie);
-        assert.equal(expiredClaim.statusCode, 404);
-        assert.equal(unknownClaim.statusCode, 404);
-        assert.deepEqual(expiredClaim.json(), unknownClaim.json());
-        assert.equal((await redeem("malformed", invitedCookie)).statusCode, 400);
-
-        const code = await issueInvitation();
-        assert.equal((await redeem(code)).statusCode, 401);
-        assert.equal((await redeem(code, invitedCookie, "http://other.invalid")).statusCode, 403);
-        const wrongIdentity = await redeem(code, expiringCookie);
-        assert.equal(wrongIdentity.statusCode, 404);
-        assert.deepEqual(wrongIdentity.json(), unknownClaim.json());
-        const parallelClaims = await Promise.all([redeem(code, invitedCookie), redeem(code, invitedCookie)]);
-        assert.deepEqual(parallelClaims.map(({ statusCode }) => statusCode).sort(), [204, 404]);
-        const repeatedClaim = await redeem(code, invitedCookie);
-        assert.equal(repeatedClaim.statusCode, 404);
-        assert.deepEqual(repeatedClaim.json(), unknownClaim.json());
-        assert.equal((await redeem(await issueInvitation(), invitedCookie)).statusCode, 204);
-        const linkedResponse = await scoped("/parent/children", invitedCookie);
+        // A saved number opens nothing until the same number is verified by an account.
+        assert.equal((await scoped(`${linkedPath}/parent-phone`, expiringCookie, { parentPhone: "+12025550121", parentPhoneConfirmed: true })).statusCode, 204);
+        await denied(scoped(linkedPath, secondCookie));
+        assert.deepEqual((await scoped("/parent/children", secondCookie)).json(), { children: [], phone: null });
+        assert.deepEqual((await scoped("/shivirs", secondCookie)).json(), { shivirs: [] });
+        await client.query("INSERT INTO auth_phone_identities (phone, account_id) VALUES ('+12025550121', $1)", [secondAccount]);
+        const linkedResponse = await scoped("/parent/children", secondCookie);
         assert.equal(linkedResponse.headers["cache-control"], "no-store");
         assert.deepEqual(linkedResponse.json().children.map(({ shivirId, childId }) => [shivirId, childId]), [[firstShivir, unlinkedChild]]);
-        assert.deepEqual((await scoped("/shivirs", invitedCookie)).json().shivirs.map(({ id, roles }) => [id, roles]), [[firstShivir, ["parent"]]]);
-        assert.equal((await scoped(linkedPath, invitedCookie)).statusCode, 200);
-        await denied(scoped(localPath, invitedCookie));
-        await denied(scoped(foreignPath, invitedCookie));
-        await denied(scoped(linkedPath, invitedCookie, { displayName: "Parent edit" }));
+        assert.deepEqual((await scoped("/shivirs", secondCookie)).json().shivirs.map(({ id, roles }) => [id, roles]), [[firstShivir, ["parent"]]]);
+        assert.equal((await scoped(linkedPath, secondCookie)).statusCode, 200);
+        await denied(scoped(localPath, secondCookie));
+        await denied(scoped(foreignPath, secondCookie));
+        await denied(scoped(linkedPath, secondCookie, { displayName: "Parent edit" }));
 
         await client.query("DELETE FROM memberships WHERE shivir_id = $1 AND account_id = $2 AND role = 'organizer'", [firstShivir, organizerId]);
         await denied(scoped(localPath, expiringCookie));
         await denied(scoped(localPath, expiringCookie, { displayName: "Revoked organizer edit" }));
         await denied(list());
         await denied(create(sampleRegistration));
-        await denied(invite(linkedPath, expiringCookie, invitedEmail));
         await client.query("UPDATE auth_sessions SET expires_at = now() - interval '1 second'");
         assert.deepEqual((await session(expiringCookie)).json(), { user: null });
         assert.equal((await scoped(foreignPath, expiringCookie)).statusCode, 401);

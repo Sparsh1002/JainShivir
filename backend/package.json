@@ -15,27 +15,33 @@
     "db:migrate": "node --env-file-if-exists=.env db/tasks.mjs migrate",
     "db:seed": "node --env-file-if-exists=.env db/tasks.mjs seed",
     "db:organizer:provision": "node --env-file-if-exists=.env db/provision-organizer.mjs",
+    "logs": "node --env-file-if-exists=.env db/logs.mjs",
+    "db:covers": "node --env-file-if-exists=.env db/covers.mjs",
+    "demo:live": "node --env-file-if-exists=.env db/live-demo.mjs",
     "db:super-admin:provision": "node --env-file-if-exists=.env db/provision-super-admin.mjs",
     "db:verify": "node --env-file-if-exists=.env --test db/verify.mjs",
     "db:auth:verify": "node --env-file-if-exists=.env --test db/auth-verify.mjs",
     "db:attendance:verify": "node --env-file-if-exists=.env --test db/attendance-verify.mjs",
     "db:pilot:verify": "node --env-file-if-exists=.env --test db/pilot-verify.mjs",
-    "db:integration:verify": "node --env-file-if-exists=.env --test --test-concurrency=1 db/verify.mjs db/auth-verify.mjs db/attendance-verify.mjs db/parent-history-verify.mjs db/pilot-verify.mjs db/onboarding-verify.mjs db/phone-signin-verify.mjs db/signup-profile-verify.mjs"
+    "db:integration:verify": "node --env-file-if-exists=.env --test --test-concurrency=1 db/verify.mjs db/migrations-verify.mjs db/auth-verify.mjs db/attendance-verify.mjs db/parent-history-verify.mjs db/parent-access-verify.mjs db/pilot-verify.mjs db/onboarding-verify.mjs db/phone-signin-verify.mjs db/signup-profile-verify.mjs db/modules-verify.mjs db/profile-verify.mjs db/companion-verify.mjs db/programme-verify.mjs db/shivir-setup-verify.mjs db/logs-verify.mjs db/dashboard-verify.mjs db/feedback-verify.mjs"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",
     "@fastify/cors": "^11.0.0",
+    "@fastify/rate-limit": "^11.3.1",
     "@vishivish18/india-states-cities": "0.2.0",
     "fastify": "^5.0.0",
     "libphonenumber-js": "1.12",
     "node-pg-migrate": "^8.0.4",
     "nodemailer": "^10.6.5",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "web-push": "^4.0.0"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
     "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
+    "@types/web-push": "^3.6.4",
     "tsx": "^4.0.0",
     "typescript": "^5.9.0"
   }

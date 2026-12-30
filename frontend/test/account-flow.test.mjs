@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { authScreen, formatWait, invitationFromHash, invitationLink, normalizeOtp, retrySeconds, secondsRemaining } from "../app/_components/account-flow.ts";
-import { emptyPhoneDraft, normalizeSignInPhone, phoneCountries, phoneDraftAfterInput } from "../app/_components/phone-number.ts";
+import { authScreen, formatWait, normalizeOtp, retrySeconds, secondsRemaining } from "../app/_components/account-flow.ts";
+import { emptyPhoneDraft, normalizeSignInPhone, phoneCountries, phoneDraftAfterInput, showPhone } from "../app/_components/phone-number.ts";
 
 test("login and signup share the code screen, with a profile step after verification", () => {
   assert.equal(authScreen(false, false, null), "login");
@@ -23,16 +23,9 @@ test("the OTP countdown uses the API wait and only enables at the deadline", () 
   assert.equal(retrySeconds(undefined), 60);
 });
 
-test("invite links keep only the opaque code in the fragment on the current site", () => {
-  const code = "x".repeat(43);
-  const base = new URL("https://shivir.example.test/hi/?ignored=value#old");
-  const link = new URL(invitationLink(base, code));
-  assert.equal(link.origin, base.origin);
-  assert.equal(link.pathname, "/hi/");
-  assert.equal(link.search, "");
-  assert.equal(invitationFromHash(link.hash), code);
-  assert.equal(invitationFromHash(`#invite=${code}&name=extra`), null);
-  assert.equal(invitationFromHash("#invite=too-short"), null);
+test("a saved number is shown with its country code and in groups", () => {
+  assert.equal(showPhone("+919876543210"), "+91 98765 43210");
+  assert.equal(showPhone("not a number"), "not a number");
 });
 
 test("typed and pasted codes tolerate spaces, hyphens, and Hindi numerals", () => {

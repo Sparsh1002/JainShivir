@@ -1,12 +1,15 @@
 import type { Locale } from "../_i18n/messages";
+import type { Group } from "./group-choice";
 
 export type AttendanceStatus = string | null;
 export type AttendanceMark = { childId: string; status: AttendanceStatus; revision: number };
-export type AttendanceRow = AttendanceMark & { displayName: string };
-export type CatalogOption = { code: string; labels: Record<Locale, string> };
-export type AttendancePage = { children: AttendanceRow[]; nextOffset: number | null; catalog?: CatalogOption[] };
-export type AttendanceFeedback = "saved" | "reviewed" | "saveFailed" | "sessionEnded" | "rosterChanged";
-export type LoadError = "loadFailed" | "sessionEnded" | "noAccess";
+// The server sets sameName only for children who share a name in this Shivir.
+export type SameName = { number: number; total: number; phoneEnd: string | null };
+type AttendanceRow = AttendanceMark & { displayName: string; sameName?: SameName | null };
+type CatalogOption = { code: string; labels: Record<Locale, string>; hidden?: boolean };
+export type AttendancePage = { children: AttendanceRow[]; nextOffset: number | null; catalog?: CatalogOption[]; groups?: Group[] };
+type AttendanceFeedback = "saved" | "reviewed" | "saveFailed" | "sessionEnded" | "rosterChanged";
+type LoadError = "loadFailed" | "sessionEnded" | "noAccess";
 
 type AttendanceState = {
   page: AttendancePage | null;
@@ -54,6 +57,9 @@ export function confirmsAttendanceBatch(batch: ReturnType<typeof attendanceBatch
   }
   return true;
 }
+
+// A hidden Tap entry is offered only to a child who already has it.
+export const tapChoices = (catalog: CatalogOption[], row: AttendanceRow) => catalog.filter(({ code, hidden }) => !hidden || code === row.status);
 
 export function attendanceDraftLocked(state: AttendanceState) {
   return state.saving || state.conflicts.length > 0 ||

@@ -1,0 +1,24 @@
+/* Child groups, a Shivir's own Tap entries, and the absence notice. The group chips look like the days of the programme. */
+.setup { display: grid; min-width: 0; gap: 1.75rem; padding-block-end: 0.75rem; }
+.setup > section { display: grid; min-width: 0; justify-items: start; gap: 0.6rem; }
+.setup h3 { font-family: var(--display); font-size: var(--text-normal); font-weight: 700; }
+.setup > section > :is(ul, form) { width: 100%; }
+.setup .link-list { background: var(--surface-subtle); box-shadow: none; }
+
+.setup-list { display: grid; margin: 0; padding: 0; overflow: hidden; border-radius: var(--radius-lg); background: var(--surface-subtle); list-style: none; }
+.setup-list > li + li { border-block-start: 1px solid var(--line); }
+.setup-list .setup-form { padding: 1rem; }
+.setup-row { display: flex; min-width: 0; min-height: 3.5rem; align-items: center; gap: 0.75rem; padding: 0.4rem 1rem; }
+.setup-row .row-text { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.setup-row .switch-button { flex: none; margin-inline-start: 0; }
+.setup-form { display: grid; min-width: 0; gap: 0.9rem; }
+
+.group-filter { width: 100%; }
+.staff-list .group-name { display: flex; width: fit-content; max-width: 100%; margin-block-start: 0.2rem; background: var(--accent-soft); color: var(--accent); font-size: var(--text-small); }
+
+/* The children become one large tick field each. */
+.staff-list li > .pick-child { display: flex; width: 100%; min-width: 0; min-height: 44px; align-items: center; gap: 0.75rem; cursor: pointer; }
+.pick-child small { display: block; color: var(--muted); }
+.pick-child > input { width: 1.4rem; height: 1.4rem; min-height: 0; flex: none; margin: 0; accent-color: var(--accent); }
+.pick-bar { position: sticky; z-index: 2; bottom: max(0.5rem, env(safe-area-inset-bottom), var(--workspace-dock-space, 0px)); display: grid; width: 100%; min-width: 0; gap: 0.6rem; padding: 0.9rem; border-radius: var(--radius-lg); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line), var(--shadow); }
+.pick-bar .form-actions > select { min-width: 0; flex: 1 1 10rem; }

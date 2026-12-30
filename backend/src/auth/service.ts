@@ -1,49 +1,49 @@
 import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
-import { attachParent, type LinkTarget } from "../parent-links/attach.js";
-import { activateParentPhone } from "../parent-links/phone-access.js";
+import { noteParentLinks } from "../parent-links/phone-access.js";
 import { ensureEmailAccount, ensurePhoneAccount, findEmailAccount, findPhoneAccount } from "./accounts.js";
 import type { SignupProfile } from "./signup-profile.js";
 
 export type DeliverCode = (challengeId: string, code: string, destination: string) => Promise<void>;
 export type SessionUser = { id: string; displayName: string };
 export const sessionSeconds = 24 * 60 * 60;
-export const signupNoticeVersion = "2026-12-14-v2";
-export const otpResendSeconds = 60;
+export const signupNoticeVersion = "2026-12-28-v6";
+const otpResendSeconds = 60;
 export const profileSeconds = 15 * 60;
 export const demoOtp = "000000";
 
 type ServiceOptions = ({ mode?: "local"; fixedDemoOtp?: boolean } | { mode: "email"; key: Buffer }) & {
   deliverPhone?: DeliverCode;
-  onDeliveryError?: () => void;
+  onDeliveryError?: (error?: unknown) => void;
 };
 type StartOptions = {
   source?: string;
   channel?: "email" | "phone";
   linkAccountId?: string;
-  verifiedSignup?: { invitationCode?: string };
-  registration?: { invitationCode?: string; displayName: string; noticeVersion: string; birthDate?: string };
+  // The profile is asked after the code, when the address or number is verified.
+  verifiedSignup?: boolean;
+  registration?: { displayName: string; noticeVersion: string; birthDate?: string };
 };
 export type StartResult = { challengeId?: string; retryAfterSeconds: number };
-type SignedIn = { token: string; invitationNotLinked: boolean };
+type SignedIn = { token: string };
 type VerifyResult = SignedIn | { linkedPhone: true } | { profileToken: string };
 
 // Reserve the destination while delivery runs. If a worker stops, the reservation expires with the OTP.
 const startChallengeSql = `
   WITH eligibility AS (
     SELECT CASE
-      WHEN $8::text = 'phone' AND $9::uuid IS NOT NULL THEN
-        NOT EXISTS (SELECT 1 FROM auth_phone_identities WHERE phone = $1 OR account_id = $9)
-      WHEN $8 = 'phone' THEN $11::boolean OR $7::text IS NOT NULL OR EXISTS (SELECT 1 FROM auth_phone_identities WHERE phone = $1)
-      ELSE $11::boolean OR $7::text IS NOT NULL OR EXISTS (SELECT 1 FROM auth_email_identities WHERE email = $1)
+      WHEN $7::text = 'phone' AND $8::uuid IS NOT NULL THEN
+        NOT EXISTS (SELECT 1 FROM auth_phone_identities WHERE phone = $1 OR account_id = $8)
+      WHEN $7 = 'phone' THEN $10::boolean OR $6::text IS NOT NULL OR EXISTS (SELECT 1 FROM auth_phone_identities WHERE phone = $1)
+      ELSE $10::boolean OR $6::text IS NOT NULL OR EXISTS (SELECT 1 FROM auth_email_identities WHERE email = $1)
     END AS deliver
   )
   INSERT INTO auth_otp_challenges AS previous (
-    destination, id, code_hash, issued_at, expires_at, window_started_at, request_count, invitation_hash, registration_name,
+    destination, id, code_hash, issued_at, expires_at, window_started_at, request_count, registration_name,
     signup_notice_version, resend_after, channel, link_account_id, registration_birth_date, profile_after_otp
   )
-  SELECT $1::text, $2::uuid, CASE WHEN deliver THEN $3::bytea ELSE $6::bytea END,
-    now(), now() + interval '5 minutes', now(), 1, $4::bytea, $5::text, $7, clock_timestamp() + interval '5 minutes', $8, $9, $10::date, $11
+  SELECT $1::text, $2::uuid, CASE WHEN deliver THEN $3::bytea ELSE $5::bytea END,
+    now(), now() + interval '5 minutes', now(), 1, $4::text, $6, clock_timestamp() + interval '5 minutes', $7, $8, $9::date, $10
   FROM eligibility
   ON CONFLICT (destination) DO UPDATE SET
     id = excluded.id,
@@ -53,7 +53,6 @@ const startChallengeSql = `
     expires_at = excluded.expires_at,
     failed_attempts = 0,
     consumed_at = NULL,
-    invitation_hash = excluded.invitation_hash,
     registration_name = excluded.registration_name,
     signup_notice_version = excluded.signup_notice_version,
     registration_birth_date = excluded.registration_birth_date,
@@ -138,10 +137,9 @@ export function createAuthService(database: Pool, deliver: DeliverCode, options:
 
       const id = randomUUID();
       const code = fixedDemoOtp ? demoOtp : randomInt(1_000_000).toString().padStart(6, "0");
-      const invitationCode = verifiedSignup?.invitationCode ?? registration?.invitationCode;
       const { rows } = await database.query<{ deliver: boolean }>(
         startChallengeSql,
-        [destination, id, hashCode(id, code), invitationCode ? sha256(invitationCode) : null,
+        [destination, id, hashCode(id, code),
           registration?.displayName ?? null, randomBytes(32), registration?.noticeVersion ?? null, channel, linkAccountId ?? null,
           registration?.birthDate ?? null, Boolean(verifiedSignup)],
       );
@@ -155,8 +153,8 @@ export function createAuthService(database: Pool, deliver: DeliverCode, options:
       if (rows[0].deliver && !fixedDemoOtp) {
         try {
           await send(id, code, destination);
-        } catch {
-          options.onDeliveryError?.();
+        } catch (error) {
+          options.onDeliveryError?.(error);
         }
       }
       const completed = await database.query<{ seconds: number }>(`
@@ -179,7 +177,6 @@ export function createAuthService(database: Pool, deliver: DeliverCode, options:
           channel: "email" | "phone";
           link_account_id: string | null;
           code_hash: Buffer;
-          invitation_hash: Buffer | null;
           registration_name: string | null;
           birth_date: string | null;
           signup_notice_version: string | null;
@@ -187,7 +184,7 @@ export function createAuthService(database: Pool, deliver: DeliverCode, options:
           valid: boolean;
         }>(`
           SELECT c.destination, c.channel, c.link_account_id, c.code_hash,
-            c.invitation_hash, c.registration_name, c.signup_notice_version,
+            c.registration_name, c.signup_notice_version,
             c.registration_birth_date::text AS birth_date, c.profile_after_otp,
             c.expires_at > clock_timestamp() AND c.consumed_at IS NULL
             AND c.failed_attempts < 5 AS valid
@@ -212,7 +209,7 @@ export function createAuthService(database: Pool, deliver: DeliverCode, options:
           const linked = await client.query(`
             INSERT INTO auth_phone_identities (phone, account_id) VALUES ($1, $2) ON CONFLICT DO NOTHING
           `, [challenge.destination, linkAccountId]);
-          if (linked.rowCount) await activateParentPhone(client, challenge.destination, linkAccountId);
+          if (linked.rowCount) await noteParentLinks(client, challenge.destination);
           await client.query(`
             UPDATE auth_otp_challenges SET consumed_at = now(), link_account_id = NULL WHERE id = $1
           `, [id]);
@@ -221,7 +218,6 @@ export function createAuthService(database: Pool, deliver: DeliverCode, options:
         }
 
         let accountId: string | null;
-        let invitationNotLinked = false;
         if (challenge.profile_after_otp) {
           accountId = challenge.channel === "phone" ? await findPhoneAccount(client, challenge.destination)
             : await findEmailAccount(client, challenge.destination);
@@ -234,36 +230,12 @@ export function createAuthService(database: Pool, deliver: DeliverCode, options:
             await client.query("COMMIT");
             return { profileToken };
           }
-          if (challenge.channel === "email" && challenge.invitation_hash) {
-            const { rows: [invitation] } = await client.query<LinkTarget>(`
-              UPDATE parent_invitations SET claimed_at = clock_timestamp()
-              WHERE code_hash = $1 AND parent_email = $2 AND claimed_at IS NULL AND expires_at > clock_timestamp()
-              RETURNING shivir_id AS "shivirId", child_id AS "childId"
-            `, [challenge.invitation_hash, challenge.destination]);
-            if (invitation) await attachParent(client, accountId, invitation);
-            invitationNotLinked = !invitation;
-          }
         } else if (challenge.channel === "phone") {
           accountId = challenge.registration_name && challenge.signup_notice_version && challenge.birth_date
             ? await ensurePhoneAccount(client, challenge.destination, challenge.registration_name, challenge.birth_date)
             : await findPhoneAccount(client, challenge.destination);
         } else if (challenge.registration_name) {
-          let invitation: LinkTarget | undefined;
-          if (challenge.invitation_hash) {
-            const result = await client.query<LinkTarget>(`
-              UPDATE parent_invitations SET claimed_at = clock_timestamp()
-              WHERE code_hash = $1 AND parent_email = $2 AND claimed_at IS NULL AND expires_at > clock_timestamp()
-              RETURNING shivir_id AS "shivirId", child_id AS "childId"
-            `, [challenge.invitation_hash, challenge.destination]);
-            invitation = result.rows[0];
-            if (!invitation && !challenge.signup_notice_version) {
-              await client.query("COMMIT");
-              return null;
-            }
-            invitationNotLinked = !invitation;
-          }
           accountId = await ensureEmailAccount(client, challenge.destination, challenge.registration_name, challenge.birth_date);
-          if (invitation) await attachParent(client, accountId, invitation);
         } else {
           accountId = await findEmailAccount(client, challenge.destination);
         }
@@ -279,7 +251,7 @@ export function createAuthService(database: Pool, deliver: DeliverCode, options:
         }
 
         if (challenge.channel === "phone") {
-          await activateParentPhone(client, challenge.destination, accountId);
+          await noteParentLinks(client, challenge.destination);
         } else {
           await client.query(`
             UPDATE auth_email_identities SET verified_at = now()
@@ -287,12 +259,12 @@ export function createAuthService(database: Pool, deliver: DeliverCode, options:
           `, [challenge.destination, accountId]);
         }
         await client.query(`
-          UPDATE auth_otp_challenges SET consumed_at = now(), invitation_hash = NULL,
+          UPDATE auth_otp_challenges SET consumed_at = now(),
             registration_name = NULL, signup_notice_version = NULL, registration_birth_date = NULL WHERE id = $1
         `, [id]);
         const token = await createSession(client, accountId, challenge.channel);
         await client.query("COMMIT");
-        return { token, invitationNotLinked };
+        return { token };
       } catch (error) {
         try {
           await client.query("ROLLBACK");
@@ -312,9 +284,9 @@ export function createAuthService(database: Pool, deliver: DeliverCode, options:
       try {
         await client.query("BEGIN");
         const { rows: [challenge] } = await client.query<{
-          id: string; destination: string; channel: "email" | "phone"; invitation_hash: Buffer | null;
+          id: string; destination: string; channel: "email" | "phone";
         }>(`
-          SELECT id, destination, channel, invitation_hash FROM auth_otp_challenges
+          SELECT id, destination, channel FROM auth_otp_challenges
           WHERE profile_token_hash = $1 AND profile_expires_at > clock_timestamp()
           FOR UPDATE
         `, [profileHash(proof)]);
@@ -326,42 +298,32 @@ export function createAuthService(database: Pool, deliver: DeliverCode, options:
 
         const { destination, channel } = challenge;
         const accountId = channel === "phone"
-          ? await ensurePhoneAccount(client, destination, profile.displayName, null)
-          : await ensureEmailAccount(client, destination, profile.displayName);
+          ? await ensurePhoneAccount(client, destination, profile.displayName, profile.birthDate)
+          : await ensureEmailAccount(client, destination, profile.displayName, profile.birthDate);
         await client.query(`
-          INSERT INTO account_profiles (account_id, age_at_signup, state_code, city, contact_phone, contact_email)
+          INSERT INTO account_profiles (account_id, avatar, state_code, city, contact_phone, contact_email)
           VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (account_id) DO NOTHING
-        `, [accountId, profile.age, profile.state, profile.city, profile.contactPhone, profile.contactEmail]);
+        `, [accountId, profile.avatar, profile.state, profile.city, profile.contactPhone, profile.contactEmail]);
         await client.query(`
           INSERT INTO account_signup_acknowledgements (account_id, notice_version)
           VALUES ($1, $2) ON CONFLICT DO NOTHING
         `, [accountId, signupNoticeVersion]);
 
-        let invitationNotLinked = false;
         if (channel === "phone") {
-          await activateParentPhone(client, destination, accountId);
+          await noteParentLinks(client, destination);
         } else {
           await client.query(`
             UPDATE auth_email_identities SET verified_at = now()
             WHERE email = $1 AND account_id = $2 AND verified_at IS NULL
           `, [destination, accountId]);
-          if (challenge.invitation_hash) {
-            const { rows: [invitation] } = await client.query<LinkTarget>(`
-              UPDATE parent_invitations SET claimed_at = clock_timestamp()
-              WHERE code_hash = $1 AND parent_email = $2 AND claimed_at IS NULL AND expires_at > clock_timestamp()
-              RETURNING shivir_id AS "shivirId", child_id AS "childId"
-            `, [challenge.invitation_hash, destination]);
-            if (invitation) await attachParent(client, accountId, invitation);
-            invitationNotLinked = !invitation;
-          }
         }
         await client.query(`
-          UPDATE auth_otp_challenges SET profile_token_hash = NULL, profile_expires_at = NULL, invitation_hash = NULL
+          UPDATE auth_otp_challenges SET profile_token_hash = NULL, profile_expires_at = NULL
           WHERE id = $1
         `, [challenge.id]);
         const token = await createSession(client, accountId, channel);
         await client.query("COMMIT");
-        return { token, invitationNotLinked };
+        return { token };
       } catch (error) {
         try {
           await client.query("ROLLBACK");
@@ -397,6 +359,25 @@ export function createAuthService(database: Pool, deliver: DeliverCode, options:
         FROM auth_sessions WHERE token_hash = $1 AND expires_at > now()
       `, [tokenHash(token)]);
       return rows[0] ?? null;
+    },
+
+    // A session's end is fixed at sign-in, so this counts a code by email and by phone alike.
+    async signedInRecently(token: string | undefined) {
+      if (!validToken(token)) return false;
+      const { rowCount } = await database.query(
+        "SELECT 1 FROM auth_sessions WHERE token_hash = $1 AND expires_at > now() + make_interval(secs => $2)", [tokenHash(token), sessionSeconds - 600]);
+      return Boolean(rowCount);
+    },
+
+    async signOutOthers(token: string | undefined) {
+      if (!validToken(token)) return null;
+      const { rows: [current] } = await database.query<{ account_id: string }>(
+        "SELECT account_id FROM auth_sessions WHERE token_hash = $1 AND expires_at > now()", [tokenHash(token)]);
+      if (!current) return null;
+      const { rows } = await database.query<{ live: boolean }>(
+        "DELETE FROM auth_sessions WHERE account_id = $1 AND token_hash <> $2 RETURNING expires_at > now() AS live",
+        [current.account_id, tokenHash(token)]);
+      return rows.filter(({ live }) => live).length;
     },
 
     async signOut(token: string | undefined) {

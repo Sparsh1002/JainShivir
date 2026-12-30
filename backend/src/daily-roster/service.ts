@@ -1,9 +1,12 @@
 import type { Pool } from "pg";
+import { groupList, inGroup, type Group } from "../children/params.js";
 
 type Value = string | null;
 export type MarkInput<Status extends Value> = { childId: string; status: Status; expectedRevision: number };
 type Mark<Status extends Value> = { childId: string; status: Status; revision: number };
-type RosterRow<Status extends Value> = Mark<Status> & { displayName: string };
+// Set only for children who share a name, so an organizer can tell them apart. Organizers already see the guardian's number.
+type SameName = { number: number; total: number; phoneEnd: string | null };
+type RosterRow<Status extends Value> = Mark<Status> & { displayName: string; sameName: SameName | null };
 type SaveResult<Status extends Value> =
   | { kind: "not_found" }
   | { kind: "invalid_status" }
@@ -20,28 +23,35 @@ const pageSize = 50;
 export function createDailyRoster<Status extends Value>(database: Pool, kind: keyof typeof tables) {
   const { records, audit } = tables[kind];
   return {
-    async list(accountId: string, shivirId: string, eventDate: string, offset: number) {
-      const { rows } = await database.query<{ children: RosterRow<Status>[] }>(`
+    async list(accountId: string, shivirId: string, eventDate: string, offset: number, group: string | null = null) {
+      const { rows } = await database.query<{ children: RosterRow<Status>[]; groups: Group[] }>(`
         SELECT COALESCE(json_agg(roster ORDER BY roster."displayName", roster."childId")
-          FILTER (WHERE roster."childId" IS NOT NULL), '[]'::json) AS children
+          FILTER (WHERE roster."childId" IS NOT NULL), '[]'::json) AS children, ${groupList("m.shivir_id")} AS groups
         FROM memberships m
         LEFT JOIN LATERAL (
           SELECT c.id AS "childId", c.display_name AS "displayName", a.status,
-            COALESCE(a.revision, 0) AS revision
-          FROM children c
+            COALESCE(a.revision, 0) AS revision,
+            CASE WHEN c.total > 1 THEN json_build_object('number', c.number, 'total', c.total, 'phoneEnd', right(p.phone, 4)) END AS "sameName"
+          FROM (
+            SELECT id, shivir_id, display_name, group_id, count(*) OVER same AS total, row_number() OVER (same ORDER BY display_name, id) AS number
+            FROM children WHERE shivir_id = m.shivir_id
+            WINDOW same AS (PARTITION BY lower(btrim(regexp_replace(display_name, '[[:space:]]+', ' ', 'g'))))
+          ) c
           LEFT JOIN ${records} a
             ON a.shivir_id = c.shivir_id AND a.child_id = c.id AND a.event_date = $3
-          WHERE c.shivir_id = m.shivir_id
+          LEFT JOIN child_parent_phone_access p ON p.shivir_id = c.shivir_id AND p.child_id = c.id
+          WHERE ${inGroup("$6")}
           ORDER BY c.display_name, c.id
           LIMIT $4 OFFSET $5
         ) roster ON true
         WHERE m.account_id = $1 AND m.shivir_id = $2 AND m.role = 'organizer'
         GROUP BY m.shivir_id
-      `, [accountId, shivirId, eventDate, pageSize + 1, offset]);
+      `, [accountId, shivirId, eventDate, pageSize + 1, offset, group]);
       if (!rows[0]) return null;
-      const { children } = rows[0];
+      const { children, groups } = rows[0];
       return {
         eventDate,
+        groups,
         children: children.slice(0, pageSize),
         nextOffset: children.length > pageSize ? offset + pageSize : null,
       };
@@ -53,7 +63,7 @@ export function createDailyRoster<Status extends Value>(database: Pool, kind: ke
       try {
         await client.query("BEGIN ISOLATION LEVEL READ COMMITTED; SET LOCAL lock_timeout = '2s'");
         const scope = await client.query(`
-          SELECT 1 FROM memberships
+          SELECT 1 FROM active_memberships
           WHERE account_id = $1 AND shivir_id = $2 AND role = 'organizer'
           FOR KEY SHARE
         `, [accountId, shivirId]);
@@ -65,7 +75,7 @@ export function createDailyRoster<Status extends Value>(database: Pool, kind: ke
         if (kind === "tap") {
           const codes = [...new Set(marks.flatMap(({ status }) => status === null ? [] : [status]))];
           if (codes.length) {
-            const checked = await client.query("SELECT code FROM tap_types WHERE code = ANY($1::text[]) FOR KEY SHARE", [codes]);
+            const checked = await client.query("SELECT code FROM tap_types WHERE code = ANY($1::text[]) AND (shivir_id IS NULL OR shivir_id = $2) FOR KEY SHARE", [codes, shivirId]);
             if (checked.rowCount !== codes.length) {
               await client.query("ROLLBACK");
               return { kind: "invalid_status" };
@@ -105,6 +115,13 @@ export function createDailyRoster<Status extends Value>(database: Pool, kind: ke
         if (conflicts.length) {
           await client.query("ROLLBACK");
           return { kind: "conflict", conflicts };
+        }
+
+        // A hidden Tap entry stays on the records that have it, but cannot be chosen again.
+        if (kind === "tap" && changes.length && (await client.query(
+          "SELECT 1 FROM hidden_tap_types WHERE shivir_id = $1 AND code = ANY($2::text[])", [shivirId, changes.map(({ status }) => status)])).rowCount) {
+          await client.query("ROLLBACK");
+          return { kind: "invalid_status" };
         }
 
         if (changes.length) {

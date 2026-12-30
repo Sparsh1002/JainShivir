@@ -59,6 +59,8 @@ services:
       <<: *app-db
       WEB_ORIGINS: "https://${STAGING_DOMAIN:?Set the staging hostname without https://}${STAGING_ORIGIN_PORT:-}"
       TRUSTED_PROXIES: "${STAGING_PROXY_IP:-172.29.90.10}"
+      # Which release a record in the logs belongs to, for example the short Git commit.
+      APP_VERSION: "${APP_VERSION:-}"
       SHIVIR_AUTH_MODE: email
       SHIVIR_AUTH_KEY: "${SHIVIR_AUTH_KEY:?Set the staging OTP key}"
       SMTP_HOST: "${SMTP_HOST:?Set an SMTP relay hostname}"

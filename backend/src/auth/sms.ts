@@ -21,7 +21,7 @@ export function createSmsDelivery(config: NonNullable<ReturnType<typeof readSmsC
       body: new URLSearchParams({
         To: phone,
         MessagingServiceSid: config.messagingServiceSid,
-        Body: `Your Jain Shivir verification code is ${code}. It expires in 5 minutes. Do not share it.`,
+        Body: `Your Jinalya verification code is ${code}. It expires in 5 minutes. Do not share it.`,
       }),
       redirect: "error",
       signal: AbortSignal.timeout(8_000),

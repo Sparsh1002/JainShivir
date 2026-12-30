@@ -1,0 +1,136 @@
+/* Skeletons: the shape of the content while it loads. The boxes keep their real classes; only the "bones" inside are drawn here. */
+:root,
+[data-tone] {
+  --bone: color-mix(in srgb, var(--accent) 9%, color-mix(in srgb, var(--accent-soft) 60%, var(--surface-hover)));
+  --bone-light: #ffffffc7;
+  --bone-gloss: #ffffff66;
+}
+:root[data-theme="dark"],
+:root[data-theme="dark"] [data-tone] { --bone: color-mix(in srgb, var(--accent) 13%, var(--surface-hover)); --bone-light: #ffffff24; --bone-gloss: #ffffff0f; }
+
+/* The wrappers leave no trace in the layout, so the shapes get the gaps and columns of the real content. */
+.loading,
+.bones { display: contents; }
+.bones { pointer-events: none; }
+
+.bone { position: relative; display: block; max-width: 100%; flex: none; overflow: hidden; border-radius: 0.6rem; background: linear-gradient(180deg, var(--bone-gloss), transparent 62%), var(--bone); box-shadow: none; font-style: normal; }
+.bone::after { position: absolute; inset: 0; background: linear-gradient(100deg, transparent 20%, var(--bone-light) 50%, transparent 80%); transform: translateX(-100%); animation: shimmer 1.6s ease-in-out infinite; content: ""; }
+.bone-line { display: inline-block; height: 0.7em; border-radius: 999px; vertical-align: middle; }
+.bone:is(.bone-round, .avatar) { border-radius: 999px; }
+.bone.feature-icon { border-radius: var(--radius-sm); }
+.bone.question-clock { position: absolute; }
+.milestones .bone.feature-icon { border-radius: 999px; }
+.bones .shelf > header { min-height: 48px; }
+.bone-button { border-radius: var(--radius-md); }
+.bone-tile { border-radius: 1.4rem; }
+.bone-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.bones .tap-select { flex: 1 1 12rem; }
+.bone-more { display: flex; width: 100%; min-height: 44px; align-items: center; }
+.bones .team-totals > div { min-height: 5.4rem; }
+@media (width >= 36rem) { .bones .studio-create { display: none; } }
+.help-wait { height: 13.3rem; }
+@container (width < 46rem) { .help-wait { height: 18rem; } }
+.bone-form { display: grid; width: 100%; gap: 1rem; }
+.bones .reader-area { display: grid; container-type: size; place-items: center; }
+.bones .reader-bar > .bone { grid-column: 1 / -1; align-self: center; }
+.bone-page { display: grid; width: min(100cqw, 70.7cqh); aspect-ratio: 1 / 1.414; align-content: start; gap: 1.1rem; overflow: hidden; padding: 9%; border-radius: 0.2rem; background: #ffffff; box-shadow: 0 0 0 1px #1a06261a, 0 8px 28px -10px #1a062659; --bone: #ece5f3; --bone-light: #ffffffcc; }
+
+@keyframes shimmer { 70%, 100% { transform: translateX(100%); } }
+
+/* The space is kept from the start, but nothing is drawn if the content arrives at once. */
+.bones > * { animation: skeleton-in 200ms ease-out 180ms backwards; }
+.loading .bones * :not(.bone) { animation: none; }
+@keyframes skeleton-in { from { opacity: 0; } }
+
+/* On a coloured surface the bones are glass. */
+:is(.companion-top, .live-lobby, .app-skeleton-hero, .question-card) { --bone-light: #ffffff40; }
+:is(.companion-top, .app-skeleton-hero, .workspace-header, .thought-card) .bone { --bone: #ffffff38; --bone-light: #ffffff40; --bone-gloss: #ffffff1f; }
+.overview > .loading > .bones > * { grid-column: 1 / -1; }
+.tile-wait { height: 5.9rem; border-radius: 1.25rem; }
+@container (width >= 8.75rem) { .tile-wait { height: 3.75rem; } }
+
+/* A page of a book that is not drawn yet. */
+.reader-paper:empty { position: relative; }
+.reader-paper:empty::before { position: absolute; inset: 9%; background: repeating-linear-gradient(#ece5f3 0 0.55rem, transparent 0.55rem 1.6rem); content: ""; animation: page-wait 1.6s ease-in-out infinite; }
+.reader-thumbs .reader-paper:empty::before { background-size: 100% 0.7rem; background-image: linear-gradient(#ece5f3 40%, transparent 40%); }
+@keyframes page-wait { 50% { opacity: 0.5; } }
+
+/* A video, until its first picture is there. The controls stay usable. */
+.player:has(> .player-wait) { position: relative; }
+.player > .player-wait { position: absolute; inset: 0; border-radius: 0; pointer-events: none; }
+.verse-picture canvas[data-wait] { background: var(--bone); }
+
+/* The menu, before the person's roles are known. */
+.nav-wait { display: flex; min-width: 0; min-height: 48px; flex: 1 1 0; flex-direction: column; align-items: center; justify-content: center; gap: 0.35rem; }
+.nav-wait .bone-line { width: 2.4rem; height: 0.55rem; }
+.nav-wait-icon { border-radius: 999px; }
+
+/* Saving, sending, and joining: three small dots under the label. The button keeps its size. */
+button[aria-busy="true"] { position: relative; }
+button[aria-busy="true"]::after { position: absolute; inset: auto 0 0.3rem; width: 1.6rem; height: 0.3rem; margin-inline: auto; background: radial-gradient(circle closest-side, currentcolor 90%, transparent) 0 0 / 33.3% 100%; transform: none; animation: busy 900ms ease-in-out infinite alternate; content: ""; }
+@keyframes busy { from { opacity: 0.25; } }
+
+/* The app itself, before it has started. The script in the page head sets data-returning for someone who was signed in last time. */
+.app-skeleton { display: none; }
+:is(:root[data-returning] .app-skeleton, .app-skeleton[data-shown]) { display: grid; gap: 0.75rem; }
+:root[data-returning]:has(.app-skeleton) .auth-entry,
+:root:is([data-returning]:has(.app-skeleton), :has(.app-skeleton[data-shown])) :is(.site-header, .site-footer) { display: none; }
+:root[data-returning]:has(.app-skeleton) main { display: block; padding-block-end: 2rem; }
+
+.app-skeleton-bar { display: flex; min-width: 0; min-height: 3.55rem; align-items: center; gap: 0.4rem; }
+.app-skeleton-bar .brand { gap: 0.4rem; margin-inline-end: auto; }
+.app-skeleton-bar .brand-mark { width: 2.5rem; height: 2.5rem; padding: 2px; }
+.app-skeleton-bar .wordmark svg { height: 2.1rem; }
+.app-skeleton-search { max-width: 44px; }
+.app-skeleton-page { display: grid; min-width: 0; align-content: start; gap: 0.75rem; }
+.app-skeleton-hero { display: grid; min-height: 10.4rem; align-content: center; gap: 0.9rem; padding: 1.25rem clamp(1.25rem, 3vw, 2.25rem); border-radius: 2rem; background: radial-gradient(28rem 16rem at 100% 0, color-mix(in srgb, var(--glow) 72%, transparent), transparent 70%), var(--fill); }
+:root[data-evening] .app-skeleton-hero { background: radial-gradient(28rem 16rem at 100% 0, #ff7ab08c, #ff7ab000 70%), linear-gradient(135deg, #4a1670, #9a1c84); }
+.app-skeleton-hero .bone:first-child { width: min(60%, 18rem); height: 1.6rem; }
+.app-skeleton-hero .bone:last-child { width: min(45%, 13rem); height: 0.9rem; }
+.app-skeleton-page > .bone-tile { max-width: 30rem; justify-self: center; }
+.app-skeleton-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem; }
+.app-skeleton-nav { position: fixed; z-index: 4; inset: auto 0 0; display: flex; padding: 0.5rem 0.4rem max(0.4rem, env(safe-area-inset-bottom, 0px)); border-radius: 1.5rem 1.5rem 0 0; background: var(--card); box-shadow: inset 0 1px 0 var(--line), 0 -12px 32px -16px #34104f59; }
+
+@media (width < 48rem) {
+  .nav-wait:nth-child(n + 6) { display: none; }
+  .nav-wait:nth-child(3) .nav-wait-icon { width: 3.75rem !important; height: 3.75rem !important; margin-block: -2.35rem 0; border-radius: 50%; }
+  :root:is([data-returning]:has(.app-skeleton), :has(.app-skeleton[data-shown])) main { padding: 0 clamp(1rem, 3.2vw, 2rem) 6rem; }
+}
+
+@media (min-width: 48rem) {
+  :root:is([data-returning]:has(.app-skeleton), :has(.app-skeleton[data-shown])) main { width: 100%; padding: 0; }
+  :is(:root[data-returning] .app-skeleton, .app-skeleton[data-shown]) {
+    --menu: 5.75rem;
+    --between: clamp(1.1rem, 2.2vw, 2rem);
+    --side: clamp(1rem, 2.4vw, 2rem);
+    --columns: minmax(var(--side), 1fr) var(--menu) minmax(0, calc(90rem - var(--menu))) minmax(var(--side), 1fr);
+    grid-template-columns: var(--columns);
+    gap: 1.25rem 0;
+  }
+  .app-skeleton-bar { height: 4.5rem; grid-column: 1 / -1; padding-inline: max(var(--side), calc((100% - 90rem) / 2)); gap: 0.75rem; background: color-mix(in srgb, var(--surface) 84%, transparent); box-shadow: 0 1px 0 var(--line), 0 12px 28px -22px #34104f80; }
+  .app-skeleton-bar .brand { gap: 0.6rem; margin: 0; }
+  .app-skeleton-bar .brand-mark { width: 3.1rem; height: 3.1rem; padding: 3px; }
+  .app-skeleton-bar .wordmark svg { height: 2.5rem; }
+  .app-skeleton-search { max-width: 34rem; flex: 1; margin-inline: var(--between) auto; }
+  .app-skeleton-nav { position: static; height: calc(100dvh - 7rem); grid-column: 2; flex-direction: column; justify-content: flex-start; gap: 0.25rem; padding: 0.6rem; border-radius: 2rem; box-shadow: var(--shadow); }
+  .nav-wait { min-height: 0; flex: none; padding-block: 0.3rem; }
+  .app-skeleton-page { grid-column: 3; gap: 1.25rem; margin-inline-start: var(--between); }
+  .app-skeleton-hero { min-height: 11rem; }
+}
+@media (min-width: 48rem) and ((min-height: 32rem) or (pointer: fine)) { .app-skeleton-page { margin-inline-end: max(0rem, 6.25rem - max(var(--side), (100vw - 90rem) / 2)); } }
+
+@media (min-width: 72rem) {
+  :root[data-returning="full"] .app-skeleton { --menu: 15rem; }
+  :root[data-returning="full"] .app-skeleton-nav { padding: 0.8rem; }
+  :is([data-menu="full"], :root[data-returning="full"] .app-skeleton) .nav-wait { min-height: 3.1rem; flex-direction: row; justify-content: flex-start; gap: 0.75rem; padding: 0.25rem 0.35rem; }
+  :is([data-menu="full"], :root[data-returning="full"] .app-skeleton) .nav-wait .bone-line { width: 6rem; height: 0.7rem; }
+  :root[data-returning="full"] .app-skeleton-bar .brand { width: 14.5rem; padding-inline-start: 0.5rem; }
+}
+
+/* Calm motion stops the shimmer everywhere (workspace.css and companion.css). Only the short wait before a skeleton appears stays. */
+:root[data-motion="calm"] .loading > .bones > * { animation: skeleton-in 1ms 180ms backwards !important; }
+@media (prefers-reduced-motion: reduce) { .loading > .bones > * { animation: skeleton-in 1ms 180ms backwards !important; } }
+
+@media (forced-colors: active) {
+  .bone { border: 1px solid GrayText; }
+}

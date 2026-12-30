@@ -1,7 +1,8 @@
 import type { FastifyPluginAsync } from "fastify";
 import { normalizeEmail, type AuthMode } from "../auth/email.js";
 import type { SessionUser } from "../auth/service.js";
-import { shivirParams, type ShivirParams } from "../children/params.js";
+import { shivirParams, uuidSchema, type ShivirParams } from "../children/params.js";
+import { perMinute } from "../limits.js";
 import type { RoleAction, StaffAccess, StaffRole } from "./service.js";
 
 type Options = { staffAccess: StaffAccess; authMode: AuthMode };
@@ -11,30 +12,39 @@ export const staffRoleRoutes: FastifyPluginAsync<Options> = async (app, { staffA
     shivirs: await staffAccess.listScopes(request.getDecorator<SessionUser>("viewer").id),
   }));
 
-  app.post<{ Params: ShivirParams; Body: { email: string; role: StaffRole; action: RoleAction } }>(
+  app.get<{ Params: ShivirParams }>("/admin/shivirs/:shivirId/team", { schema: { params: shivirParams } }, async (request, reply) => {
+    const team = await staffAccess.team(request.getDecorator<SessionUser>("viewer").id, request.params.shivirId);
+    return team ?? reply.code(404).send({ error: "not_found" });
+  });
+
+  // Someone new is named by email. Someone already on the team can also be named by the id in the team list.
+  app.post<{ Params: ShivirParams; Body: { email?: string; accountId?: string; role: StaffRole; action: RoleAction } }>(
     "/admin/shivirs/:shivirId/staff-roles",
     {
-      bodyLimit: 1024,
+      bodyLimit: 1024, config: perMinute(30),
       schema: {
         params: shivirParams,
         body: {
           type: "object",
-          required: ["email", "role", "action"],
+          additionalProperties: false,
+          required: ["role", "action"],
           properties: {
             email: { type: "string", minLength: 1, maxLength: 254 },
-            role: { enum: ["shivir_admin", "organizer"] },
+            accountId: uuidSchema,
+            role: { enum: ["shivir_admin", "organizer", "quiz_admin", "live_host"] },
             action: { enum: ["grant", "revoke"] },
           },
         },
       },
     },
     async (request, reply) => {
-      const email = normalizeEmail(request.body.email, authMode);
-      if (!email) return reply.code(400).send({ error: "invalid_email" });
-      const { role, action } = request.body;
+      const { role, action, accountId } = request.body;
+      if ((request.body.email === undefined) === (accountId === undefined)) return reply.code(400).send({ error: "bad_request" });
+      const email = request.body.email === undefined ? undefined : normalizeEmail(request.body.email, authMode);
+      if (!accountId && !email) return reply.code(400).send({ error: "invalid_email" });
       const { id } = request.getDecorator<SessionUser>("viewer");
-      const result = await staffAccess.change(id, request.params.shivirId, email, role, action);
-      if (result.kind !== "saved") return reply.code(result.kind === "self_grant" ? 403 : 404).send({ error: result.kind });
+      const result = await staffAccess.change(id, request.params.shivirId, email ? { email } : { accountId: accountId! }, role, action);
+      if (result.kind !== "saved") return reply.code(result.kind === "self_change" ? 403 : 404).send({ error: result.kind });
       return { changed: result.changed };
     },
   );

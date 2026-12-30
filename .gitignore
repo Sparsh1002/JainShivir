@@ -27,3 +27,39 @@ test-results/
 *.pfx
 *.p12
 backups/
+
+# Copied from pdfjs-dist by frontend/scripts/pdf-files.mjs
+frontend/public/pdf/
+
+# Python, and the environments and models for the voices
+__pycache__/
+*.pyc
+venv/
+.venv/
+*.safetensors
+*.gguf
+*.onnx
+*.blob
+*.bin
+*.pt
+*.pth
+*.ckpt
+*.npz
+
+# Temporary files and other keys
+*.err
+*.tmp
+*.temp
+*.bak
+*.orig
+*.swp
+tmp/
+password.txt
+vapid*.json
+id_rsa*
+id_ed25519*
+*.keystore
+*.jks
+service-account*.json
+*.zip
+*.tar.*

@@ -38,10 +38,10 @@ export function createSmtpDelivery(config: ReturnType<typeof readEmailAuthConfig
   });
   return async (_challengeId, code, email) => {
     const result = await transport.sendMail({
-      from: { name: "Jain Shivir", address: config.from },
+      from: { name: "Jinalya", address: config.from },
       to: { name: "", address: email },
-      subject: "Your Jain Shivir verification code",
-      text: `Your Jain Shivir verification code is ${code}.\n\nIt expires in 5 minutes. If you did not request it, you can ignore this email.`,
+      subject: "Your Jinalya verification code",
+      text: `Your Jinalya verification code is ${code}.\n\nIt expires in 5 minutes. If you did not request it, you can ignore this email.`,
     });
     if (!result.accepted.length) throw new Error("SMTP did not accept the message.");
   };

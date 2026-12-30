@@ -1,4 +1,4 @@
-# Jain Shivir staging
+# Jinalya staging
 
 Run the pilot build on one Linux host with Docker Engine and Compose v2 or newer. The public entry point is Caddy on 80/443. It serves the static frontend and forwards `/api/*` to Fastify on the same HTTPS origin. PostgreSQL and Fastify have no published ports. The API uses a non-superuser database owner, and Compose waits for migrations to complete before starting the API.
 
@@ -19,7 +19,7 @@ docker compose --env-file .env.staging -f compose.staging.yaml up -d --wait
 docker compose --env-file .env.staging -f compose.staging.yaml ps -a
 ```
 
-`migrate` should show `Exited (0)`. Check `https://YOUR_STAGING_HOST/`, `/hi/`, `/api/health`, and `/api/ready`. Readiness should return `{"status":"ready"}`. Use `docker compose --env-file .env.staging -f compose.staging.yaml logs --tail=100 proxy api migrate` for startup failures. Each service rotates local logs.
+`migrate` should show `Exited (0)`. Check `https://YOUR_STAGING_HOST/` (Hindi), `/en/`, `/api/health`, and `/api/ready`. Readiness should return `{"status":"ready"}`. Use `docker compose --env-file .env.staging -f compose.staging.yaml logs --tail=100 proxy api migrate` for startup failures. Each service rotates local logs.
 
 For an update, take a backup, build the new images, and run migrations explicitly with `docker compose --env-file .env.staging -f compose.staging.yaml run --rm migrate` before `up -d --wait`. Keep the old image available until the checks pass. An incompatible schema change needs a planned rollback or restore; restarting the old image does not undo a migration.
 

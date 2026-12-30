@@ -29,6 +29,14 @@ test("only configured web origins receive CORS permission", async (t) => {
   assert.equal(other.headers["access-control-allow-origin"], undefined);
 });
 
+test("one address cannot flood the readiness check, and health keeps answering", async (t) => {
+  const app = buildApp({ webOrigins: [], checkDatabase: async () => {} });
+  t.after(() => app.close());
+  const statuses = await Promise.all(Array.from({ length: 125 }, async () => (await app.inject({ url: "/ready" })).statusCode));
+  assert.deepEqual([statuses.filter((status) => status === 200).length, statuses.filter((status) => status === 429).length], [120, 5]);
+  assert.equal((await app.inject({ url: "/health" })).statusCode, 200);
+});
+
 test("readiness requires a working database while liveness stays independent", async (t) => {
   const missing = buildApp({ webOrigins: [] });
   let databaseUp = true;

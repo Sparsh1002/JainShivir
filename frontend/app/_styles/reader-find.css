@@ -1,0 +1,36 @@
+/* Find in a book: one bar at the top, in place of the reader's own, so the keyboard never covers it. The results hang under it. */
+.reader-find { position: absolute; z-index: 3; inset: var(--visible-top, 0px) 0 auto; background: var(--surface); box-shadow: 0 1px 0 var(--line), 0 12px 24px -16px #1a062680; }
+.reader-find-bar { display: flex; height: var(--reader-top); align-items: center; gap: 0.15rem; padding: env(safe-area-inset-top, 0px) max(0.35rem, env(safe-area-inset-right, 0px)) 0 max(0.5rem, env(safe-area-inset-left, 0px)); }
+.reader-find-bar input { min-width: 0; min-height: 44px; flex: 1; padding: 0.4rem 0.75rem; -webkit-user-select: text; user-select: text; }
+.reader-find-bar .round-button { width: 44px; min-width: 44px; min-height: 44px; flex: none; }
+.reader-find-bar button.round-button.reader-find-count { display: inline-flex; width: auto; gap: 0.3rem; padding: 0 0.5rem; border-radius: var(--radius-sm); font-size: var(--text-small); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.reader-find-count svg { width: 1.05rem; height: 1.05rem; }
+.reader-find-note { margin: 0; padding: 0.35rem 1rem 0.75rem; color: var(--muted); }
+.reader-find-list { max-height: clamp(6.5rem, calc(var(--visible-height, 100dvh) * 0.3), 15rem); overflow: auto; overscroll-behavior: contain; border-block-start: 1px solid var(--line); border-radius: 0; }
+.reader-find-list button.link-row { min-height: 3.25rem; justify-content: space-between; gap: 0.75rem; padding: 0.4rem 1rem; }
+.reader-find-list .row-text { display: -webkit-box; min-width: 0; overflow: hidden; font-weight: 400; line-height: 1.45; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.reader-find-list mark { border-radius: 0.15rem; background: #ffd54a80; color: inherit; font-weight: 600; }
+.reader-find-list small { flex: none; color: var(--muted); font-size: var(--text-small); font-variant-numeric: tabular-nums; }
+.reader-find-list button[aria-current] { background: var(--accent-soft); }
+
+/* The controls under the bar cannot be reached while it is open. */
+.reader[data-finding] .reader-tools,
+.sheet-body:has(> .reader[data-finding]) > .sheet-header .sheet-close { visibility: hidden; }
+
+@media (min-width: 48rem) and (min-height: 32rem) {
+  .reader-find { width: min(30rem, 60%); margin-inline-start: auto; border-end-start-radius: 1rem; overflow: hidden; }
+  .reader-find-bar { padding-inline: 0.75rem 0.5rem; }
+}
+
+/* The page keeps its size while the keyboard is open, and moves so that the found words are in the free part. */
+.sheet[data-full]:has(> .sheet-body > .reader),
+:root[data-typing] .sheet[data-full]:has(> .sheet-body > .reader) { inset-block: 0 auto; height: var(--find-height, var(--full-height, 100dvh)); }
+:root[data-typing] .reader[data-finding] .reader-pages { padding-block-end: calc(var(--reader-bottom) + 0.5rem + var(--full-height, 0px) - var(--visible-height, 0px)); }
+
+/* Found words on the page */
+.reader-found { position: absolute; border-radius: 0.1rem; background: #ffd54a99; mix-blend-mode: multiply; pointer-events: none; }
+.reader-found[data-now] { background: #ff9d3cb3; outline: 2px solid #d95f00; outline-offset: 1px; }
+.reader[data-paper="night"] .reader-found { background: #ffc85740; mix-blend-mode: normal; }
+.reader[data-paper="night"] .reader-found[data-now] { background: #ff9d3c59; outline-color: #ffc857; }
+
+@media (forced-colors: active) { .reader-found[data-now] { outline-color: Highlight; } }
