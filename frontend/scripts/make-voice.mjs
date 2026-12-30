@@ -1,26 +1,18 @@
-// Records the app's fixed text (verses, Navkar, study notes, and what Sadhu ji and Sadhvi ji always say) in two Indian voices. voice-texts.mjs lists it.
-// Everything is read by Maya 2 Native, the same voices that read live answers, so the app always sounds like one person.
-// Run it again after changing any of that text. It keeps the recordings that are still right.
+// Records the fixed Navkar mantra only, in two Indian voices. voice-texts.mjs lists it. Gatha and other text use TTS.
+// Chat answers and other dynamic text use on-device Mithi TTS in the browser instead.
+// Run it again after changing a prayer. It keeps the recordings that are still right.
 //
-// A speech model reads a little differently each time, and sometimes swallows a word. So every sentence is recorded
-// several times, check-voice.py listens to all of them with speech recognition, and same-voice.py measures which ones sound most
-// like the same person. The Navkar and each verse are recited in one go and kept whole, with their own pauses and loudness, so they
-// play as one unbroken recitation. They are cut into lines only to be listened to, and to know when each Navkar line begins.
+// Every sentence is recorded a few times; check-voice.py listens with TinyASR and keeps the clearest take.
+// The Navkar is recited in one go and kept whole, with its own pauses and loudness.
 // Takes and their scores stay in VOICE_DIR, so nothing is recorded or listened to twice.
 // To record a sentence again, delete its mp3 files here and its wav files in VOICE_DIR/takes.
 //
 //   $env:VOICE_DIR = "C:\\path\\to\\voice"
 //   node scripts/make-voice.mjs
 //
-// VOICE_DIR needs:
-//   maya/code   https://github.com/MayaResearch/maya2-native (Apache 2.0)
-//   maya/model  maya-research/maya2-native from Hugging Face (Apache 2.0)
-//   mimi        kyutai/mimi from Hugging Face (CC BY 4.0)
-//   ear         openai/whisper-large-v3 from Hugging Face (Apache 2.0)
-//   ear-maya    maya-research/maya-transcribe from Hugging Face (Apache 2.0)
-//   same        microsoft/wavlm-base-plus-sv from Hugging Face (MIT)
-//   env         Python 3.12 with torch and torchaudio for your graphics card, transformers 5.6.2, soundfile, and numpy
-//   ear-env     Python packages for listening only: transformers 5.20.2
+// VOICE_DIR needs (from voice/setup.ps1):
+//   mithi/          Oomni/mithi-v1-edge from Hugging Face (Apache 2.0), plus voices.json from pick_voices.py
+//   tinyasr/        Telegram TinyASR packs en-ru-uk + hi-mr-ur, tinylid, silero, and the shared library
 //   and the npm package wasm-media-encoders
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
@@ -35,10 +27,13 @@ if (!folder) throw new Error("Set VOICE_DIR to the folder with the speech model.
 const require = createRequire(join(folder, "package.json"));
 const { createMp3Encoder } = require("wasm-media-encoders");
 
-const voices = { woman: "Vaidehi", man: "Siddhant" };
-const takesFor = { plain: 5, navkar: 32, verse: 14 };
+const chosen = existsSync(join(folder, "mithi", "voices.json"))
+  ? JSON.parse(readFileSync(join(folder, "mithi", "voices.json"), "utf8"))
+  : { woman: "jahnavi", man: "nakul" };
+const voices = { woman: chosen.woman, man: chosen.man };
+const takesFor = { plain: 3, navkar: 8, verse: 5 };
 const people = ["woman", "man"];
-const output = fileURLToPath(new URL("../public/audio/v5/", import.meta.url));
+const output = fileURLToPath(new URL("../public/audio/v6/", import.meta.url));
 const index = fileURLToPath(new URL("../app/_i18n/recorded.json", import.meta.url));
 // When each line of the Navkar begins and ends in the two recordings, in seconds.
 const timesFile = fileURLToPath(new URL("../app/_i18n/navkar-times.json", import.meta.url));
@@ -141,10 +136,9 @@ const targets = people.flatMap((who) => [...files.values()]
   .map((item) => ({ who, ...item, say: asHeard(item), start: `${who}-${item.file}-` })));
 const takes = join(folder, "takes");
 const scoreFile = join(folder, "scores.json");
-const likeFile = join(folder, "likeness.json");
 mkdirSync(takes, { recursive: true });
 function python(script, args, extra = {}) {
-  const program = join(folder, "env", process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
+  const program = process.env.VOICE_PYTHON || "python";
   const { status } = spawnSync(program, [fileURLToPath(new URL(script, import.meta.url)), ...args], { stdio: "inherit", env: { ...process.env, PYTHONUTF8: "1", ...extra } });
   if (status !== 0) throw new Error(`${script} stopped with an error.`);
 }
@@ -153,15 +147,13 @@ const readScores = () => existsSync(scoreFile) ? JSON.parse(readFileSync(scoreFi
 const job = ({ text, say, lang }, id, voice) => ({ id, text, say, lang, voice });
 const list = join(folder, "jobs.json");
 
-const record = (jobs, ...how) => {
+const record = (jobs) => {
   const left = jobs.filter(({ id }) => !existsSync(join(takes, `${id}.wav`)));
   if (!left.length) return;
   writeFileSync(list, JSON.stringify(left));
-  python("make-voice.py", [list, takes, ...how]);
+  python("make-voice.py", [list, takes]);
 };
-// The quick form of the model, if convert.py has made it, is enough for plain sentences. The same checks choose the best take.
-const quick = existsSync(join(folder, "fast", "backbone-int8.xml")) ? ["quick"] : [];
-record(targets.filter(({ prayer }) => prayer === undefined).flatMap((target) => Array.from({ length: takesFor.plain }, (_, take) => job(target, `${target.start}m${take}`, voices[target.who]))), ...quick);
+record(targets.filter(({ prayer }) => prayer === undefined).flatMap((target) => Array.from({ length: takesFor.plain }, (_, take) => job(target, `${target.start}m${take}`, voices[target.who]))));
 // Speech models know Prakrit least, so prayers get the most takes.
 // Every take of a prayer, with a name for each of its lines.
 const wholes = targets.flatMap(({ who, prayer }) => {
@@ -186,30 +178,24 @@ for (const target of targets) if (target.prayer === undefined) toHear.push(...ta
 const unheard = toHear.filter(({ id }) => !known[id]);
 if (unheard.length) {
   writeFileSync(list, JSON.stringify(unheard));
-  python("check-voice.py", [list, takes, scoreFile], { PYTHONPATH: join(folder, "ear-env", process.platform === "win32" ? "Lib/site-packages" : "lib/python3.12/site-packages") });
+  python("check-voice.py", [list, takes, scoreFile]);
 }
 const scores = readScores();
-python("same-voice.py", [takes, likeFile]);
-const likeness = JSON.parse(readFileSync(likeFile, "utf8"));
-// Being understood decides, together with sounding like the same person. After that, a natural pace without long pauses.
+// Being understood decides. After that, a natural pace without long pauses.
 function clear(id, slow, fast) {
   const { match, pace, gap } = scores[id];
   return match.reduce((sum, part) => sum + part, 0) / match.length - Math.max(0, slow - pace, pace - fast) * 0.03 - Math.max(0, gap - 0.6) * 0.1;
 }
-// Very short phrases never compare well, so they are measured less strictly.
-const strange = (id, short = false) => Math.max(0, (short ? 0.9 : 0.965) - likeness[id].like) * 2 + Math.max(0, likeness[id].tone - 2) * 0.03;
-// Takes that a second, line by line comparison found clearer than the one with the best score, by the first word of the verse.
 const preferred = { "woman जो": 2, "woman अप्पा": 8, "woman कुसग्गे": 3, "woman खामेमि": 0, "man कुसग्गे": 0 };
-// The take of a prayer whose weakest line is still good.
-function worth({ id, lines }) {
+function worth({ lines }) {
   const all = lines.map((line) => clear(line, 7, 12));
-  return Math.min(...all) + all.reduce((sum, one) => sum + one, 0) / all.length - strange(id);
+  return Math.min(...all) + all.reduce((sum, one) => sum + one, 0) / all.length;
 }
 for (const who of people) mkdirSync(join(output, who), { recursive: true });
 const times = existsSync(timesFile) ? JSON.parse(readFileSync(timesFile, "utf8")) : {};
 for (const { who, file, text, start, prayer } of targets) {
   const short = text.length < 20;
-  const value = (id) => clear(id, short ? 7 : 11.5, 16) - strange(id, short);
+  const value = (id) => clear(id, short ? 7 : 11.5, 16);
   const able = prayer === undefined ? [] : wholes.filter((one) => one.who === who && one.prayer === prayer && one.lines.every((line) => scores[line]));
   const liked = preferred[`${who} ${text.split(" ")[0]}`];
   const whole = able.find(({ id }) => id.endsWith(`-w${liked}`)) ?? able.reduce((a, b) => a && worth(a) >= worth(b) ? a : b, null);
@@ -217,9 +203,8 @@ for (const { who, file, text, start, prayer } of targets) {
   const sound = readSpeech(join(takes, `${best}.wav`));
   writeFileSync(join(output, who, `${file}.mp3`), toMp3(sound));
   if (whole && prayers[prayer].kind === "navkar") times[who] = findLines(readWave(join(takes, `${best}.wav`)), whole.parts).map((line) => line.map((at) => Number((at / 100 + sound.later + encoderDelay).toFixed(2))));
-  // These deserve a human ear first.
   for (const id of whole?.lines ?? [best]) if (scores[id].score < 0.8) console.log(`Listen to ${who}/${file}, ${id}\n  heard as ${scores[id].heard.join(" | ")}`);
-  if (whole) console.log(`${who} ${text.slice(0, 24)}: ${best.split("-").at(-1)}, like ${likeness[best].like}, pitch ${likeness[best].tone}`);
+  if (whole) console.log(`${who} ${text.slice(0, 24)}: ${best.split("-").at(-1)}`);
 }
 writeFileSync(timesFile, `${JSON.stringify(times)}\n`);
 for (const who of people) {

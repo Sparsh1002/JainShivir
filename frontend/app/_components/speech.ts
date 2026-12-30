@@ -3,10 +3,10 @@ import { getPreferences } from "./device-preferences";
 import { sessionFetch } from "../api-url";
 import { NoVoice, playStream, receive, retryAfter, whole, type LiveSound } from "./live-sound";
 import type { Speaker } from "./teacher";
-import { bestVoice, fittingVoice, indianVoices, joinRecorded, livePieces, soundFile, speechParts, voiceKey } from "./voices";
+import { clientSpeakPieces, fittingVoice, joinRecorded, livePieces, soundFile, speechParts, voiceKey } from "./voices";
 
 // Phones keep these files for a year, so new recordings need a new folder name. make-voice.mjs and the test use it too.
-export const recordings = "/audio/v5";
+export const recordings = "/audio/v6";
 
 const none: SpeechSynthesisVoice[] = [];
 const pace = { slow: 0.84, normal: 1, fast: 1.2 };
@@ -21,14 +21,8 @@ let live = false;
 let asking: AbortController | null = null;
 let context: AudioContext | null = null;
 let endStream: (() => void) | null = null;
-let own: Speaker = "man";
-
-// The automatic choice for verses and other readings: the same voice as the person's teacher (use-teacher.ts).
-export function setOwnVoice(voice: Speaker) {
-  own = voice;
-}
-
-// True when the server has a natural voice for text that was never recorded, such as AI answers.
+let liveSource: AudioBufferSourceNode | null = null;
+// True when live TTS is available (on-device Mithi or server) for anything that is not a fixed Navkar clip.
 export function setLiveVoice(on: boolean) {
   live = on;
 }
@@ -44,10 +38,6 @@ function subscribe(onChange: () => void) {
   return () => window.speechSynthesis.removeEventListener("voiceschanged", refresh);
 }
 export const useVoices = () => useSyncExternalStore(subscribe, () => known, () => none);
-
-function findVoice(locale: string) {
-  return canSpeak() ? bestVoice(window.speechSynthesis.getVoices(), locale, getPreferences().voice) : undefined;
-}
 
 // The voice list can arrive a moment after the page. Waits for it, but not for long.
 export function whenVoicesLoad(then: () => void) {
@@ -70,6 +60,8 @@ export function stopSpeaking() {
   player?.pause();
   endStream?.();
   endStream = null;
+  try { liveSource?.stop(); } catch { /* already ended */ }
+  liveSource = null;
   if (canSpeak()) window.speechSynthesis.cancel();
   done?.();
 }
@@ -77,8 +69,8 @@ export function stopSpeaking() {
 // iPhones let a player make sound later only if it first played during a touch.
 export function unlockSpeech() {
   player ??= new Audio();
-  if (live && !context && canStream()) {
-    // The voice's own rate, so the parts of a sentence join without a click.
+  // Keep a 24 kHz graph ready whenever live / on-device TTS may speak — avoids first-click AudioContext setup.
+  if ((live || clientTts) && !context && canStream()) {
     try { context = new AudioContext({ sampleRate: 24_000 }); } catch { /* The player does it alone. */ }
   }
   if (context?.state !== "running") context?.resume().catch(() => undefined);
@@ -129,16 +121,16 @@ export function speak(parts: string[], speech: Speech) {
   stopSpeaking();
   const mine = run;
   ending = speech.onEnd ?? null;
-  const { voice } = getPreferences();
-  // A device voice chosen for another language does not count here.
-  if (!speech.speaker && ownsVoice(voice, speech.locale)) return speakOnDevice(parts, speech, mine);
+  // Chat passes speaker for Sadhu (man) / Sadhvi (woman). Everywhere else uses Settings (default woman).
+  const speaker = speech.speaker ?? speakerNow();
   const start = (index: Record<string, string>) => {
     if (mine !== run) return;
-    const speaker = speech.speaker ?? speakerFor(voice);
     const whole = joinRecorded(parts, index);
     const found = whole.map((part) => soundFile(index[voiceKey(part)], speaker));
-    if (found.every(Boolean)) playSounds(found.map((file) => `${recordings}/${file}.mp3`), whole, speech, mine);
-    else if (live) playLive(parts, speech, speaker, mine);
+    const allClips = found.every(Boolean);
+    // Only the fixed Navkar mantra stays pre-recorded. Gatha, chat, quizzes, and other text use TTS.
+    if (allClips) playSounds(found.map((file) => `${recordings}/${file}.mp3`), whole, speech, mine);
+    else if (live || clientTts) playLive(parts, speech, speaker, mine);
     else speakOnDevice(parts, speech, mine);
   };
   // Starting straight away keeps the sound inside the touch, which phones insist on.
@@ -152,18 +144,161 @@ const together = 5;
 // A sentence may take long. The server gives up by itself when the voice stands still.
 const longestSentence = 300_000;
 
-const speakerFor = (voice: string) => voice === "man" || voice === "woman" ? voice : own;
-export const speakerNow = () => speakerFor(getPreferences().voice);
+/** Settings reading voice — woman by default, or man when the person picks it. */
+export const speakerNow = (): Speaker => getPreferences().voice === "man" ? "man" : "woman";
+
+/** Test helper: speak through the live path only (skip recorded clips). */
+export function speakLiveOnly(parts: string[], speech: Speech) {
+  stopSpeaking();
+  const mine = run;
+  ending = speech.onEnd ?? null;
+  const speaker = speech.speaker ?? speakerNow();
+  if (live) playLive(parts, speech, speaker, mine);
+  else speakOnDevice(parts, speech, mine);
+}
 // A prayer's recording is named after all of its lines.
 export const recordingOf = (lines: string[], speaker: "woman" | "man") => `${recordings}/${speaker}/${voiceKey(lines.join(" "))}.mp3`;
-const ownsVoice = (voice: string, locale: string) => canSpeak() && indianVoices(window.speechSynthesis.getVoices(), locale).some(({ voiceURI }) => voiceURI === voice);
 
 const askVoice = (text: string, locale: string, voice: string, place: number, signal: AbortSignal) => receive(sessionFetch("/companion/speech", {
   method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ locale, voice, text, stream: true, place }), signal,
 }, longestSentence));
 
+let clientTts = false;
+/** Prefer on-device Mithi when the voice client has finished loading. */
+export function setClientTts(on: boolean) {
+  clientTts = on;
+  if (on) live = true;
+}
+
+function schedulePcm(ctx: AudioContext, pcm: Float32Array, when: number) {
+  const buffer = ctx.createBuffer(1, pcm.length, 24_000);
+  buffer.copyToChannel(new Float32Array(pcm), 0);
+  const startAt = Math.max(when, ctx.currentTime + 0.003);
+  const node = ctx.createBufferSource();
+  node.buffer = buffer;
+  node.connect(ctx.destination);
+  liveSource = node;
+  const ended = new Promise<void>((resolve) => {
+    node.onended = () => {
+      if (liveSource === node) liveSource = null;
+      resolve();
+    };
+  });
+  try { node.start(startAt); } catch { /* context closed */ }
+  return { when: startAt + buffer.duration, ended };
+}
+
+async function playClientLive(parts: string[], speech: Speech, voice: string, mine: number) {
+  // Unlock + open the audio graph during the same tap so the first sample can start immediately.
+  unlockSpeech();
+  const stop = asking = new AbortController();
+  let heard = false;
+  try {
+    const [{ getVoiceClient, canUseClientVoice }, { readSpeechCache, writeSpeechCache }] = await Promise.all([
+      import("../_voice/voice-client"),
+      import("../_voice/speech-audio-cache"),
+    ]);
+    if (!canUseClientVoice()) throw new Error("no client voice");
+    const client = getVoiceClient();
+    // Finish any incomplete download before speaking; fall through if it still is not ready.
+    if (!client.ttsReady) {
+      const { warmVoiceModels } = await import("../_voice/warm-voice");
+      await warmVoiceModels(stop.signal);
+      await client.ensureTts(stop.signal);
+    }
+    if (!client.ttsReady) throw new Error("tts not ready");
+    if (mine !== run) return;
+    const ctx = context ?? new AudioContext({ sampleRate: 24_000 });
+    context = ctx;
+    if (ctx.state !== "running") await ctx.resume().catch(() => undefined);
+    speech.onStart?.();
+
+    // One synth call per paragraph (not per sentence): Mithi pipelines clauses inside the worker.
+    const pieces = clientSpeakPieces(parts);
+    const rate = pace[getPreferences().speed] ?? 1;
+    // Tiny lead so the first buffer is not late; cache hits play almost at once.
+    let when = ctx.currentTime + 0.008;
+    let lastEnd = Promise.resolve();
+
+    for (let i = 0; i < pieces.length; i++) {
+      if (mine !== run || stop.signal.aborted) return;
+      const part = pieces[i]!;
+      const cacheId = { text: part, locale: speech.locale, voice, speed: rate };
+      const cached = readSpeechCache(cacheId);
+      if (cached) {
+        for (const chunk of cached) {
+          if (mine !== run || stop.signal.aborted) return;
+          heard = true;
+          const scheduled = schedulePcm(ctx, chunk, when);
+          when = scheduled.when;
+          lastEnd = scheduled.ended;
+        }
+      } else {
+        const queue: Float32Array[] = [];
+        const collected: Float32Array[] = [];
+        let done = false;
+        let notify: (() => void) | null = null;
+        const wait = () => new Promise<void>((resolve) => { if (queue.length || done) resolve(); else notify = resolve; });
+        let speakFailed: unknown = null;
+        const speak = client.tts.speak(part, speech.locale, voice, {
+          signal: stop.signal,
+          speed: rate,
+          onChunk: ({ audio }) => {
+            const copy = audio.slice();
+            queue.push(copy);
+            collected.push(copy);
+            notify?.();
+            notify = null;
+          },
+        }).then(() => {
+          done = true;
+          notify?.();
+          notify = null;
+        }).catch((err) => {
+          speakFailed = err;
+          done = true;
+          notify?.();
+          notify = null;
+        });
+
+        while (mine === run && !stop.signal.aborted) {
+          await wait();
+          if (speakFailed) throw speakFailed;
+          const chunk = queue.shift();
+          if (!chunk) { if (done) break; continue; }
+          heard = true;
+          const scheduled = schedulePcm(ctx, chunk, when);
+          when = scheduled.when;
+          lastEnd = scheduled.ended;
+        }
+        await speak;
+        if (speakFailed) throw speakFailed;
+        // Only cache finished utterances — aborted / partial synths stay out.
+        if (mine === run && !stop.signal.aborted) writeSpeechCache(cacheId, collected);
+      }
+      // Tiny natural breath only between paragraphs — not after every sentence.
+      if (i + 1 < pieces.length) when += (speech.gap ?? 45) / 1_000;
+    }
+    await lastEnd;
+    if (mine === run) stopSpeaking();
+  } catch {
+    if (mine !== run) return;
+    // If some audio already played, do not restart the whole answer from the server.
+    if (heard) {
+      if (mine === run) stopSpeaking();
+      return;
+    }
+    playServerLive(parts, speech, voice, mine);
+  }
+}
+
 // The server makes the sentences of an answer side by side. The first pieces are short, so the voice starts sooner.
 function playLive(parts: string[], speech: Speech, voice: string, mine: number) {
+  if (clientTts) return void playClientLive(parts, speech, voice, mine);
+  playServerLive(parts, speech, voice, mine);
+}
+
+function playServerLive(parts: string[], speech: Speech, voice: string, mine: number) {
   // The first sound arrives after the tap is over, so the player is made ready now.
   unlockSpeech();
   const pieces = livePieces(parts);
@@ -210,8 +345,8 @@ function playLive(parts: string[], speech: Speech, voice: string, mine: number) 
   }), pieces, speech, mine, giveUp);
 }
 
-// A piece that ends in the middle of a sentence is followed at once.
-const gapAfter = (part: string, speech: Speech) => speech.gap ?? (/[.!?।॥]$/.test(part) ? 160 : 20);
+// Natural breath after a finished sentence — keep it short so paragraphs feel continuous.
+const gapAfter = (part: string, speech: Speech) => speech.gap ?? (/[.!?।॥]$/.test(part) ? 55 : 15);
 
 // One answer is read by one voice. The device's own voice may take over only before the first sound. After that, a missing sound is
 // waited for and asked for again. Only when it stays away does the reading end.
@@ -259,11 +394,12 @@ function playSounds(sounds: (string | ((again: boolean) => Promise<string>))[], 
   next(0);
 }
 
-// When there is no recording and no live voice, and for people who chose a voice of their own device.
+// Fallback when recordings and on-device TTS are unavailable — still respect woman/man.
 function speakOnDevice(parts: string[], { locale, speaker, rate = 0.95, gap = 120, onStart }: Speech, mine: number) {
   if (!canSpeak()) return stopSpeaking();
-  const voice = speaker ? fittingVoice(window.speechSynthesis.getVoices(), locale, speaker) : findVoice(locale);
-  // Silence, and the line about it, is better than Sadhvi ji with a man's voice.
+  const who = speaker ?? speakerNow();
+  const voice = fittingVoice(window.speechSynthesis.getVoices(), locale, who);
+  // Silence is better than the wrong gender when no matching system voice exists.
   if (voice === null) return stopSpeaking();
   // A device without a voice only reports an error, so the start is told once something is really heard.
   let begun = false;

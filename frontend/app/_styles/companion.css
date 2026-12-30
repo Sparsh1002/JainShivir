@@ -106,6 +106,100 @@ button.glass-chip {
   box-shadow: var(--shadow);
 }
 
+/* First-open voice model download gate */
+.voice-setup {
+  display: grid;
+  flex: 1;
+  align-content: center;
+  justify-items: center;
+  gap: 0.85rem;
+  padding: 1.5rem 1.25rem max(1.5rem, env(safe-area-inset-bottom, 0px));
+  text-align: center;
+  animation: rise 420ms cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.voice-setup-back { position: absolute; inset-block-start: calc(0.6rem + env(safe-area-inset-top, 0px)); inset-inline-start: 0.6rem; z-index: 1; }
+.companion:has(> .voice-setup) { position: relative; background:
+  radial-gradient(28rem 18rem at 50% 0%, color-mix(in srgb, var(--glow) 55%, transparent), transparent 70%),
+  linear-gradient(180deg, color-mix(in srgb, var(--fill) 18%, var(--surface)), var(--surface)); }
+.voice-setup-orb {
+  position: relative;
+  display: grid;
+  width: min(11.5rem, 52vw);
+  height: min(11.5rem, 52vw);
+  place-items: center;
+  margin-block-end: 0.35rem;
+}
+.voice-setup-orb .sadhak { width: 72%; height: 72%; border-radius: 50%; background: radial-gradient(circle at 50% 35%, #fff4d6, #ffc7e4 70%); }
+.voice-setup-ring {
+  position: absolute; inset: 0;
+  border: 2.5px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  border-block-start-color: var(--accent);
+  border-radius: 50%;
+}
+.voice-setup-ring[data-spin] { animation: voice-spin 1.4s linear infinite; }
+.voice-setup-ring-2 {
+  inset: 0.55rem;
+  border-width: 2px;
+  border-color: color-mix(in srgb, var(--accent) 25%, transparent);
+  border-inline-start-color: color-mix(in srgb, var(--accent) 80%, white);
+  opacity: 0.85;
+}
+.voice-setup-ring-2[data-spin] { animation: voice-spin 2.2s linear infinite reverse; }
+@keyframes voice-spin { to { rotate: 1turn; } }
+.voice-setup-title { margin: 0; font-family: var(--display); font-size: var(--text-heading); font-weight: 700; line-height: 1.2; }
+.voice-setup-lead { max-width: 28rem; margin: 0; color: var(--muted); font-size: var(--text-small); line-height: 1.45; }
+.voice-setup-meter { width: min(22rem, 100%); display: grid; gap: 0.35rem; margin-block-start: 0.4rem; }
+.voice-setup-bar {
+  height: 0.7rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.voice-setup-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 75%, #fff), var(--accent));
+  transition: width 220ms ease-out;
+}
+.voice-setup-meta { display: flex; justify-content: space-between; gap: 0.75rem; font-size: var(--text-small); }
+.voice-setup-meta strong { font-weight: 600; }
+.voice-setup-bytes, .voice-setup-detail { margin: 0; color: var(--muted); font-size: var(--text-small); }
+.voice-setup-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.35rem;
+  width: min(22rem, 100%);
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.voice-setup-steps li {
+  position: relative;
+  padding: 0.55rem 0.25rem 0.35rem;
+  border-radius: 0.85rem;
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
+  color: var(--muted);
+  font-size: 0.7rem;
+  line-height: 1.25;
+}
+.voice-setup-steps li::before {
+  display: block;
+  width: 0.45rem; height: 0.45rem;
+  margin: 0 auto 0.35rem;
+  border-radius: 50%;
+  background: var(--line);
+  content: "";
+}
+.voice-setup-steps li[data-on] { color: var(--text); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent); }
+.voice-setup-steps li[data-on]::before { background: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.voice-setup-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; margin-block-start: 0.5rem; }
+@media (prefers-reduced-motion: reduce) {
+  .voice-setup-ring[data-spin], .voice-setup-ring-2[data-spin] { animation: none; }
+  .voice-setup-bar > i { transition: none; }
+}
+
 .companion-top { display: flex; min-height: 4rem; flex: none; align-items: center; gap: 0.5rem; padding: 0.5rem 0.6rem; background: radial-gradient(18rem 8rem at 100% 0, color-mix(in srgb, var(--glow) 60%, transparent), transparent 72%), var(--fill); color: #ffffff; }
 .companion-top .round-button { color: #ffffff; }
 .companion-top button.round-button[aria-pressed="true"] { background: #ffffff38; }
@@ -119,6 +213,12 @@ button.glass-chip {
 .companion-title p { font-size: var(--text-small); }
 
 .companion-log { display: flex; min-height: 0; flex: 1; flex-direction: column; gap: 0.85rem; overflow-y: auto; overscroll-behavior: contain; padding: 1rem max(1rem, calc((100% - 46rem) / 2)); }
+.composer-status {
+  margin: 0 0 0.35rem;
+  padding: 0 0.15rem;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
 .companion-log > * { flex: none; animation: rise 320ms cubic-bezier(0.2, 0.9, 0.3, 1) backwards; }
 .companion-log > :first-child { margin-block-start: auto; }
 
@@ -159,26 +259,72 @@ button.starter { width: 100%; height: 100%; justify-content: space-between; padd
 .companion-composer > p { padding: 0 1rem 0.4rem; font-size: var(--text-small); }
 .composer-row { display: flex; align-items: flex-end; gap: 0.15rem; padding: 0.3rem; border-radius: 1.75rem; background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--control-line), var(--shadow); }
 .composer-row:focus-within { box-shadow: inset 0 0 0 2px var(--accent), var(--shadow); }
-.composer-row textarea { max-height: 9rem; min-height: 44px; flex: 1; field-sizing: content; padding: 0.5rem 0.75rem; border: 0; background: none; box-shadow: none; outline: none; resize: none; }
-button.composer-send { width: 44px; min-width: 44px; min-height: 44px; flex: none; padding: 0; border-radius: 50%; box-shadow: none; }
+.composer-row[data-listening] { gap: 0.35rem; background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent), var(--shadow); }
+.composer-row textarea { max-height: 9rem; min-height: 44px; flex: 1; min-width: 0; field-sizing: content; padding: 0.5rem 0.75rem; border: 0; background: none; box-shadow: none; outline: none; resize: none; overflow-y: auto; scrollbar-width: thin; }
+.composer-row[data-listening] textarea {
+  line-height: 1.375;
+  transition: color 160ms ease;
+}
+button.composer-send,
+.composer-row > .round-button { width: 44px; min-width: 44px; min-height: 44px; flex: none; align-self: flex-end; padding: 0; border-radius: 50%; box-shadow: none; }
 .composer-send svg { width: 1.35rem; height: 1.35rem; }
-.voice-row { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 0.6rem; padding: 0.3rem; border-radius: 1.75rem; background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
 .composer-row textarea::placeholder { white-space: nowrap; }
-/* Always two lines, as tall as the buttons, so the box keeps its size while words arrive. Of a longer text the newest two lines show. */
-.voice-row p { display: flex; height: max(44px, 2lh); flex-direction: column; justify-content: flex-end; overflow: hidden; line-height: 1.375; }
-.voice-row p > span { display: grid; min-height: 100%; flex: none; align-content: center; }
-.voice-row p[data-draft] { color: var(--muted); }
-.voice-row p[data-draft] > span { align-content: start; }
-.voice-wave { display: flex; height: 2rem; align-items: center; gap: 3px; }
-.voice-wave i { width: 3px; height: 100%; border-radius: 3px; background: var(--fill); transform: scaleY(0.25); animation: voice 900ms ease-in-out infinite alternate; }
-.voice-wave i:nth-child(n + 8) { display: none; }
-.voice-wave i:nth-child(3n) { animation-delay: -300ms; animation-duration: 700ms; }
-.voice-wave i:nth-child(3n + 1) { animation-delay: -550ms; animation-duration: 1100ms; }
-.voice-wave i:nth-child(5n) { animation-delay: -150ms; animation-duration: 560ms; }
-.voice-wave[data-live] { transform: scaleY(calc(0.3 + 0.7 * var(--level, 0))); transition: transform 90ms linear; }
-.voice-wave[data-understanding] { transform: scaleY(0.4); opacity: 0.6; }
-
-@keyframes voice { to { transform: scaleY(1); } }
+/* Listening meter: same 44px row as send, soft pill that matches the composer. */
+.voice-wave {
+  display: flex;
+  width: 2.75rem;
+  height: 44px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 2.5px;
+  margin: 0;
+  padding: 0 0.45rem;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent);
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  transition: background 160ms ease, box-shadow 160ms ease;
+}
+.voice-wave:hover {
+  background: color-mix(in srgb, var(--accent) 22%, var(--surface));
+}
+.voice-wave:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  outline-offset: 2px;
+}
+.voice-wave[data-live] {
+  background: color-mix(in srgb, var(--accent) 20%, var(--surface));
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.voice-wave i {
+  display: block;
+  width: 3px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--accent);
+  opacity: 0.72;
+  transform: scaleY(calc(0.28 + var(--h, 0.45) * (0.22 + var(--level, 0.08) * 0.9)));
+  transform-origin: center;
+  transition: transform 55ms linear, opacity 120ms ease;
+}
+.voice-wave[data-live] i {
+  opacity: calc(0.55 + var(--level, 0) * 0.45);
+}
+.voice-wave:not([data-live]) i {
+  animation: voice-idle 1.1s ease-in-out infinite alternate;
+  animation-delay: calc(var(--i, 0) * -120ms);
+}
+@keyframes voice-idle {
+  from { transform: scaleY(calc(0.32 + var(--h, 0.45) * 0.2)); opacity: 0.45; }
+  to { transform: scaleY(calc(0.4 + var(--h, 0.45) * 0.35)); opacity: 0.75; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .voice-wave:not([data-live]) i { animation: none; }
+}
 
 @media (width < 48rem) {
   html:has(.workspace-anchor:not([hidden]) > .companion) { overflow: hidden; }

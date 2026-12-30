@@ -34,9 +34,10 @@ globalThis.MediaRecorder = class {
   requestData() { queueMicrotask(() => this.ondataavailable({ data: new Blob(["part"]) })); }
   stop() { this.state = "inactive"; queueMicrotask(() => { this.ondataavailable({ data: new Blob(["end"]) }); this.onstop(); }); }
 };
-globalThis.fetch = async (address) => {
+globalThis.fetch = async (address, init) => {
   const early = String(address).includes("/early");
   requests.push(early ? "early" : "whole");
+  if (init?.signal?.aborted) throw new DOMException("Aborted", "AbortError");
   return new Response(JSON.stringify({ text: early ? "early text" : "whole text", language: "en" }), { status: 200 });
 };
 performance.now = () => now;
@@ -48,7 +49,11 @@ function listener() {
   const seen = { texts: [], ends: 0, errors: [] };
   return { seen, language: "en", onText: (text) => seen.texts.push(text), onEnd: () => { seen.ends++; }, onError: (why) => seen.errors.push(why), onLevel() {}, onUnderstanding() {} };
 }
-beforeEach(() => { now = 0; loudness = () => 0; tracks = []; recorders = []; requests = []; page.visibilityState = "visible"; });
+beforeEach(() => {
+  now = 0; loudness = () => 0; tracks = []; recorders = []; requests = []; page.visibilityState = "visible";
+  // Mocked timers would otherwise fire AbortSignal.timeout during a short test.
+  AbortSignal.timeout = () => new AbortController().signal;
+});
 
 test("the microphone stays off when the app was left before it started", async () => {
   const one = listener();
@@ -72,22 +77,47 @@ test("the question for permission may cover the page, and leaving later stops th
   assert.deepEqual([tracks[0].stopped, recorders[0].state, one.seen.ends, one.seen.texts.length], [true, "inactive", 1, 0]);
 });
 
-test("the early text is used after silence, and the whole recording after a quiet last word", async (t) => {
+test("silence does not stop the mic; stop finishes the question", async (t) => {
   t.mock.timers.enable({ apis: ["setInterval"] });
-  for (const [last, text] of [[0.0005, "early text"], [0.005, "whole text"]]) {
-    now = 0;
-    loudness = (at) => at < 1_200 ? 0.1 : at > 2_100 && at < 2_250 ? last : 0.0005;
-    const one = listener();
-    findRecorder().listen(one);
-    arrive();
+  now = 0;
+  loudness = (at) => at < 2_400 ? 0.1 : 0.0005;
+  const one = listener();
+  const active = findRecorder().listen(one);
+  arrive();
+  await soon();
+  for (; now < 3_000; now += 60) {
+    t.mock.timers.tick(60);
     await soon();
-    for (; now < 4_000 && !one.seen.ends; now += 60) {
-      t.mock.timers.tick(60);
-      await soon();
-    }
-    assert.deepEqual(one.seen.texts, [text]);
-    assert.equal(requests.at(-1), text.split(" ")[0]);
   }
+  assert.equal(recorders[0].state, "recording", "still listening after silence");
+  assert.ok(requests.some((one) => one === "early"), "live early asks while speaking");
+  active.stop();
+  for (; now < 4_000 && !one.seen.ends; now += 60) {
+    t.mock.timers.tick(60);
+    await soon();
+  }
+  assert.ok(one.seen.ends > 0);
+  assert.ok(one.seen.texts.at(-1) === "early text" || one.seen.texts.at(-1) === "whole text");
+});
+test("a quiet last word after stop uses the whole recording", async (t) => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  now = 0;
+  loudness = (at) => at < 1_200 ? 0.1 : at > 2_100 && at < 2_250 ? 0.005 : 0.0005;
+  const one = listener();
+  const active = findRecorder().listen(one);
+  arrive();
+  await soon();
+  for (; now < 2_400; now += 60) {
+    t.mock.timers.tick(60);
+    await soon();
+  }
+  active.stop();
+  for (; now < 4_000 && !one.seen.ends; now += 60) {
+    t.mock.timers.tick(60);
+    await soon();
+  }
+  assert.equal(one.seen.texts.at(-1), "whole text");
+  assert.equal(requests.at(-1), "whole");
 });
 
 test("the browser's own recognition stops when the app is left, but not while it asks for permission", () => {

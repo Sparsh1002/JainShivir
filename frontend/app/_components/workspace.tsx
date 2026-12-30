@@ -94,9 +94,17 @@ export type Arrival = { id: number; view?: WorkspaceView; tool?: StaffTool; grou
 // Starts when first opened, then stays mounted while hidden so drafts and unsaved marks survive switching.
 function Section({ active, corner, shape, children, ...text }: SectionText & { active: boolean; corner?: boolean; shape: SkeletonShape; children: ReactNode }) {
   const [opened, setOpened] = useState(active);
+  const root = useRef<HTMLDivElement>(null);
   if (active && !opened) setOpened(true);
+  // Leaving a section must close its modal sheets, or Back leaves scroll locked under a hidden dialog.
+  useEffect(() => {
+    if (active) return;
+    root.current?.querySelectorAll("dialog[open]").forEach((node) => {
+      try { (node as HTMLDialogElement).close(); } catch { /* already closed */ }
+    });
+  }, [active]);
   return (
-    <div className={corner ? "ask-corner" : "workspace-anchor"} hidden={!active}>
+    <div ref={root} className={corner ? "ask-corner" : "workspace-anchor"} hidden={!active} data-open={corner && active || undefined}>
       {opened && <SectionGuard text={text}><Suspense fallback={<Loading label={text.loading} shape={shape} />}>{children}</Suspense></SectionGuard>}
     </div>
   );
@@ -166,7 +174,7 @@ export function Workspace({
   const teacher = useTeacherOf(accountId, account.profile);
 
   const liveVoice = learned.data?.speech;
-  useEffect(() => { if (liveVoice !== undefined) setLiveVoice(liveVoice); }, [liveVoice]);
+  useEffect(() => { if (liveVoice === true) setLiveVoice(true); }, [liveVoice]);
 
   const musicPage = chosenView === "home" && !liveRoom;
   // Runs for every page change, so a sample started in Settings stops too.
@@ -282,8 +290,9 @@ export function Workspace({
     setToolPage(Boolean(nextTool));
     if (next === "guide") setAskOpen(false);
     setPart(dayPart(new Date().getHours()));
-    if (nextTool) setTool(nextTool);
-    window.scrollTo(0, 0);
+    // Switching tools remounts the roster — never drop unsaved attendance / tap marks.
+    if (nextTool && !rosterLocked) setTool(nextTool);
+    void import("./smooth-scroll").then(({ scrollPageTo }) => scrollPageTo(0));
     heading.current?.focus({ preventScroll: true });
   };
   const openSettings = (group: ProfileGroup) => openView("profile", undefined, group);
@@ -300,7 +309,7 @@ export function Workspace({
 
     rememberRoom(id ? { id, accountId } : null);
     setLiveRoom(id);
-    if (id) window.scrollTo(0, 0);
+    if (id) void import("./smooth-scroll").then(({ scrollPageTo }) => scrollPageTo(0));
   };
   const changeTool = (next: StaffTool) => {
     setTool(next);
@@ -411,9 +420,9 @@ export function Workspace({
           {pageTool ? [staffTools, shivirHome] : [shivirHome, staffTools]}
         </Section>
         <Section active={view === "quizzes"} shape="quizzes" {...section}>
-          <Quizzes copy={learning} extra={quizCopy} locale={locale} list={quizList} initialCode={liveCode}
+          <Quizzes copy={learning} extra={quizCopy} locale={locale} list={quizList} initialCode={liveCode} joinId={answered ?? 0}
             practice={{ accountId: user.id, copy: companion, quizCopy: learning.quiz, locale, data: learned.data, onAsk: (ask) => openCompanion({ ask }), onFinished: learned.reload }}
-            room={liveRoom} onRoom={openRoom} active={view === "quizzes"} key={`quizzes-${user.id}-${liveCode}`}
+            room={liveRoom} onRoom={openRoom} active={view === "quizzes"} key={`quizzes-${user.id}`}
             manage={access?.runsQuizzes ? <QuizStudio copy={learning} extra={quizCopy} locale={locale} active={view === "quizzes"}
               onRoom={openRoom} onChanged={quizList.reload} /> : null} />
         </Section>

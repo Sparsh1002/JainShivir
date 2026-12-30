@@ -33,7 +33,7 @@ export function fittingVoice<T extends VoiceFacts & { default?: boolean }>(voice
   return wrong.test(voices.find((voice) => voice.default)?.name ?? "") ? null : undefined;
 }
 
-// Where a recording is. Most texts are recorded in both voices. One that only Sadhu ji or only Sadhvi ji says names its voice.
+// Where a Navkar recording is. Fixed mantra clips exist in both voices; everything else uses TTS.
 export function soundFile(entry: string | undefined, speaker: "woman" | "man") {
   if (!entry?.includes("/")) return entry && `${speaker}/${entry}`;
   return entry.startsWith(`${speaker}/`) ? entry : undefined;
@@ -84,7 +84,32 @@ export function livePieces(sentences: string[]): string[] {
   return pieces;
 }
 
-// A prayer is recorded in one go. So neighbouring lines that have one recording together are played as that one.
+/**
+ * On-device TTS: keep whole sentences together and only split long paragraphs.
+ * Mithi already pipelines clauses inside one synth call — sentence-by-sentence
+ * speak() adds a cold start + pause between every stop.
+ */
+const clientParagraph = 520;
+
+export function clientSpeakPieces(sentences: string[]): string[] {
+  const pieces: string[] = [];
+  let buf = "";
+  for (const raw of sentences) {
+    const sentence = raw.trim();
+    if (!sentence) continue;
+    const next = buf ? `${buf} ${sentence}` : sentence;
+    if (buf && next.length > clientParagraph) {
+      pieces.push(buf);
+      buf = sentence;
+    } else {
+      buf = next;
+    }
+  }
+  if (buf) pieces.push(buf);
+  return pieces;
+}
+
+// The Navkar is recorded in one go. Neighbouring lines that share that clip are played as one.
 const mostLines = 9;
 export function joinRecorded(parts: string[], index: Record<string, string>): string[] {
   const joined: string[] = [];

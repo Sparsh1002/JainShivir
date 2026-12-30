@@ -61,3 +61,40 @@ test("without an answer the recording is written down as always", async () => {
   assert.equal(asked, 1);
   assert.equal(await ahead.finish(), null);
 });
+
+test("partial text is asked while speaking, and the closing pause still finishes", async () => {
+  const asked = [];
+  const partials = [];
+  const ahead = listenAhead(async (signal) => {
+    asked.push(signal);
+    return { text: `part-${asked.length}`, language: "hi" };
+  }, (heard) => partials.push(heard.text));
+  await speak(ahead, 3_000);
+  await soon();
+  assert.ok(partials.length >= 1, "words appear while speaking");
+  assert.ok(asked.length >= 2, "partials plus the closing early ask");
+  assert.equal((await ahead.finish()).text, `part-${asked.length}`);
+  assert.ok(asked.at(-1) && !asked.at(-1).aborted, "closing early is kept for finish");
+});
+
+test("a short pause between words does not stop streaming partials", async () => {
+  const partials = [];
+  let n = 0;
+  const ahead = listenAhead(async () => ({ text: `p${++n}`, language: "en" }), (heard) => partials.push(heard.text));
+  for (let now = 0; now <= 900; now += 60) {
+    ahead.tick({ quiet: 0, still: false }, now);
+    await soon();
+  }
+  // Brief pause between words, still under the closing-pause length.
+  for (let now = 960; now <= 1_200; now += 60) {
+    ahead.tick({ quiet: now - 900, still: true }, now);
+    await soon();
+  }
+  for (let now = 1_260; now <= 2_400; now += 60) {
+    ahead.tick({ quiet: 0, still: false }, now);
+    await soon();
+  }
+  await soon();
+  assert.ok(partials.length >= 2, "streaming continues after a short pause");
+  assert.equal(ahead.finish(), null, "short pauses are not the closing early");
+});

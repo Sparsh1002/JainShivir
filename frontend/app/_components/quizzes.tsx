@@ -33,8 +33,10 @@ function groupOf(quiz: Quiz): Group {
 }
 
 // The same pages for everyone. "manage" holds the quiz team's tools, and is null for people without that role.
-export function Quizzes({ copy, extra, locale, list, initialCode, room, active, manage, practice, onRoom }: {
+export function Quizzes({ copy, extra, locale, list, initialCode, joinId = 0, room, active, manage, practice, onRoom }: {
   copy: LearningMessages; extra: QuizMessages; locale: Locale; list: ReturnType<typeof useQuizzes>; initialCode: string;
+  /** Bumps when the same code arrives again (second QR / Back into the link). */
+  joinId?: number;
   room: string | null; active: boolean; manage: ReactNode; practice: PracticeProps; onRoom: (id: string | null) => void;
 }) {
   const { quizzes, failed, trouble, reload } = list;
@@ -50,15 +52,19 @@ export function Quizzes({ copy, extra, locale, list, initialCode, room, active, 
   const quizCopy = copy.quiz;
   const standing = standingMessages[locale];
   const words = quizPlayMessages[locale];
-  // A link or a scanned code brings the person straight in.
-  const linked = useRef(false);
+  // A link or a scanned code brings the person straight in — once per arrival so a second scan can rejoin.
+  const linked = useRef("");
   useEffect(() => {
-    if (!initialCode || room || linked.current) return;
-    linked.current = true;
+    if (!initialCode || room) return;
+    const key = `${joinId}:${initialCode}`;
+    if (linked.current === key) return;
+    linked.current = key;
+    setCode(initialCode);
+    setType("live");
     void join(initialCode);
-    // Once for each link.
+    // Once for each arrival.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialCode]);
+  }, [initialCode, joinId]);
   const tab = chosenTab === "manage" && !manage ? "explore" : chosenTab;
 
   async function register(quiz: Quiz) {

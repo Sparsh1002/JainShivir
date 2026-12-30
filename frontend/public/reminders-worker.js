@@ -48,6 +48,8 @@ async function install() {
 async function tidy() {
   const kept = build ? (await versions()).filter((name) => name !== apps + build.version).slice(-1).concat(apps + build.version) : [];
   for (const name of await caches.keys()) {
+    // Never touch on-device voice model caches — they are versioned and pruned by the voice store.
+    if (name.startsWith("jain-voice") || name.startsWith("jain-mithi")) continue;
     const ours = name.startsWith("jinalya-") && !name.startsWith(reader) && (!build || name !== sounds);
     if (ours && !kept.includes(name)) await caches.delete(name);
   }
@@ -90,7 +92,7 @@ async function openFile(request) {
   return fetch(request);
 }
 
-// Fonts and picture decoders of the reader, and the Navkar recordings.
+// Fonts, picture decoders of the reader, and the fixed Navkar recordings (gatha uses TTS).
 async function openKept(request) {
   return await caches.match(request.url) ?? fetch(request);
 }

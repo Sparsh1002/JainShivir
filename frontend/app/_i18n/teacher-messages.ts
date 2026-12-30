@@ -2,7 +2,7 @@ import type { Locale } from "./messages";
 
 // "{his|hers}" holds the words of Sadhu ji and of Sadhvi ji. wordsOf (teacher.ts) picks one.
 const en = {
-  presence: { connecting: "Connecting…", online: "Online", offline: "Offline", listening: "Listening…", understanding: "Understanding…", thinking: "Thinking…", typing: "Typing…", speaking: "Speaking…" },
+  presence: { connecting: "Connecting…", online: "Online", offline: "Offline", listening: "Online", understanding: "Online", thinking: "Thinking…", typing: "Typing…", speaking: "Speaking…" },
   held: { waiting: "Not sent yet. I will keep it here.", ready: "The connection is back. Shall I send this?", send: "Send", remove: "Remove" },
   // "ask" must match the server's own sentences (backend/src/companion/ways.ts). A test compares them.
   ways: {
@@ -29,7 +29,7 @@ export type TeacherMessages = typeof en;
 export const teacherMessages: Record<Locale, TeacherMessages> = {
   en,
   hi: {
-    presence: { connecting: "जुड़ {रहे|रही} हैं…", online: "ऑनलाइन", offline: "ऑफ़लाइन", listening: "सुन {रहे|रही} हैं…", understanding: "समझ {रहे|रही} हैं…", thinking: "सोच {रहे|रही} हैं…", typing: "लिख {रहे|रही} हैं…", speaking: "बोल {रहे|रही} हैं…" },
+    presence: { connecting: "जुड़ {रहे|रही} हैं…", online: "ऑनलाइन", offline: "ऑफ़लाइन", listening: "ऑनलाइन", understanding: "ऑनलाइन", thinking: "सोच {रहे|रही} हैं…", typing: "लिख {रहे|रही} हैं…", speaking: "बोल {रहे|रही} हैं…" },
     held: { waiting: "अभी भेजा नहीं गया। मैं इसे यहीं {रखूँगा|रखूँगी}।", ready: "इंटरनेट फिर जुड़ गया। क्या इसे भेज दूँ?", send: "भेजें", remove: "हटाएँ" },
     ways: {
       label: "इस उत्तर को और खोलें",
@@ -50,7 +50,7 @@ export const teacherMessages: Record<Locale, TeacherMessages> = {
     end: { button: "आज के लिए इतना ही", title: "जाते-जाते एक गाथा", today: "आज इन विषयों पर बात हुई", done: "जय जिनेन्द्र", stay: "एक बात और पूछनी है" },
   },
   hinglish: {
-    presence: { connecting: "Jud {rahe|rahi} hain…", online: "Online", offline: "Offline", listening: "Sun {rahe|rahi} hain…", understanding: "Samajh {rahe|rahi} hain…", thinking: "Soch {rahe|rahi} hain…", typing: "Likh {rahe|rahi} hain…", speaking: "Bol {rahe|rahi} hain…" },
+    presence: { connecting: "Jud {rahe|rahi} hain…", online: "Online", offline: "Offline", listening: "Online", understanding: "Online", thinking: "Soch {rahe|rahi} hain…", typing: "Likh {rahe|rahi} hain…", speaking: "Bol {rahe|rahi} hain…" },
     held: { waiting: "Abhi bheja nahi gaya. Main ise yahin {rakhunga|rakhungi}.", ready: "Internet phir jud gaya. Kya ise bhej doon?", send: "Bhejein", remove: "Hatayein" },
     ways: {
       label: "Is answer ko aur kholein",

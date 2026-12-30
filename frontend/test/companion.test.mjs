@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { citedIds, plainReply, readReply } from "../app/_components/companion-text.ts";
 import { parsePreferences } from "../app/_components/device-boot.ts";
 import { pachkhanTimes, sunTimes } from "../app/_components/sun.ts";
-import { bestVoice, indianVoices, livePieces, speechParts } from "../app/_components/voices.ts";
+import { bestVoice, clientSpeakPieces, indianVoices, livePieces, speechParts } from "../app/_components/voices.ts";
 import { accountMessages } from "../app/_i18n/account-messages.ts";
 import { avatarMessages } from "../app/_i18n/avatar-messages.ts";
 import { shellMessages } from "../app/_i18n/shell-messages.ts";
@@ -32,11 +32,14 @@ test("replies become plain blocks, and half-arrived source markers stay hidden",
 });
 
 test("saved device choices are checked before use", () => {
-  const defaults = { textSize: "normal", contrast: "normal", firstPage: "home", calm: false, music: "tune", voice: "", speed: "normal", menu: "full", background: "page", sound: true, vibration: true, awake: true, tanpura: true, hidden: [] };
+  const defaults = { textSize: "normal", contrast: "normal", firstPage: "home", calm: false, music: "tune", voice: "woman", speed: "normal", menu: "full", background: "page", sound: true, vibration: true, awake: true, tanpura: true, hidden: [] };
   for (const saved of [null, "", "null", "[]", "{broken", '{"textSize":"huge","calm":"yes"}']) assert.deepEqual(parsePreferences(saved), defaults, String(saved));
   assert.deepEqual(parsePreferences('{"textSize":"larger","calm":true,"sound":false}'), { ...defaults, textSize: "larger", calm: true, sound: false });
   assert.equal(parsePreferences('{"textSize":"largest"}').textSize, "larger", "the size that was removed becomes the biggest one left");
   assert.deepEqual(parsePreferences('{"contrast":"clear","firstPage":"quizzes"}'), { ...defaults, contrast: "clear", firstPage: "quizzes" });
+  assert.equal(parsePreferences('{"voice":"man"}').voice, "man");
+  assert.equal(parsePreferences('{"voice":"Microsoft Heera - Hindi (India)"}').voice, "woman", "device voices are no longer kept");
+  assert.equal(parsePreferences('{"voice":""}').voice, "woman");
   assert.equal(parsePreferences('{"firstPage":"staff"}').firstPage, "home", "only pages everyone has");
   assert.equal(parsePreferences('{"music":false}').music, "off");
   assert.equal(parsePreferences('{"music":true}').music, "tune");
@@ -87,4 +90,12 @@ test("a live answer starts with a short piece and loses no words", () => {
   assert.equal(pieces.join(" "), answer);
   assert.ok(pieces[0].length <= 38 && pieces.every((piece) => piece.length <= 200 && piece.length > 3), JSON.stringify(pieces));
   assert.deepEqual(livePieces(["Lekin use sambhalna hamare haath mein hai."]), ["Lekin use sambhalna hamare", "haath mein hai."]);
+});
+
+test("on-device speak keeps sentences in one flowing paragraph", () => {
+  const answer = "गुस्सा आना स्वाभाविक है। लेकिन उसे संभालना हमारे हाथ में है। Mahavir Swami taught forgiveness.";
+  const parts = speechParts(answer);
+  const pieces = clientSpeakPieces(parts);
+  assert.equal(pieces.length, 1);
+  assert.equal(pieces[0], parts.join(" "));
 });

@@ -109,7 +109,7 @@ function Player({ item, text, viewer, accountId, close, onClose }: { item: Item;
     <Sheet title={item.title} close={close} full onClose={onClose}>
       {lost ? <CouldNotLoad trouble={net === "online" ? "broken" : net} onRetry={() => { setFailed(false); setReady(false); }}>{text.videoFailed}</CouldNotLoad> : <div className="player" aria-busy={!ready}>
         {item.kind === "youtube"
-          ? <iframe src={`https://www.youtube-nocookie.com/embed/${item.videoId}?rel=0`} title={item.title} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" onLoad={() => setReady(true)} />
+          ? <iframe src={`https://www.youtube-nocookie.com/embed/${item.videoId}?rel=0`} title={item.title} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" {...({ credentialless: "" } as object)} onLoad={() => setReady(true)} />
           : <video src={fileUrl(item)} controls autoPlay playsInline controlsList="nodownload" crossOrigin="use-credentials"
               onLoadedMetadata={(event) => begin(event.currentTarget)} onLoadedData={() => setReady(true)} onSuspend={() => setReady(true)}
               onTimeUpdate={(event) => remember(event.currentTarget)} onError={() => { setReady(true); setFailed(true); }} />}

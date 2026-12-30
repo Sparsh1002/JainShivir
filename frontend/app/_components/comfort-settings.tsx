@@ -6,14 +6,12 @@ import type { Locale } from "../_i18n/messages";
 import { dailyMessages } from "../_i18n/daily-messages";
 import { extraMessages } from "../_i18n/extra-messages";
 import { playMusic, stopMusic } from "./ambience";
-import { backgrounds, firstPages, homeCards, musicChoices, speeds, textSizes } from "./device-boot";
+import { backgrounds, firstPages, homeCards, musicChoices, readingVoices, speeds, textSizes } from "./device-boot";
 import { changePreferences, useDevicePreferences } from "./device-preferences";
 import { buzz, play } from "./feedback";
 import { Icon, type IconName } from "./icon";
-import { fill } from "./resource";
-import { readAloud, useVoices } from "./speech";
+import { readAloud } from "./speech";
 import { SwitchRow } from "./switch-row";
-import { indianVoices } from "./voices";
 
 export function TextSizePicker({ copy }: { copy: ExtraMessages["comfort"] }) {
   const { textSize, contrast } = useDevicePreferences();
@@ -58,19 +56,20 @@ export function MusicPicker({ copy }: { copy: ExtraMessages["comfort"] }) {
 
 export function VoicePicker({ copy, words, locale }: { copy: ExtraMessages["comfort"]["voice"]; words: DailyMessages["voice"]; locale: string }) {
   const { voice, speed } = useDevicePreferences();
-  const voices = indianVoices(useVoices(), locale);
   const listen = () => { stopMusic(); readAloud(copy.sample, locale); };
   return (
     <>
       <div className="form-field voice-picker">
         <label htmlFor="reading-voice">{copy.label}</label>
         <div className="voice-choice">
-          <select id="reading-voice" aria-describedby="reading-voice-hint" value={voice === "man" || voice === "woman" || voices.some(({ voiceURI }) => voiceURI === voice) ? voice : ""}
-            onChange={(event) => { changePreferences({ voice: event.target.value }); listen(); }}>
-            <option value="">{words.auto}</option>
+          <select id="reading-voice" aria-describedby="reading-voice-hint" value={voice}
+            onChange={(event) => {
+              const next = readingVoices.find((choice) => choice === event.target.value) ?? "woman";
+              changePreferences({ voice: next });
+              listen();
+            }}>
             <option value="woman">{words.woman}</option>
             <option value="man">{words.man}</option>
-            {voices.map(({ voiceURI, name }) => <option key={voiceURI} value={voiceURI}>{fill(words.device, { name })}</option>)}
           </select>
           <button type="button" className="secondary" onClick={listen}><Icon name="sound" />{copy.test}</button>
         </div>

@@ -1,0 +1,50 @@
+/* App-wide custom scrollbar. Thin, soft, matches plum tokens. */
+:root {
+  --scroll-size: 9px;
+  --scroll-thumb: color-mix(in srgb, var(--accent) 42%, var(--muted));
+  --scroll-thumb-hover: color-mix(in srgb, var(--accent) 72%, var(--text));
+  --scroll-track: color-mix(in srgb, var(--line) 70%, transparent);
+}
+
+html {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-thumb) var(--scroll-track);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-thumb) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: var(--scroll-size);
+  height: var(--scroll-size);
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: var(--scroll-thumb);
+  background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--scroll-thumb-hover);
+  background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Nested panels that opted out of a visible bar stay hidden. */
+[data-hide-scroll]::-webkit-scrollbar { width: 0; height: 0; }
+[data-hide-scroll] { scrollbar-width: none; }
+
+@media (pointer: coarse) {
+  :root { --scroll-size: 6px; }
+}

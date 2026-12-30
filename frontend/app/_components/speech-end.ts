@@ -1,8 +1,6 @@
-// Decides when someone has finished speaking, from how loud the microphone is. Times are in milliseconds.
-// "quiet" is for how long nobody has spoken, or null when nobody has spoken yet. "still" means that there is nothing but the noise of the room.
-const pause = 1_600;
-const patience = 8_000;
-export const longestQuestion = 29_000;
+// Tracks how loud the microphone is while the person speaks. Times are in milliseconds.
+// The mic never turns itself off — Send, Done, or Cancel end listening. `ended` is only a soft length hint for callers that want one.
+export const longestQuestion = 120_000;
 const glance = 2_000;
 const faint = 0.008;
 // Far below any spoken word, also a whispered one. Between the two it can be a quiet word.
@@ -20,6 +18,6 @@ export function createSpeechEnd(start: number) {
     if (level > Math.max(faint, room * 2.5)) lastLoud = now;
     const quiet = lastLoud === null ? null : now - lastLoud;
     const still = level <= Math.max(silent, Math.min(...recent.map((one) => one.level)) * 1.5);
-    return { quiet, still, ended: now - start >= longestQuestion || (quiet === null ? now - start >= patience : quiet >= pause) };
+    return { quiet, still, ended: now - start >= longestQuestion };
   };
 }

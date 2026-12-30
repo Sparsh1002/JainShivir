@@ -35,6 +35,8 @@ createServer((request, response) => {
   const headers = {
     "Content-Type": types[extname(file)] ?? "application/octet-stream", "Accept-Ranges": "bytes",
     "Cache-Control": path.startsWith("/_next/static/") ? "public, max-age=31536000, immutable" : "no-cache",
+    // COOP only in local preview — full COEP breaks YouTube embeds; production can opt in.
+    "Cross-Origin-Opener-Policy": "same-origin",
   };
   // Sound and video ask for a part of the file.
   const range = found && /^bytes=(\d+)-(\d*)$/.exec(request.headers.range ?? "");

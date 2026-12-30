@@ -525,6 +525,7 @@ function SuggestQuestions({ copy, language, disabled, onAdd }: {
   const [working, setWorking] = useState(false);
   const [failed, setFailed] = useState(false);
   async function add() {
+    if (working || disabled) return;
     setWorking(true);
     setFailed(false);
     const { ok, data } = await send<{ questions: Question[] }>("/quiz-admin/suggest", { locale: language, topic: topic.trim(), count: 5 }, "POST", 60_000);

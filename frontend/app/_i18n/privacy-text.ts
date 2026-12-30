@@ -40,7 +40,7 @@ export const policyCopy: Record<Locale, PolicyCopy> = {
 export const privacyText: Record<Locale, Policy> = {
   en: {
     title: "Privacy policy", intro: "This page explains what Jinalya knows about you and your family, why, and what you can do about it.",
-    short: ["We ask only for what the app needs. There are no ads, and we do not sell your details.", "Accounts are for adults. A child’s record is seen only by the organizers of that Shivir and the parent with the saved, verified number.", "In quizzes others see your avatar, short name, and score. The quiz team also sees your full name, times, and answers.", "Your AI chat and your voice are not saved on our server.", "You can download your details and delete your account yourself, in your Profile."],
+    short: ["We ask only for what the app needs. There are no ads, and we do not sell your details.", "Accounts are for adults. A child’s record is seen only by the organizers of that Shivir and the parent with the saved, verified number.", "In quizzes others see your avatar, short name, and score. The quiz team also sees your full name, times, and answers.", "Your AI chat is not saved on our server. Speech recognition and read-aloud usually run on your device after one download.", "You can download your details and delete your account yourself, in your Profile."],
     sections: [
       { id: "who", heading: "Who runs the app", body: ["Jinalya helps Jain Shivirs with registration, attendance, learning, and daily sadhana. The organization named here decides how your details are used and is responsible for them."] },
       {
@@ -92,8 +92,8 @@ export const privacyText: Record<Locale, Policy> = {
         id: "ai", heading: "AI and voice", body: [
           "Sadhu ji and Sadhvi ji in this app are an AI helper, not a real Sadhu or Sadhvi. We send your question and up to 4 recent questions and answers to an AI service, without your name or account. If remembering is on, we also send the topics you talked about before and how deeply to explain. Please do not type private details in the chat.",
           "The chat is not saved on our server. It stays in your browser until you close the tab, sign out, or delete it. Between visits we remember only the topics, how deeply to explain, and the name for your greeting. That name is never sent to the AI service. In the chat’s three dots you can see this, erase it, or turn it off.",
-          "When you have an answer read aloud, only its text goes to a voice service, without your name. Our server keeps recent sentences in memory for a short time and never saves them. If that voice is not available, your phone reads.",
-          "If you speak a question, up to 30 seconds are recorded and sent to our server, which turns them into text. When you pause, the app may already send what it has recorded. The recording stays only in memory until the text is ready, and is never saved or passed on. If this is not available, your browser writes the text. It may use the browser company’s online service, and we receive only the text.",
+          "When you have an answer read aloud, speech usually runs on your device after a one-time download of the voice model. Your text stays on the phone for that step. If on-device voice is not ready, your phone’s own reader is used. A server voice is only a fallback when those are unavailable.",
+          "If you speak a question, recognition usually runs on your device after a one-time download of the speech model. Audio is not sent away for that inference. Until the model is ready, or if it fails, the browser may write the text (it may use the browser company’s online service), and we receive only the text. When those are unavailable, a short recording may be sent to our listen service so we can return only the text; the recording is not kept.",
           "Quiz staff can also use AI to suggest or translate questions. AI can be wrong. It does not replace a Sadhu, Sadhvi, teacher, or doctor.",
         ],
       },
@@ -105,7 +105,8 @@ export const privacyText: Record<Locale, Policy> = {
             ["Email service", "Your email address and the sign-in code."],
             ["SMS service, if phone sign-in is on", "Your mobile number and the sign-in code."],
             ["AI service", "The question, the recent chat, and what is remembered about topics and depth, without your name."],
-            ["Voice service", "The text to read, without your name."],
+            ["On-device voice models (first use)", "Downloaded to your device; speech recognition and read-aloud run locally after that."],
+            ["Listen service (fallback)", "A short recording of your spoken question, only when on-device and browser recognition are unavailable. We keep the text, not the recording."],
             ["Notification service of Google, Apple, Mozilla, or Microsoft", "The notification, sent to your browser."],
             ["YouTube, when you play a YouTube video", "What YouTube collects under its own privacy policy. We use its reduced-cookie player."],
           ] },
@@ -163,7 +164,7 @@ export const privacyText: Record<Locale, Policy> = {
   },
   hi: {
     title: "गोपनीयता नीति", intro: "जिनालय आपके और आपके परिवार के बारे में क्या जानता है, क्यों, और आप क्या कर सकते हैं, यह इस पेज पर लिखा है।",
-    short: ["हम वही जानकारी लेते हैं जिसकी ऐप को ज़रूरत है। कोई विज्ञापन नहीं, और हम आपकी जानकारी नहीं बेचते।", "खाते बड़ों के लिए हैं। बच्चे का रिकॉर्ड केवल उस शिविर के आयोजक और दर्ज, सत्यापित नंबर वाले अभिभावक देखते हैं।", "प्रश्नोत्तरी में दूसरों को आपका अवतार, छोटा नाम और अंक दिखते हैं। प्रश्नोत्तरी की टीम को पूरा नाम, समय और उत्तर भी दिखते हैं।", "AI से आपकी बातचीत और आपकी आवाज़ हमारे सर्वर पर नहीं सहेजी जाती।", "आप प्रोफ़ाइल से अपनी जानकारी डाउनलोड कर सकते हैं और अपना खाता खुद मिटा सकते हैं।"],
+    short: ["हम वही जानकारी लेते हैं जिसकी ऐप को ज़रूरत है। कोई विज्ञापन नहीं, और हम आपकी जानकारी नहीं बेचते।", "खाते बड़ों के लिए हैं। बच्चे का रिकॉर्ड केवल उस शिविर के आयोजक और दर्ज, सत्यापित नंबर वाले अभिभावक देखते हैं।", "प्रश्नोत्तरी में दूसरों को आपका अवतार, छोटा नाम और अंक दिखते हैं। प्रश्नोत्तरी की टीम को पूरा नाम, समय और उत्तर भी दिखते हैं।", "AI से आपकी बातचीत हमारे सर्वर पर नहीं सहेजी जाती। सुनना और पढ़कर सुनाना आमतौर पर एक बार डाउनलोड के बाद आपके फ़ोन पर चलता है।", "आप प्रोफ़ाइल से अपनी जानकारी डाउनलोड कर सकते हैं और अपना खाता खुद मिटा सकते हैं।"],
     sections: [
       { id: "who", heading: "ऐप कौन चलाता है", body: ["जिनालय जैन शिविरों के पंजीकरण, उपस्थिति, पढ़ाई और रोज़ की साधना में मदद करता है। यहाँ जिस संस्था का नाम है, वही तय करती है कि आपकी जानकारी का उपयोग कैसे हो, और वही इसके लिए ज़िम्मेदार है।"] },
       {
@@ -215,8 +216,8 @@ export const privacyText: Record<Locale, Policy> = {
         id: "ai", heading: "AI और आवाज़", body: [
           "इस ऐप के साधु जी और साध्वी जी एक AI सहायक हैं, असली साधु या साध्वी नहीं। हम आपका सवाल और हाल के 4 तक सवाल-जवाब एक AI सेवा को भेजते हैं, आपके नाम या खाते के बिना। याद रखना चालू हो, तो पहले के विषय और समझाने की गहराई भी भेजते हैं। कृपया चैट में निजी बातें न लिखें।",
           "बातचीत हमारे सर्वर पर नहीं सहेजी जाती। वह आपके ब्राउज़र में रहती है, जब तक आप टैब बंद न करें, लॉगआउट न करें या उसे न मिटाएँ। अगली बार के लिए हम केवल विषय, समझाने की गहराई और अभिवादन का नाम याद रखते हैं। वह नाम AI सेवा को कभी नहीं जाता। चैट के तीन बिंदुओं में आप यह सब देख, मिटा या बंद कर सकते हैं।",
-          "उत्तर सुनने पर केवल उसका लेख आवाज़ वाली सेवा को जाता है, आपके नाम के बिना। हमारा सर्वर हाल के वाक्य थोड़ी देर मेमोरी में रखता है और कभी नहीं सहेजता। यह आवाज़ न मिले, तो आपका फ़ोन पढ़ता है।",
-          "बोलकर पूछने पर 30 सेकंड तक की रिकॉर्डिंग हमारे सर्वर को जाती है, जो उसे लिखता है। आपके रुकते ही ऐप तब तक की रिकॉर्डिंग भेज सकता है। रिकॉर्डिंग लिखे जाने तक केवल मेमोरी में रहती है। वह न सहेजी जाती है, न किसी को दी जाती है। यह सुविधा न मिले, तो आपका ब्राउज़र लिखता है। वह अपनी कंपनी की ऑनलाइन सेवा का उपयोग कर सकता है, और हमें केवल लिखा हुआ मिलता है।",
+          "उत्तर सुनने पर आवाज़ आमतौर पर आपके फ़ोन पर ही बनती है, एक बार आवाज़ मॉडल डाउनलोड होने के बाद। वह पाठ इस चरण में फ़ोन पर ही रहता है। ऑन-डिवाइस आवाज़ तैयार न हो, तो फ़ोन का अपना पाठक पढ़ता है।",
+          "बोलकर पूछने पर पहचन आमतौर पर आपके फ़ोन पर ही चलती है, एक बार स्पीच मॉडल डाउनलोड होने के बाद। इस अनुमान के लिए आवाज़ बाहर नहीं भेजी जाती। मॉडल तैयार न हो या विफल हो, तो ब्राउज़र लिख सकता है (वह अपनी कंपनी की ऑनलाइन सेवा का उपयोग कर सकता है), और हमें केवल लिखा हुआ मिलता है। वे उपलब्ध न हों तो एक छोटी रिकॉर्डिंग हमारी सुनने वाली सेवा पर जा सकती है, ताकि केवल लिखा हुआ लौटे; रिकॉर्डिंग रखी नहीं जाती।",
           "प्रश्नोत्तरी की टीम भी प्रश्न सुझाने या अनुवाद के लिए AI का उपयोग कर सकती है। AI से भूल हो सकती है। वह साधु जी, साध्वी जी, शिक्षक या डॉक्टर की जगह नहीं ले सकता।",
         ],
       },
@@ -228,7 +229,8 @@ export const privacyText: Record<Locale, Policy> = {
             ["ईमेल सेवा", "आपका ईमेल पता और लॉगिन कोड।"],
             ["SMS सेवा, अगर फ़ोन से लॉगिन चालू हो", "आपका मोबाइल नंबर और लॉगिन कोड।"],
             ["AI सेवा", "सवाल, हाल की बातचीत और याद रखे गए विषय व गहराई, आपके नाम के बिना।"],
-            ["आवाज़ वाली सेवा", "पढ़ने का लेख, आपके नाम के बिना।"],
+            ["फ़ोन पर आवाज़ मॉडल (पहली बार)", "आपके फ़ोन पर डाउनलोड; इसके बाद सुनना और पढ़कर सुनाना वहीं चलता है।"],
+            ["सुनने वाली सेवा (जब और कोई रास्ता न हो)", "आपके बोले सवाल की छोटी रिकॉर्डिंग, केवल जब ऑन-डिवाइस और ब्राउज़र पहचान उपलब्ध न हों। हम लिखा हुआ रखते हैं, रिकॉर्डिंग नहीं।"],
             ["Google, Apple, Mozilla या Microsoft की नोटिफ़िकेशन सेवा", "आपके ब्राउज़र को भेजा गया नोटिफ़िकेशन।"],
             ["YouTube, जब आप YouTube वीडियो चलाएँ", "जो YouTube अपनी गोपनीयता नीति के अनुसार लेता है। हम उसका कम कुकी वाला प्लेयर लगाते हैं।"],
           ] },
@@ -286,7 +288,7 @@ export const privacyText: Record<Locale, Policy> = {
   },
   hinglish: {
     title: "Privacy policy", intro: "Jinalya aapke aur aapke parivar ke baare mein kya jaanta hai, kyun, aur aap kya kar sakte hain, yeh is page par likha hai.",
-    short: ["Hum wahi jaankari lete hain jiski app ko zaroorat hai. Koi ads nahi, aur hum aapki details nahi bechte.", "Accounts badon ke liye hain. Bachche ka record sirf us Shivir ke organizers aur saved, verified number wale parent dekhte hain.", "Quizzes mein doosron ko aapka avatar, chhota naam aur score dikhta hai. Quiz team ko poora naam, time aur answers bhi dikhte hain.", "AI se aapki chat aur aapki awaaz hamare server par save nahi hoti.", "Aap Profile se apni details download kar sakte hain aur apna account khud delete kar sakte hain."],
+    short: ["Hum wahi jaankari lete hain jiski app ko zaroorat hai. Koi ads nahi, aur hum aapki details nahi bechte.", "Accounts badon ke liye hain. Bachche ka record sirf us Shivir ke organizers aur saved, verified number wale parent dekhte hain.", "Quizzes mein doosron ko aapka avatar, chhota naam aur score dikhta hai. Quiz team ko poora naam, time aur answers bhi dikhte hain.", "AI chat hamare server par save nahi hoti. Sunna aur padhkar sunana aksar ek baar download ke baad aapke phone par chalta hai.", "Aap Profile se apni details download kar sakte hain aur apna account khud delete kar sakte hain."],
     sections: [
       { id: "who", heading: "App kaun chalata hai", body: ["Jinalya Jain Shiviron ke registration, attendance, padhai aur roz ki sadhana mein madad karta hai. Yahan jis sanstha ka naam hai, wahi tay karti hai ki aapki details kaise use hon, aur wahi iske liye zimmedar hai."] },
       {
@@ -338,8 +340,8 @@ export const privacyText: Record<Locale, Policy> = {
         id: "ai", heading: "AI aur awaaz", body: [
           "Is app ke Sadhu ji aur Sadhvi ji ek AI helper hain, asli Sadhu ya Sadhvi nahi. Hum aapka sawaal aur haal ke 4 tak sawaal-jawaab ek AI service ko bhejte hain, aapke naam ya account ke bina. Yaad rakhna on ho, to pehle ke topics aur samjhane ki gehraai bhi bhejte hain. Please chat mein private baatein na likhein.",
           "Chat hamare server par save nahi hoti. Woh aapke browser mein rehti hai, jab tak aap tab band na karein, sign out na karein ya use delete na karein. Agli baar ke liye hum sirf topics, samjhane ki gehraai aur greeting ka naam yaad rakhte hain. Woh naam AI service ko kabhi nahi jaata. Chat ke teen dots mein aap yeh sab dekh, mita ya off kar sakte hain.",
-          "Answer sunne par sirf uska text voice service ko jaata hai, aapke naam ke bina. Hamara server haal ke sentences thodi der memory mein rakhta hai aur kabhi save nahi karta. Yeh awaaz na mile, to aapka phone padhta hai.",
-          "Bolkar poochne par 30 second tak ki recording hamare server ko jaati hai, jo use text mein likhta hai. Aapke rukte hi app tab tak ki recording bhej sakta hai. Recording text banne tak sirf memory mein rehti hai. Woh na save hoti hai, na kisi ko di jaati hai. Yeh suvidha na mile, to aapka browser likhta hai. Woh apni company ki online service use kar sakta hai, aur hume sirf text milta hai.",
+          "Answer sunne par awaaz aksar aapke phone par hi banti hai, ek baar voice model download hone ke baad. Woh text is step mein phone par hi rehta hai. On-device awaaz taiyaar na ho, to phone ka apna reader padhta hai.",
+          "Bolkar poochne par pehchaan aksar aapke phone par hi chalti hai, ek baar speech model download hone ke baad. Is inference ke liye audio bahar nahi bheja jaata. Model taiyaar na ho ya fail ho, to browser likh sakta hai (woh apni company ki online service use kar sakta hai), aur hume sirf text milta hai. Yeh available na hon to ek chhoti recording hamari listen service par ja sakti hai, taaki sirf text aaye; recording rakhi nahi jaati.",
           "Quiz team bhi sawaal suggest karne ya translate karne ke liye AI use kar sakti hai. AI se galti ho sakti hai. Woh Sadhu ji, Sadhvi ji, teacher ya doctor ki jagah nahi le sakta.",
         ],
       },
@@ -351,7 +353,8 @@ export const privacyText: Record<Locale, Policy> = {
             ["Email service", "Aapka email address aur sign-in code."],
             ["SMS service, agar phone sign-in on ho", "Aapka mobile number aur sign-in code."],
             ["AI service", "Sawaal, haal ki chat aur yaad rakhe gaye topics va gehraai, aapke naam ke bina."],
-            ["Voice service", "Padhne ka text, aapke naam ke bina."],
+            ["Phone par voice models (pehli baar)", "Aapke device par download; uske baad sunna aur padhkar sunana wahin chalta hai."],
+            ["Listen service (jab aur koi raasta na ho)", "Aapke bole sawaal ki chhoti recording, sirf jab on-device aur browser pehchaan available na hon. Hum text rakhte hain, recording nahi."],
             ["Google, Apple, Mozilla ya Microsoft ki notification service", "Aapke browser ko bheja gaya notification."],
             ["YouTube, jab aap YouTube video chalayein", "Jo YouTube apni privacy policy ke hisaab se leta hai. Hum uska kam cookie wala player lagate hain."],
           ] },

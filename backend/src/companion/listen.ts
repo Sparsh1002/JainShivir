@@ -1,4 +1,4 @@
-// Turns a spoken question into text with voice/listen.py. The recording passes through memory only: it is never saved or logged.
+// Optional server STT fallback when on-device TinyASR is not ready. The recording passes through memory only: it is never saved or logged.
 export type SpokenLanguage = "hi" | "en";
 export type Heard = { text: string; language: SpokenLanguage | null };
 type Result = { kind: "heard"; heard: Heard } | { kind: "bad_recording" } | { kind: "unavailable" };

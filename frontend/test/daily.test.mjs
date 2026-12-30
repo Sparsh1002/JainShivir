@@ -7,37 +7,33 @@ import { navkar } from "../app/_i18n/navkar.ts";
 import { parsePreferences } from "../app/_components/device-boot.ts";
 import { addOwn, doneOn, isWhole, lastDays, markWhole, monthDays, restoreList, restoreSadhana, sadhanaItems, sadhanaKeys, tapKinds, tapsOn, tapTotals, toggleSadhana, toggleTap } from "../app/_components/sadhana.ts";
 import { endOf, lineAt, startOf } from "../app/_components/follow-along.ts";
-import { joinRecorded, soundFile, speechParts, voiceKey } from "../app/_components/voices.ts";
-import { entryOf, fixed, missing, wanted } from "../scripts/voice-texts.mjs";
+import { joinRecorded, speechParts, voiceKey } from "../app/_components/voices.ts";
+import { entryOf, missing, wanted } from "../scripts/voice-texts.mjs";
 
 const [, recordings] = /recordings = "(.+?)"/.exec(await readFile(new URL("../app/_components/speech.ts", import.meta.url), "utf8"));
 const recorded = JSON.parse(await readFile(new URL("../app/_i18n/recorded.json", import.meta.url), "utf8"));
 
-test("every verse and the Navkar have a recording in both voices and every language", () => {
-  const prayers = [navkar, ...gathas.map(({ lines }) => lines)].map((lines) => lines.flatMap(speechParts));
-  // Each prayer is one unbroken recording, also when its meaning follows.
-  for (const parts of prayers) assert.deepEqual(joinRecorded([...parts, "Something else."], recorded), [parts.join(" "), "Something else."]);
-  for (const part of [...prayers.map((parts) => parts.join(" ")), ...gathas.flatMap(({ meaning }) => Object.values(meaning)).flatMap(speechParts)]) {
-    const file = recorded[voiceKey(part)];
-    assert.ok(file, `No recording: ${part}`);
-    for (const voice of ["woman", "man"]) assert.ok(existsSync(new URL(`../public${recordings}/${voice}/${file}.mp3`, import.meta.url)), `${voice}: ${part}`);
+test("only the Navkar is pre-recorded; gatha lines are spoken by TTS", () => {
+  const navkarParts = navkar.flatMap(speechParts);
+  assert.deepEqual(joinRecorded([...navkarParts, "Something else."], recorded), [navkarParts.join(" "), "Something else."]);
+  const navkarFile = recorded[voiceKey(navkarParts.join(" "))];
+  assert.ok(navkarFile, "Navkar recording missing from index");
+  for (const voice of ["woman", "man"]) {
+    assert.ok(existsSync(new URL(`../public${recordings}/${voice}/${navkarFile}.mp3`, import.meta.url)), `${voice}: ${navkarFile}`);
+  }
+  for (const { lines, id } of gathas) {
+    const key = voiceKey(lines.flatMap(speechParts).join(" "));
+    assert.equal(recorded[key], undefined, `gatha ${id} should not be pre-recorded`);
   }
 });
 
-test("every fixed text has its own recording, and no recording is out of date", () => {
-  // After a change to one of these texts, run scripts/make-voice.mjs. Until then the live voice reads it.
+test("only Navkar recordings are kept, and the index matches them", () => {
   assert.deepEqual(missing, []);
   assert.deepEqual(recorded, Object.fromEntries([...wanted].map(([key, item]) => [key, entryOf(item)])));
-  // A sentence that only one of the two teachers says is recorded in that voice only.
-  const files = (voice) => [...new Set(Object.values(recorded))].map((entry) => soundFile(entry, voice)).filter(Boolean).map((file) => `${file.slice(voice.length + 1)}.mp3`).sort();
-  for (const voice of ["woman", "man"]) assert.deepEqual(readdirSync(new URL(`../public${recordings}/${voice}`, import.meta.url)).sort(), files(voice));
-  for (const text of fixed.flatMap(Object.values)) {
-    assert.doesNotMatch(text, /[{}]/);
-    for (const part of speechParts(text)) {
-      assert.ok(recorded[voiceKey(part)], `No recording: ${part}`);
-      // One changed word or mark is a new text, which no recording may read.
-      for (const changed of [`${part} `.replace(" ", " now "), part.slice(0, -1)]) assert.equal(recorded[voiceKey(changed)], undefined, changed);
-    }
+  const files = [...new Set(Object.values(recorded))].map((file) => `${file}.mp3`).sort();
+  assert.equal(files.length, 1);
+  for (const voice of ["woman", "man"]) {
+    assert.deepEqual(readdirSync(new URL(`../public${recordings}/${voice}`, import.meta.url)).sort(), files);
   }
 });
 

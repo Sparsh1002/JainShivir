@@ -133,7 +133,7 @@ test("the build writes its own files into the worker", () => {
   const out = mkdtempSync(join(tmpdir(), "offline-files-"));
   try {
     const put = (name, text) => { mkdirSync(dirname(join(out, name)), { recursive: true }); writeFileSync(join(out, name), text); };
-    for (const name of ["index.html", "en/index.html", "hinglish/index.html", "404/index.html", "_next/static/a.js", "brand/emblem.webp", "brand/icon-64.png", "brand/icon-180.png", "patterns/lotus.svg", "patterns/heart.svg", "audio/v5/woman/a.mp3"]) put(name, name);
+    for (const name of ["index.html", "en/index.html", "hinglish/index.html", "404/index.html", "_next/static/a.js", "brand/emblem.webp", "brand/icon-64.png", "brand/icon-180.png", "patterns/lotus.svg", "patterns/heart.svg", "audio/v6/woman/a.mp3"]) put(name, name);
     const script = fileURLToPath(new URL("../scripts/offline-files.mjs", import.meta.url));
     const make = () => {
       put("reminders-worker.js", readFileSync(open("reminders-worker.js"), "utf8"));

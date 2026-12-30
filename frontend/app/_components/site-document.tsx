@@ -15,6 +15,7 @@ import { AppShell } from "./install-app";
 import { KeyboardSpace } from "./keyboard-space";
 import { MadeBy } from "./made-by";
 import { Preferences } from "./preferences";
+import { SmoothScroll } from "./smooth-scroll";
 import { themeBootScript } from "./theme-preference";
 import { Wordmark } from "./wordmark";
 import "../globals.css";
@@ -40,6 +41,7 @@ export function SiteDocument({ locale, children }: { locale: Locale; children: R
         <script id="shivir-device-init" dangerouslySetInnerHTML={{ __html: deviceBootScript }} />
       </head>
       <body>
+        <SmoothScroll />
         <AppFeel />
         <KeyboardSpace />
         <AppShell locale={locale} />

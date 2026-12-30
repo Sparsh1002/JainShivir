@@ -2,6 +2,7 @@ import { sessionEndedEvent } from "../api-url";
 import { readAccess } from "./device-access";
 import { whyFailed, type Trouble } from "./net";
 import { findRecorder } from "./recorder";
+import { transcriptFromSpeechResults } from "./speech-results";
 
 export type SpokenLanguage = "hi" | "en";
 export type Listening = { stop: () => void; abort: () => void };
@@ -21,17 +22,22 @@ export type Listener = {
 export type Microphone = { listen: (listener: Listener) => Listening };
 
 type Recognition = Listening & {
-  lang: string; interimResults: boolean; start: () => void;
+  lang: string; continuous: boolean; interimResults: boolean; start: () => void;
   onstart: (() => void) | null;
-  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal?: boolean }> }) => void) | null;
   onerror: ((event: { error: string }) => void) | null; onend: (() => void) | null;
 };
 type RecognitionWindow = { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition };
 
-// Our own listening service comes first. "service" is whether the API says it is running.
-export function findMicrophone(service: boolean): Microphone | null {
+// On-device TinyASR (when passed), then the listen API, then the browser. "service" is whether the API says it is running.
+export function findMicrophone(service: boolean, client?: Microphone | null): Microphone | null {
   if (typeof window === "undefined") return null;
-  return (service && findRecorder()) || findRecognition();
+  if (client) return client;
+  if (service) {
+    const recorder = findRecorder();
+    if (recorder) return recorder;
+  }
+  return findRecognition();
 }
 
 // The browser's own recognition. It listens for one language and cannot tell Hindi from English, so it starts with the likelier one.
@@ -42,20 +48,35 @@ function findRecognition(): Microphone | null {
   return {
     listen({ language, onText, onEnd, onError }) {
       const recognition = new Recognizer();
+      let closed = false;
+      let stopping = false;
+      let fatal = false;
+      let started = false;
       recognition.lang = `${language}-IN`;
+      recognition.continuous = true;
       recognition.interimResults = true;
-      recognition.onresult = ({ results }) => onText(Array.from(results, (result) => result[0].transcript).join(" "));
+      recognition.onresult = ({ results }) => {
+        const text = transcriptFromSpeechResults(results);
+        if (text) onText(text);
+      };
       recognition.onerror = ({ error }) => {
-        if (error === "aborted") return;
+        if (error === "aborted" || error === "no-speech") return;
         if (error === "audio-capture") return onError("missing");
         // Its own service needs internet. When ours is reached all the same, saying it once more can help.
-        if (error === "network") return void whyFailed(error).then((why) => onError(why === "slow" ? "failed" : why));
-        if (error !== "not-allowed" && error !== "service-not-allowed") return onError("failed");
-        // When the microphone is allowed but the phone's speech service is off, asking again would not help.
-        void readAccess("microphone").then((access) => onError(access === "allowed" ? "failed" : "refused"));
+        if (error === "network") {
+          fatal = true;
+          return void whyFailed(error).then((why) => onError(why === "slow" ? "failed" : why));
+        }
+        if (error === "not-allowed" || error === "service-not-allowed") {
+          fatal = true;
+          // When the microphone is allowed but the phone's speech service is off, asking again would not help.
+          return void readAccess("microphone").then((access) => onError(access === "allowed" ? "failed" : "refused"));
+        }
+        // Other errors: keep the session open and let onend restart continuous recognition.
       };
-      let started = false;
-      const end = () => {
+      const finish = () => {
+        if (closed) return;
+        closed = true;
         document.removeEventListener("visibilitychange", hidden);
         window.removeEventListener(sessionEndedEvent, leave);
         onEnd();
@@ -66,18 +87,26 @@ function findRecognition(): Microphone | null {
       }
       // Nor behind the page that asks to sign in again.
       function leave() {
-        recognition.abort();
-        end();
+        stopping = true;
+        try { recognition.abort(); } catch { /* */ }
+        finish();
       }
       recognition.onstart = () => {
         started = true;
         hidden();
       };
-      recognition.onend = end;
+      // Browsers end recognition after a pause — restart so listening stays open until Send / Done / Cancel.
+      recognition.onend = () => {
+        if (closed || stopping || fatal) return finish();
+        try { recognition.start(); } catch { finish(); }
+      };
       recognition.start();
       document.addEventListener("visibilitychange", hidden);
       window.addEventListener(sessionEndedEvent, leave);
-      return recognition;
+      return {
+        stop: () => { stopping = true; try { recognition.stop(); } catch { /* */ } finish(); },
+        abort: () => { stopping = true; try { recognition.abort(); } catch { /* */ } finish(); },
+      };
     },
   };
 }

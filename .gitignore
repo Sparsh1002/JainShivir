@@ -63,3 +63,5 @@ id_ed25519*
 service-account*.json
 *.zip
 *.tar.*
+# On-device Mithi runtime packs shipped with the web app
+!frontend/public/voice/**/*.zip

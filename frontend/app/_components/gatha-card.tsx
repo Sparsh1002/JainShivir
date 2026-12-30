@@ -12,7 +12,7 @@ import { Icon } from "./icon";
 import { Kamal } from "./kamal";
 import { fill } from "./resource";
 import type { Look } from "./sadhak";
-import { readAloud, stopSpeaking } from "./speech";
+import { readAloud, setClientTts, stopSpeaking, unlockSpeech } from "./speech";
 import { VersePicture } from "./verse-picture";
 
 // One verse from the Agams each day, the same for everyone, with its meaning, a voice, and a way to send it to family.
@@ -33,6 +33,20 @@ export function GathaCard({ locale, look, streakCopy, data, waiting, active, onA
   useEffect(() => {
     if (!active) return;
     return () => { if (mine.current) stopSpeaking(); };
+  }, [active]);
+
+  // Warm on-device TTS in the background so Listen can start in a fraction of a second.
+  useEffect(() => {
+    if (!active) return;
+    let cancelled = false;
+    void import("../_voice/warm-voice").then(({ warmVoiceModels }) => {
+      if (!cancelled) return warmVoiceModels();
+    }).then((ok) => {
+      if (!ok || cancelled) return;
+      setClientTts(true);
+      unlockSpeech();
+    }).catch(() => undefined);
+    return () => { cancelled = true; };
   }, [active]);
 
   function listen() {

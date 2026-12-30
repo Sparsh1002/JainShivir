@@ -5,10 +5,11 @@ export function presenceOf({ online, failed, loaded, listening, understanding, b
   online: boolean; failed: boolean; loaded: boolean; listening: boolean; understanding: boolean; busy: boolean; writing: boolean; speaking: boolean;
 }): Presence {
   // Text that is still arriving proves the connection better than the browser's own guess.
+  // Mic state is only the waveform and live words in the box — never "सुन रहे हैं" / "समझ रहे हैं" under the name.
+  void listening;
+  void understanding;
   if (busy && writing) return "typing";
   if (!online || failed) return "offline";
-  if (listening) return "listening";
-  if (understanding) return "understanding";
   if (busy) return "thinking";
   if (!loaded) return "connecting";
   return speaking ? "speaking" : "online";

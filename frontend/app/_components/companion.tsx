@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent } from "react";
 import { chatMessages } from "../_i18n/chat-messages";
 import { companionMessages, type CompanionMessages } from "../_i18n/companion-messages";
 import { sessionFetch } from "../api-url";
@@ -35,6 +35,10 @@ import { useConnection } from "./use-presence";
 import { useTeacher } from "./use-teacher";
 import { useVoice } from "./use-voice";
 import { VoiceProblemLine } from "./voice-problem";
+import { VoiceSetupScreen } from "./voice-setup";
+import { preferSpokenLanguage } from "../_voice/spoken-language";
+import { useVoiceSetup } from "../_voice/use-voice-setup";
+import { mergeSpokenDraft } from "./spoken-draft";
 
 type Mode = "ai" | "notes" | "guard";
 // "proof" is the server's own mark on an AI reply. Only marked replies are sent back as context, so nobody can invent one.
@@ -134,12 +138,49 @@ export function Companion({ copy, locale, tag, accountId, name, active, corner, 
   const deleted = useRef(readKept(accountId).deletedAt ?? 0);
   const typed = useRef("");
   const spoken = useRef(false);
-  const wave = useRef<HTMLSpanElement>(null);
-  const voice = useVoice(data?.listen ?? false, (text) => { spoken.current = true; setDraft(`${typed.current} ${text}`.trim().slice(0, maxQuestion)); },
-    (level) => { if (wave.current) { wave.current.dataset.live = ""; wave.current.style.setProperty("--level", level.toFixed(2)); } });
+  const wave = useRef<HTMLButtonElement>(null);
+  const setupStarted = useRef(typeof performance !== "undefined" ? performance.now() : 0);
+  const spokenFlush = useRef(0);
+  const spokenPending = useRef("");
+  const voiceSetup = useVoiceSetup(active);
+  const voice = useVoice(data?.listen ?? false, (text) => {
+    spoken.current = true;
+    spokenPending.current = text;
+    // Throttle live ASR redraws so language flips and partials feel calmer on phones.
+    const now = performance.now();
+    if (now - spokenFlush.current < 90) return;
+    spokenFlush.current = now;
+    const pending = spokenPending.current;
+    setDraft((current) => mergeSpokenDraft(typed.current, pending, current, maxQuestion));
+  },
+    (level) => {
+      if (!wave.current) return;
+      wave.current.dataset.live = "";
+      // Ease the meter so bars don't jitter on every analyser tick.
+      const prev = Number(wave.current.style.getPropertyValue("--level") || 0);
+      const next = prev * 0.55 + Math.min(1, level) * 0.45;
+      wave.current.style.setProperty("--level", next.toFixed(3));
+    },
+    voiceSetup.ready);
+  // Live words grow downward in the box; keep the newest line in view while the mic is open.
+  useEffect(() => {
+    const box = field.current;
+    if (!box || !voice.listening) return;
+    box.scrollTop = box.scrollHeight;
+  }, [draft, voice.listening]);
+  // Flush the last throttled ASR partial when listening ends normally (not Send / Cancel).
+  useEffect(() => {
+    if (voice.listening || voice.understanding || !spokenPending.current || !spoken.current) return;
+    const pending = spokenPending.current;
+    spokenPending.current = "";
+    setDraft((current) => mergeSpokenDraft(typed.current, pending, current, maxQuestion, true));
+  }, [voice.listening, voice.understanding]);
   // The chat can be the first page someone opens, so it does not wait for Home to find out.
   const liveVoice = data?.speech;
-  useEffect(() => { if (liveVoice !== undefined) setLiveVoice(liveVoice); }, [liveVoice]);
+  // Server speech flag; on-device Mithi may already have turned live voice on via useVoice.
+  useEffect(() => {
+    if (liveVoice === true) setLiveVoice(true);
+  }, [liveVoice]);
   const topics = data?.topics ?? [];
   const mode = data?.ai && data.remaining ? "ai" : "notes";
   const usedUp = Boolean(data?.ai && !data.remaining);
@@ -269,6 +310,7 @@ export function Companion({ copy, locale, tag, accountId, name, active, corner, 
     quiet();
     typed.current = "";
     spoken.current = false;
+    spokenPending.current = "";
     follow.current = true;
     log.current = [];
     setMessages([]);
@@ -317,8 +359,10 @@ export function Companion({ copy, locale, tag, accountId, name, active, corner, 
 
   useEffect(() => () => { running.current?.abort(); reveal.current?.stop(); }, []);
 
-  // A chat opened in the corner is ready for typing.
-  useEffect(() => { if (active && corner) field.current?.focus({ preventScroll: true }); }, [active, corner]);
+  // A chat opened in the corner is ready for typing (also after the voice gate closes).
+  useEffect(() => {
+    if (active && corner && !voiceSetup.blocking) field.current?.focus({ preventScroll: true });
+  }, [active, corner, voiceSetup.blocking]);
 
   // Leaving the chat by any route stops reading aloud and the microphone.
   useEffect(() => active ? quiet : undefined, [active, quiet]);
@@ -332,11 +376,31 @@ export function Companion({ copy, locale, tag, accountId, name, active, corner, 
     }
   }, [messages, held, first, busy, accountId]);
 
+  // Keep wheel/trackpad on the chat from moving the homepage underneath (Lenis + corner overlay).
+  useEffect(() => {
+    const box = frame.current;
+    if (!box || !active || voiceSetup.blocking) return;
+    const hold = (event: WheelEvent) => {
+      if (event.ctrlKey || !event.deltaY) return;
+      for (let node = event.target as HTMLElement | null; node && node !== box; node = node.parentElement) {
+        const style = getComputedStyle(node);
+        if (!/auto|scroll/.test(style.overflowY)) continue;
+        const more = event.deltaY < 0
+          ? node.scrollTop > 0
+          : node.scrollTop + node.clientHeight < node.scrollHeight - 1;
+        if (more) return;
+      }
+      event.preventDefault();
+    };
+    box.addEventListener("wheel", hold, { passive: false });
+    return () => box.removeEventListener("wheel", hold);
+  }, [active, corner, voiceSetup.blocking]);
+
   // A new question goes to the top, and its answer grows into the free space below, so nothing on the screen moves.
   // Only an answer longer than the screen is followed. Its end changes nothing, because the space for the buttons is already there.
   useLayoutEffect(() => {
     const box = scroller.current;
-    if (!active || !box) {
+    if (!active || voiceSetup.blocking || !box) {
       opened.current = false;
       return;
     }
@@ -346,12 +410,12 @@ export function Companion({ copy, locale, tag, accountId, name, active, corner, 
     else if (!opened.current) box.scrollTop = follow.current ? box.scrollHeight : box.scrollTop;
     else if (held || (busy && !(atOnce.current && newest?.kind === "reply" && newest.text))) followEnd(box, () => follow.current, calm);
     opened.current = true;
-  }, [messages, held, active, busy, calm]);
+  }, [messages, held, active, busy, calm, voiceSetup.blocking]);
 
   // The keyboard makes the chat shorter (keyboard.css). The last message stays just above the box.
   useEffect(() => {
     const box = scroller.current;
-    if (!active || !box) return;
+    if (!active || voiceSetup.blocking || !box) return;
     let height = box.clientHeight;
     const observer = new ResizeObserver(() => {
       // A line more in the box, or the note about the limit, is no reason to move the page.
@@ -361,13 +425,16 @@ export function Companion({ copy, locale, tag, accountId, name, active, corner, 
     });
     observer.observe(box);
     return () => observer.disconnect();
-  }, [active]);
+  }, [active, voiceSetup.blocking]);
 
   function submit(event?: FormEvent) {
     event?.preventDefault();
     if (busy || stuck || !draft.trim()) return;
-    const text = draft;
-    const wasSpoken = spoken.current;
+    const text = draft.trim();
+    const wasSpoken = spoken.current || voice.listening;
+    // Send stops the mic; clear pending so the end-of-listen flush cannot put words back.
+    spokenPending.current = "";
+    if (voice.listening) voice.quiet();
     spoken.current = false;
     setDraft("");
     void ask(text, { wasSpoken });
@@ -381,8 +448,9 @@ export function Companion({ copy, locale, tag, accountId, name, active, corner, 
 
   function speak() {
     typed.current = draft.trim();
-    // Nobody chooses this. It only helps when the words themselves do not say.
-    voice.listen(chatLanguage === "en" ? "en" : "hi");
+    spokenPending.current = "";
+    // Start from locale + draft script; on-device LID keeps adapting for Hinglish mid-sentence.
+    voice.listen(preferSpokenLanguage(chatLanguage, typed.current));
   }
 
   function retry(replyId: string) {
@@ -436,7 +504,8 @@ export function Companion({ copy, locale, tag, accountId, name, active, corner, 
   // Reading an older message of the other teacher aloud does not make this one speak.
   const reader = voice.reading === null ? null : voice.reading === firstId ? opener : writerOf(messages.find(({ id }) => id === voice.reading));
   const speaking = reader === teacher;
-  const mood: SadhuMood = voice.listening ? "listen" : voice.understanding ? "think" : busy ? answered ? "speak" : "think" : speaking ? "speak" : "calm";
+  // Mic state uses the waveform in the composer, not "सुन रहे हैं" under the name.
+  const mood: SadhuMood = voice.listening ? "listen" : busy ? answered ? "speak" : "think" : speaking ? "speak" : "calm";
   function switchTo(next: Teacher) {
     if (busy) return;
     if (next !== teacher) voice.quiet();
@@ -449,10 +518,31 @@ export function Companion({ copy, locale, tag, accountId, name, active, corner, 
   );
   const firstMessage = first && <FirstMessage copy={wordsOf(chatMessages[locale], opener).first} who={opener} name={memory?.callName || name} canSpeak={voice.canListen} ai={data ? data.ai : null} speaking={voice.reading === firstId}
     note={voice.unread === firstId ? copy.noVoice : voice.reading === firstId && voice.preparing ? copy.preparing : ""} speaker={(text) => speaker(firstId, text, locale, opener)} />;
-  const presence = presenceOf({ online, failed: lost, loaded: data !== null, listening: voice.listening, understanding: voice.understanding, busy, writing: answered, speaking });
+  const presence = presenceOf({
+    online, failed: lost, loaded: data !== null,
+    listening: voice.listening, understanding: voice.understanding,
+    busy, writing: answered, speaking,
+  });
+
+  if (voiceSetup.blocking) {
+    return (
+      <section className="companion" data-tone="guide" data-corner={corner || undefined} data-lenis-prevent ref={frame} aria-label={copy.voiceSetup.title}>
+        <VoiceSetupScreen
+          copy={copy.voiceSetup}
+          teacher={teacher}
+          progress={voiceSetup.progress}
+          error={voiceSetup.error}
+          onRetry={voiceSetup.retry}
+          onSkip={voiceSetup.skip}
+          onBack={leave}
+          startedAt={setupStarted.current}
+        />
+      </section>
+    );
+  }
 
   return (
-    <section className="companion" data-tone="guide" data-corner={corner || undefined} ref={frame} aria-label={copy.name}
+    <section className="companion" data-tone="guide" data-corner={corner || undefined} data-lenis-prevent ref={frame} aria-label={copy.name}
       onKeyDown={(event) => { if (corner && event.key === "Escape" && !(event.target as HTMLElement).closest("dialog, .chat-options[data-open]")) leave(); }}>
       <header className="companion-top">
         {!corner && <button type="button" className="round-button" aria-label={copy.back} onClick={leave}><Icon name="back" /></button>}
@@ -548,7 +638,13 @@ export function Companion({ copy, locale, tag, accountId, name, active, corner, 
           )))}
         </div>)}
         {!last && waitingQuestion}
-        <p className="sr-only" role="status" lang={announced?.lang}>{voice.preparing ? copy.preparing : busy && !answered ? copy.thinking : announced?.text}</p>
+        <p className="sr-only" role="status" lang={announced?.lang}>
+          {voice.understanding ? copy.understanding
+            : voice.listening ? copy.listening
+            : voice.preparing ? copy.preparing
+            : busy && !answered ? copy.thinking
+            : announced?.text}
+        </p>
       </div>
 
       {/* Below the chat, so the messages stay where they are when it appears. */}
@@ -559,24 +655,38 @@ export function Companion({ copy, locale, tag, accountId, name, active, corner, 
 
       <form className="companion-composer" onSubmit={submit}>
         {micProblem && <VoiceProblemLine problem={micProblem} again={voice.canListen} locale={locale} copy={copy} />}
-        {voice.listening || voice.understanding ? (
-          <div className="voice-row">
-            <button type="button" className="round-button" aria-label={copy.close} onClick={() => { voice.quiet(); spoken.current = false; setDraft(typed.current); }}><Icon name="close" /></button>
-            <span className="voice-wave" ref={wave} data-understanding={voice.understanding || undefined} aria-hidden="true">{Array.from({ length: 18 }, (_, index) => <i key={index} />)}</span>
-            <p aria-hidden="true" data-draft={Boolean(draft) || undefined} lang={draft ? tagOf(draft, questionLanguage(draft) ?? locale) : undefined}><span>{draft || (voice.understanding ? copy.understanding : copy.listening)}</span></p>
-            <button type="button" className="composer-send" aria-label={copy.doneSpeaking} disabled={voice.understanding} onClick={voice.finish}><Icon name="check" /></button>
-            <span className="sr-only" role="status">{voice.understanding ? copy.understanding : copy.listening}</span>
-          </div>
-        ) : (
-          <div className="composer-row">
-            <textarea ref={field} rows={1} aria-label={copy.ask} placeholder={copy.ask} maxLength={maxQuestion} value={draft} enterKeyHint="send"
-              onChange={(event) => { if (!event.target.value.trim()) spoken.current = false; setDraft(event.target.value); }} onKeyDown={onKey} />
-            {voice.canListen && !busy && <button type="button" className={draft.trim() ? "round-button" : "composer-send"} aria-label={copy.speak} onClick={speak}><Icon name="mic" /></button>}
-            {busy && <button type="button" className="show-all" onClick={() => { atOnce.current = true; reveal.current?.skip(); }}>{chat.showAll}</button>}
-            {busy ? <button type="button" className="composer-send" aria-label={copy.stop} onClick={() => { running.current?.abort(); voice.quiet(); }}><Icon name="stop" /></button>
-              : (draft.trim() || !voice.canListen) && <button type="submit" className="composer-send" aria-label={copy.send} disabled={stuck || !draft.trim()}><Icon name="send" /></button>}
-          </div>
-        )}
+        {voice.understanding && <p className="composer-status" role="status" lang={languages[chatLanguage].tag}>{copy.understanding || copy.preparing}</p>}
+        <div className="composer-row" data-listening={voice.listening || undefined} data-understanding={voice.understanding || undefined}>
+          {voice.listening && (
+            <button type="button" className="round-button" aria-label={copy.close} onClick={() => { spokenPending.current = ""; spoken.current = false; voice.quiet(); setDraft(typed.current); }}><Icon name="close" /></button>
+          )}
+          <textarea ref={field} rows={1} aria-label={copy.ask} placeholder={copy.ask} maxLength={maxQuestion} value={draft} enterKeyHint="send"
+            lang={draft ? tagOf(draft, questionLanguage(draft) ?? locale) : undefined}
+            onChange={(event) => {
+              const value = event.target.value;
+              if (!value.trim()) spoken.current = false;
+              // typed.current stays the pre-mic prefix (set when listening starts). Editing mid-listen
+              // only updates the draft; the next ASR partial rebuilds from that prefix + spoken text.
+              setDraft(value);
+            }} onKeyDown={onKey} />
+          {voice.listening && (
+            <button type="button" className="voice-wave" ref={wave} aria-label={copy.doneSpeaking} title={copy.doneSpeaking} onClick={() => voice.finish()}>
+              {[0.45, 0.7, 1, 0.7, 0.45].map((h, index) => (
+                <i key={index} style={{ "--i": index, "--h": h } as CSSProperties} />
+              ))}
+            </button>
+          )}
+          {voice.listening ? (
+            <button type="submit" className="composer-send" aria-label={copy.send} disabled={stuck || !draft.trim()}><Icon name="send" /></button>
+          ) : (
+            <>
+              {voice.canListen && !busy && !voice.understanding && <button type="button" className={draft.trim() ? "round-button" : "composer-send"} aria-label={copy.speak} onClick={speak}><Icon name="mic" /></button>}
+              {busy && <button type="button" className="show-all" onClick={() => { atOnce.current = true; reveal.current?.skip(); }}>{chat.showAll}</button>}
+              {busy ? <button type="button" className="composer-send" aria-label={copy.stop} onClick={() => { running.current?.abort(); voice.quiet(); }}><Icon name="stop" /></button>
+                : (draft.trim() || !voice.canListen || voice.understanding) && <button type="submit" className="composer-send" aria-label={copy.send} disabled={stuck || !draft.trim() || voice.understanding}><Icon name="send" /></button>}
+            </>
+          )}
+        </div>
       </form>
 
       {voice.refused && <AllowSheet kind="microphone" locale={locale} close={copy.close} onClose={voice.dismiss} onAllowed={() => { voice.dismiss(); speak(); }} />}
