@@ -13,7 +13,7 @@ This folder vendors browser builds used for on-device speech.
 - Model: https://huggingface.co/Oomni/mithi-v1-edge
 - Browser demo: https://huggingface.co/spaces/Oomni/mithi-tiny-demo
 - License: Apache License 2.0
-- Use: `worker.mjs`, `engine.mjs`, `decoder_worker.mjs`, `espeak_g2p.mjs`, and `vendor/` (espeak-ng, onnxruntime-web glue) adapted from the official browser pipeline. ONNX graphs are downloaded on first use from the model card.
+- Use: `worker.mjs`, `engine.mjs`, `decoder_worker.mjs`, `espeak_g2p.mjs`, and `vendor/` (espeak-ng, onnxruntime-web glue) adapted from the official browser pipeline. ONNX graphs are downloaded on first use from the model card. Malini / Satvik voices cover Hindi and Indian English on-device.
 
 ## Other runtime downloads
 

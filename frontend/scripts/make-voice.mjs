@@ -29,7 +29,7 @@ const { createMp3Encoder } = require("wasm-media-encoders");
 
 const chosen = existsSync(join(folder, "mithi", "voices.json"))
   ? JSON.parse(readFileSync(join(folder, "mithi", "voices.json"), "utf8"))
-  : { woman: "jahnavi", man: "nakul" };
+  : { woman: "malini", man: "satvik" };
 const voices = { woman: chosen.woman, man: chosen.man };
 const takesFor = { plain: 3, navkar: 8, verse: 5 };
 const people = ["woman", "man"];

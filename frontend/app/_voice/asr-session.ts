@@ -1,7 +1,10 @@
-import { EN_PACK, HI_PACK } from "./manifest";
+import { EN_PACK, HI_PACK, type VoiceAssetId } from "./manifest";
 import { getModelStore } from "./model-store";
 import { emitVoiceProgress } from "./progress";
+import { asrWorkerThreads, lidWorkerThreads, voiceThreadBudget } from "./runtime-budget";
 import { languageFromLidScores, lidScoresFromProbs } from "./spoken-language";
+import { ownCopy, transferList } from "./transfer";
+import { voiceMarkEnd, voiceMarkStart } from "./voice-metrics";
 
 export type AsrEvent = {
   type: string;
@@ -12,18 +15,29 @@ export type AsrEvent = {
   p?: number;
 };
 
+export type AsrEventMessage = {
+  ev: AsrEvent[];
+  committed?: string;
+  partial?: string;
+  reset?: boolean;
+  session?: number;
+};
+
 type WorkerMsg =
-  | { type: "ready"; threads: number; isolated: boolean }
+  | { type: "ready"; threads: number; isolated: boolean; langs?: string[] }
   | { type: "loaded"; file: string }
-  | { type: "started"; lang: string; file: string }
-  | { type: "events"; ev: AsrEvent[]; committed?: string; partial?: string; reset?: boolean }
-  | { type: "stopped" }
+  | { type: "started"; lang: string; file: string; session?: number }
+  | ({ type: "events" } & AsrEventMessage)
+  | { type: "stopped"; session?: number }
   | { type: "disposed" }
   | { type: "error"; text: string }
-  | { type: "probs"; id: number; probs: Float32Array | null }
-  | { type: "ready"; langs: string[]; threads: number };
+  | { type: "probs"; id: number; probs: Float32Array | null };
 
-function pickWasm(relaxed: ArrayBuffer | null, plain: ArrayBuffer | null) {
+function langsOf(msg: WorkerMsg) {
+  return msg.type === "ready" ? msg.langs ?? [] : [];
+}
+
+function pickWasm(relaxed: ArrayBuffer | null | undefined, plain: ArrayBuffer | null | undefined) {
   if (relaxed && WebAssembly.validate(new Uint8Array(relaxed))) return relaxed;
   if (plain) return plain;
   throw new Error("TinyASR wasm missing");
@@ -33,12 +47,8 @@ function helperSource() {
   return fetch("/voice/asr/helper.js").then((r) => r.text());
 }
 
-function threadCount() {
-  if (typeof navigator === "undefined") return 1;
-  if (!crossOriginIsolated) return 1;
-  const cores = navigator.hardwareConcurrency || 2;
-  const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-  return Math.max(1, Math.min(mobile ? 2 : 4, cores));
+function fromMap(map: Map<VoiceAssetId, ArrayBuffer>, id: VoiceAssetId) {
+  return map.get(id) ?? null;
 }
 
 export class AsrEngine {
@@ -50,79 +60,109 @@ export class AsrEngine {
   #lidWait = new Map<number, (probs: Float32Array | null) => void>();
   #lidId = 0;
   #helper = "";
-  #onEvents: ((msg: { ev: AsrEvent[]; committed?: string; partial?: string; reset?: boolean }) => void) | null = null;
+  #session = 0;
+  #onEvents: ((msg: AsrEventMessage) => void) | null = null;
 
   get ready() { return this.#ready; }
   get packs() { return this.#loaded; }
+  get session() { return this.#session; }
 
   async boot(signal?: AbortSignal) {
     if (this.#ready) return;
+    voiceMarkStart("asr-boot");
     const store = getModelStore();
     emitVoiceProgress({ stage: "downloading", label: "Downloading speech recognition…", feature: "asr", loaded: 0, total: 1 });
-    await store.ensureAsr("both", signal);
-    const [relaxed, plain, mtRelaxed, mtPlain, lid, vad] = await Promise.all([
-      store.readCached("tinyasr-relaxed.wasm"),
-      store.readCached("tinyasr.wasm"),
-      store.readCached("tinyasr-mt-relaxed.wasm"),
-      store.readCached("tinyasr-mt.wasm"),
-      store.readCached("tinylid.bin"),
-      store.readCached("silero_vad.onnx"),
-    ]);
-    if (!lid || !vad) throw new Error("ASR core assets missing");
-    const wasm = pickWasm(relaxed, plain);
+    const assets = await store.ensureAsr("both", signal);
+    const wasm = pickWasm(fromMap(assets, "tinyasr-relaxed.wasm"), fromMap(assets, "tinyasr.wasm"));
     const mt = (() => {
       try {
-        return pickWasm(mtRelaxed, mtPlain);
+        return pickWasm(fromMap(assets, "tinyasr-mt-relaxed.wasm"), fromMap(assets, "tinyasr-mt.wasm"));
       } catch {
         return null;
       }
     })();
+    const lid = fromMap(assets, "tinylid.bin");
+    const vad = fromMap(assets, "silero_vad.onnx");
+    if (!lid || !vad) throw new Error("ASR core assets missing");
+
     this.#helper = await helperSource();
-    const threads = threadCount();
+    const budget = voiceThreadBudget();
+    const asrThreads = asrWorkerThreads(budget);
+    const lidThreads = lidWorkerThreads(budget);
 
-    this.#asr = new Worker("/voice/asr/asr.worker.js");
-    this.#lid = new Worker("/voice/asr/lid.worker.js");
+    // Separate owned copies for ASR vs LID — same bytes must not be transferred twice.
+    const wasmAsr = ownCopy(wasm);
+    const wasmLid = ownCopy(wasm);
+    const vadBuf = ownCopy(vad);
+    const lidBuf = ownCopy(lid);
+    const mtAsr = mt ? ownCopy(mt) : null;
+    const mtLid = mt ? ownCopy(mt) : null;
 
-    await Promise.all([
-      this.#wait(this.#asr, "ready", {
-        type: "init",
-        wasm: wasm.slice(0),
-        mt: mt ? mt.slice(0) : null,
-        vad: vad.slice(0),
-        threads,
-        helper: this.#helper,
-      }, [wasm.slice(0), vad.slice(0)].concat(mt ? [mt.slice(0)] : [])),
-      this.#wait(this.#lid!, "ready", {
-        type: "init",
-        wasm: wasm.slice(0),
-        mt: mt ? mt.slice(0) : null,
-        model: lid.slice(0),
-        threads,
-        helper: this.#helper,
-      }, [wasm.slice(0), lid.slice(0)].concat(mt ? [mt.slice(0)] : [])).then((msg) => {
-        this.#lidLangs = (msg as { langs: string[] }).langs ?? [];
-      }),
-    ]);
+    const asr = new Worker("/voice/asr/asr.worker.js");
+    const lidWorker = new Worker("/voice/asr/lid.worker.js");
+    this.#asr = asr;
+    this.#lid = lidWorker;
 
-    this.#asr.onmessage = (ev) => {
-      const m = ev.data as WorkerMsg;
-      if (m.type === "events") this.#onEvents?.(m);
-      if (m.type === "error") console.warn("[asr]", m.text);
-    };
-    this.#lid.onmessage = (ev) => {
-      const m = ev.data as WorkerMsg;
-      if (m.type === "probs") this.#lidWait.get(m.id)?.(m.probs);
-      if (m.type === "error") console.warn("[lid]", m.text);
-    };
+    try {
+      await Promise.all([
+        this.#wait(asr, "ready", {
+          type: "init",
+          wasm: wasmAsr,
+          mt: mtAsr,
+          vad: vadBuf,
+          threads: asrThreads,
+          helper: this.#helper,
+        }, transferList(wasmAsr, vadBuf, mtAsr)),
+        this.#wait(lidWorker, "ready", {
+          type: "init",
+          wasm: wasmLid,
+          mt: mtLid,
+          model: lidBuf,
+          threads: lidThreads,
+          helper: this.#helper,
+        }, transferList(wasmLid, lidBuf, mtLid)).then((msg) => {
+          this.#lidLangs = langsOf(msg);
+        }),
+      ]);
 
-    for (const pack of [EN_PACK, HI_PACK]) {
-      const buf = await store.readCached(pack as "en-ru-uk.tzf" | "hi-mr-ur.tzf");
-      if (!buf) continue;
-      await this.#wait(this.#asr, "loaded", { type: "model", file: pack, buf: buf.slice(0) }, [buf.slice(0)]);
-      this.#loaded.add(pack);
+      asr.onmessage = (ev) => {
+        const m = ev.data as WorkerMsg;
+        if (m.type === "events") {
+          if (m.session != null && m.session !== this.#session) return;
+          this.#onEvents?.(m);
+        }
+        if (m.type === "error") console.warn("[asr]", m.text);
+      };
+      lidWorker.onmessage = (ev) => {
+        const m = ev.data as WorkerMsg;
+        if (m.type === "probs") this.#lidWait.get(m.id)?.(m.probs);
+        if (m.type === "error") console.warn("[lid]", m.text);
+      };
+
+      for (const pack of [EN_PACK, HI_PACK] as const) {
+        const buf = fromMap(assets, pack);
+        if (!buf) continue;
+        const owned = ownCopy(buf);
+        await this.#wait(asr, "loaded", { type: "model", file: pack, buf: owned }, transferList(owned));
+        this.#loaded.add(pack);
+      }
+      this.#ready = true;
+      voiceMarkEnd("asr-boot");
+      emitVoiceProgress({ stage: "ready", label: "Speech recognition ready", feature: "asr", loaded: 1, total: 1 });
+    } catch (err) {
+      this.#tearDownWorkers();
+      throw err;
     }
-    this.#ready = true;
-    emitVoiceProgress({ stage: "ready", label: "Speech recognition ready", feature: "asr", loaded: 1, total: 1 });
+  }
+
+  #tearDownWorkers() {
+    try { this.#asr?.terminate(); } catch { /* */ }
+    try { this.#lid?.terminate(); } catch { /* */ }
+    this.#asr = null;
+    this.#lid = null;
+    this.#ready = false;
+    this.#loaded.clear();
+    this.#onEvents = null;
   }
 
   #wait(worker: Worker, type: string, message: object, transfer: Transferable[] = []) {
@@ -176,45 +216,57 @@ export class AsrEngine {
     return lang === "hi" ? "hi" : "en";
   }
 
-  start(lang: "en" | "hi", onEvents: (msg: { ev: AsrEvent[]; committed?: string; partial?: string; reset?: boolean }) => void) {
+  start(lang: "en" | "hi", onEvents: (msg: AsrEventMessage) => void) {
     const file = this.packFor(lang);
     if (!this.#loaded.has(file)) throw new Error(`pack ${file} not loaded`);
+    this.#session += 1;
+    const session = this.#session;
     this.#onEvents = onEvents;
-    this.#asr?.postMessage({ type: "start", file, lang: this.sessionLang(lang) });
+    this.#asr?.postMessage({ type: "start", file, lang: this.sessionLang(lang), session });
+    return session;
   }
 
   /** Restart recognition in another language and replay recent audio (phrase-level code switch). */
   replay(
     lang: "en" | "hi",
     chunks: Float32Array[],
-    onEvents: (msg: { ev: AsrEvent[]; committed?: string; partial?: string; reset?: boolean }) => void,
+    onEvents: (msg: AsrEventMessage) => void,
   ) {
     const file = this.packFor(lang);
     if (!this.#loaded.has(file)) throw new Error(`pack ${file} not loaded`);
+    this.#session += 1;
+    const session = this.#session;
     this.#onEvents = onEvents;
     const copies = chunks.map((c) => c.slice());
     this.#asr?.postMessage(
-      { type: "replay", file, lang: this.sessionLang(lang), chunks: copies, finish: false },
+      { type: "replay", file, lang: this.sessionLang(lang), chunks: copies, finish: false, session },
       copies.map((c) => c.buffer),
     );
+    return session;
   }
 
   push(pcm: Float32Array) {
-    this.#asr?.postMessage({ type: "audio", x: pcm }, [pcm.buffer]);
+    this.#asr?.postMessage({ type: "audio", x: pcm, session: this.#session }, [pcm.buffer]);
   }
 
   async stop() {
     if (!this.#asr) return;
-    await this.#wait(this.#asr, "stopped", { type: "stop" });
+    await this.#wait(this.#asr, "stopped", { type: "stop", session: this.#session });
   }
 
   dispose() {
-    this.#asr?.postMessage({ type: "dispose" });
-    this.#asr?.terminate();
-    this.#lid?.terminate();
+    const asr = this.#asr;
+    const lid = this.#lid;
     this.#asr = null;
     this.#lid = null;
     this.#ready = false;
     this.#loaded.clear();
+    this.#onEvents = null;
+    try { asr?.postMessage({ type: "dispose" }); } catch { /* */ }
+    // Allow the dispose handler a tick before terminate.
+    queueMicrotask(() => {
+      try { asr?.terminate(); } catch { /* */ }
+      try { lid?.terminate(); } catch { /* */ }
+    });
   }
 }

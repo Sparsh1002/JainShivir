@@ -13,12 +13,13 @@ async function bootClientVoice() {
   const { canUseClientVoice, getVoiceClient } = await import("../_voice/voice-client");
   const { warmVoiceModels } = await import("../_voice/warm-voice");
   if (!canUseClientVoice()) return null;
+  // warmVoiceModels already boots ASR + Mithi; only re-ensure what is still cold.
   await warmVoiceModels();
   const client = getVoiceClient();
-  await Promise.all([
-    client.asrReady ? Promise.resolve() : client.ensureAsr().catch(() => undefined),
-    client.ttsReady ? Promise.resolve() : client.ensureTts().catch(() => undefined),
-  ]);
+  const pending: Promise<unknown>[] = [];
+  if (!client.asrReady) pending.push(client.ensureAsr().catch(() => undefined));
+  if (!client.ttsReady) pending.push(client.ensureTts().catch(() => undefined));
+  if (pending.length) await Promise.all(pending);
   if (client.ttsReady) {
     setClientTts(true);
     setLiveVoice(true);
@@ -141,6 +142,8 @@ export function useVoice(service: boolean, onText: (text: string) => void, onLev
     if (wasReading) return;
     stopMusic();
     setReading(id);
+    // Spinner from the first tap until audio starts — never leave Speak looking frozen.
+    setPreparing(true);
     const mine = turn.current = {};
     let started = false;
 
@@ -153,37 +156,19 @@ export function useVoice(service: boolean, onText: (text: string) => void, onLev
       }, () => { started = true; setPreparing(false); }, setPreparing, voiceOf(teacher));
     };
 
-    // Models already hot from chat open — speak immediately, no "preparing" wait.
-    if (hot.current || clientReady) {
-      void (async () => {
-        try {
-          const { canUseClientVoice, getVoiceClient } = await import("../_voice/voice-client");
-          if (canUseClientVoice()) {
-            const client = getVoiceClient();
-            if (client.ttsReady) {
-              setClientTts(true);
-              setLiveVoice(true);
-              hot.current = true;
-              speakNow();
-              return;
-            }
-          }
-        } catch { /* fall through */ }
-        if (turn.current !== mine) return;
-        setPreparing(true);
-        try { await bootClientVoice(); } catch { /* device / server fallback */ }
-        if (turn.current !== mine) return;
-        speakNow();
-      })();
-      return;
+    // Never await full ASR+TTS warm on Speak — playClientLive boots TTS only.
+    // Unlock stays inside the tap via speakNow → unlockSpeech.
+    if (typeof Worker !== "undefined" && typeof WebAssembly === "object") {
+      setClientTts(true);
+      setLiveVoice(true);
     }
-
-    setPreparing(true);
-    void (async () => {
-      try { await bootClientVoice(); } catch { /* device / server fallback */ }
-      if (turn.current !== mine) return;
-      speakNow();
-    })();
+    speakNow();
+    // Keep background warm going so the next Listen / Speak is hot.
+    if (!hot.current) {
+      void bootClientVoice().then((client) => {
+        if (client?.ttsReady && client.asrReady) hot.current = true;
+      }).catch(() => undefined);
+    }
   }
 
   return {

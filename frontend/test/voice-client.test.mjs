@@ -10,9 +10,9 @@ const { mithiVoice, mithiLang } = await import("../app/_voice/tts-session.ts");
 const { canUseClientVoice } = await import("../app/_voice/voice-client.ts");
 const { EN_PACK, HI_PACK, VOICE_MANIFEST_VERSION } = await import("../app/_voice/manifest.ts");
 
-test("mithi maps app speakers to jahnavi and nakul", () => {
-  assert.equal(mithiVoice("woman"), "jahnavi");
-  assert.equal(mithiVoice("man"), "nakul");
+test("mithi maps app speakers to malini and satvik", () => {
+  assert.equal(mithiVoice("woman"), "malini");
+  assert.equal(mithiVoice("man"), "satvik");
   assert.equal(mithiLang("en-IN"), "en");
   assert.equal(mithiLang("hi"), "hi");
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import type { DailyMessages } from "../_i18n/daily-messages";
 import type { ExtraMessages } from "../_i18n/extra-messages";
 import type { Locale } from "../_i18n/messages";
@@ -56,7 +57,12 @@ export function MusicPicker({ copy }: { copy: ExtraMessages["comfort"] }) {
 
 export function VoicePicker({ copy, words, locale }: { copy: ExtraMessages["comfort"]["voice"]; words: DailyMessages["voice"]; locale: string }) {
   const { voice, speed } = useDevicePreferences();
-  const listen = () => { stopMusic(); readAloud(copy.sample, locale); };
+  const [preparing, setPreparing] = useState(false);
+  const listen = () => {
+    stopMusic();
+    setPreparing(true);
+    readAloud(copy.sample, locale, () => setPreparing(false), () => setPreparing(false), setPreparing);
+  };
   return (
     <>
       <div className="form-field voice-picker">
@@ -71,7 +77,7 @@ export function VoicePicker({ copy, words, locale }: { copy: ExtraMessages["comf
             <option value="woman">{words.woman}</option>
             <option value="man">{words.man}</option>
           </select>
-          <button type="button" className="secondary" onClick={listen}><Icon name="sound" />{copy.test}</button>
+          <button type="button" className="secondary" data-preparing={preparing || undefined} aria-busy={preparing || undefined} onClick={listen}><Icon name="sound" />{copy.test}</button>
         </div>
         <p className="role-hint" id="reading-voice-hint">{copy.hint}</p>
       </div>

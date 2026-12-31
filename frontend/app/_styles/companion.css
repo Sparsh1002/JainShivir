@@ -14,10 +14,6 @@ button.round-button {
 button.round-button:not(:disabled):hover { background: var(--accent-soft); filter: none; }
 button.round-button[aria-pressed="true"] { background: var(--accent-soft); }
 .round-button svg { width: 1.3rem; height: 1.3rem; }
-button.round-button[data-preparing] svg { width: 1rem; height: 1rem; }
-button.round-button[data-preparing] { position: relative; }
-button.round-button[data-preparing]::after { position: absolute; inset: 0.3rem; border: 2.5px solid var(--accent); border-inline-end-color: transparent; border-radius: 50%; animation: preparing 900ms linear infinite; content: ""; }
-@keyframes preparing { to { rotate: 1turn; } }
 
 button.glass-chip {
   min-height: 44px;
@@ -241,6 +237,25 @@ button.starter { width: 100%; height: 100%; justify-content: space-between; padd
 .topic-chips button { min-height: 44px; padding: 0.35rem 1rem; border-radius: 999px; font-size: var(--text-small); }
 .chat-limit { display: flex; flex: none; align-items: center; gap: 0.6rem; padding: 0.6rem max(1rem, calc((100% - 46rem) / 2)); background: var(--accent-soft); color: var(--text); font-size: var(--text-small); }
 .chat-limit svg { width: 1.2rem; height: 1.2rem; flex: none; color: var(--accent); }
+.voice-warm-banner {
+  display: flex; flex: none; align-items: center; gap: 0.55rem;
+  padding: 0.55rem max(1rem, calc((100% - 46rem) / 2));
+  background: color-mix(in srgb, var(--accent-soft) 85%, transparent);
+  color: var(--text); font-size: var(--text-small); line-height: 1.35;
+  border-block-end: 1px solid color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.voice-warm-banner svg { width: 1.1rem; height: 1.1rem; flex: none; color: var(--accent); }
+.voice-warm-text { flex: 1; min-width: 0; }
+.voice-warm-pct { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
+.voice-warm-spin {
+  flex: none; width: 0.85rem; height: 0.85rem;
+  border: 2px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  border-inline-end-color: var(--accent); border-radius: 50%;
+  animation: speak-preparing 900ms linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .voice-warm-spin { animation: none; border-color: var(--accent); }
+}
 
 .bubble { max-width: min(90%, 38rem); padding: 0.75rem 1rem; border-radius: 1.35rem; }
 .bubble-user { align-self: flex-end; border-end-end-radius: 0.4rem; background: var(--gloss), var(--fill); color: #ffffff; white-space: pre-wrap; }

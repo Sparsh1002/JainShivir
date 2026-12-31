@@ -34,15 +34,27 @@ export type Clock = { left: number; total: number };
 // Reads the question and its options, only when somebody presses it. Another question, a chosen answer, or leaving the page stops it.
 function QuestionSpeaker({ text, language, copy }: { text: string; language: Locale; copy: LearningMessages["quiz"] }) {
   const [reading, setReading] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   useEffect(() => () => { if (reading) stopSpeaking(); }, [reading]);
   function press() {
     if (reading) return stopSpeaking();
     stopMusic();
     stopSpeaking();
     setReading(true);
-    readAloud(text, language, () => setReading(false));
+    setPreparing(true);
+    readAloud(text, language, () => {
+      setReading(false);
+      setPreparing(false);
+    }, () => setPreparing(false), setPreparing);
   }
-  return <button type="button" className="round-button" aria-label={reading ? copy.stopReading : copy.listen} aria-pressed={reading} onClick={press}><Icon name={reading ? "stop" : "sound"} /></button>;
+  return (
+    <button type="button" className="round-button"
+      aria-label={reading ? copy.stopReading : copy.listen}
+      aria-pressed={reading}
+      data-preparing={preparing || undefined}
+      aria-busy={preparing || undefined}
+      onClick={press}><Icon name={reading ? "stop" : "sound"} /></button>
+  );
 }
 
 export function QuestionCard({ position, total, prompt, options, language, clock, badge, tools, copy, children }: {

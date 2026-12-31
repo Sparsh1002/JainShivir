@@ -22,9 +22,9 @@ button,
   -webkit-tap-highlight-color: transparent;
 }
 
-:is(button, .button):not(.secondary, .auth-link, .nav-item, .link-row, .answer, .tool-tab, .round-button, .glass-chip, .step-button, .question-toggle, .book-open, .reading-card, .segmented *, .language-switch *) { overflow: hidden; }
+:is(button, .button):not(.secondary, .auth-link, .nav-item, .link-row, .answer, .tool-tab, .round-button, .glass-chip, .step-button, .question-toggle, .book-open, .reading-card, .segmented *, .language-switch *, [data-preparing]) { overflow: hidden; }
 
-:is(button, .button):not(.secondary, .auth-link, .nav-item, .link-row, .answer, .tool-tab, .round-button, .glass-chip, .step-button, .question-toggle, .book-open, .reading-card, .segmented *, .language-switch *, :disabled)::after {
+:is(button, .button):not(.secondary, .auth-link, .nav-item, .link-row, .answer, .tool-tab, .round-button, .glass-chip, .step-button, .question-toggle, .book-open, .reading-card, .segmented *, .language-switch *, :disabled, [data-preparing])::after {
   position: absolute;
   inset: -20% auto -20% 0;
   width: 45%;
@@ -34,6 +34,35 @@ button,
   pointer-events: none;
   content: "";
 }
+
+/*
+  Speak / Listen wait: rotating arc on the control’s outer edge.
+  Used by every speaker button (chat, quiz, gatha, settings). Beats skeleton
+  busy-dots and the glossy shine ::after — reset width/height/background/transform.
+*/
+button[data-preparing],
+button[data-preparing][aria-busy="true"] { position: relative; }
+button[data-preparing]::after,
+button[data-preparing][aria-busy="true"]::after {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  margin: 0;
+  border: 2px solid color-mix(in srgb, currentColor 22%, transparent);
+  border-block-start-color: currentColor;
+  border-radius: inherit;
+  background: none;
+  box-shadow: none;
+  transform: none;
+  animation: speak-preparing 800ms linear infinite;
+  content: "";
+  pointer-events: none;
+  box-sizing: border-box;
+}
+button.round-button[data-preparing]::after,
+button.round-button[data-preparing][aria-busy="true"]::after { border-radius: 50%; }
+@keyframes speak-preparing { to { rotate: 1turn; } }
 
 @keyframes shine {
   0%, 62% { transform: translateX(-160%) skewX(-18deg); }

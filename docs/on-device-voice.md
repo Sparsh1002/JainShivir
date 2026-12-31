@@ -21,20 +21,24 @@ Guide for what shipped in the client voice work: goals, behaviour, storage, voic
 
 ### After models are installed
 
-- Recognition (TinyASR) and speaking (Mithi) run in the browser.
+- Recognition (TinyASR) and speaking run in the browser.
 - Replaying the same text within ~10 minutes uses an in-memory PCM cache (no re-synthesis).
 - Corrupt or truncated files are detected, deleted, and re-fetched quietly when possible.
 
 ### Voices
 
+Mithi speakers in the app: **Malini** (woman) and **Satvik** (man). Chosen after scoring all 10 Mithi v1 Edge voices on Hindi + English sample lines, then checking TinyASR transcription overlap (Jahnavi/Nakul lost on English endings such as “Jai Jinendra”; Malini/Satvik stayed clearest overall). These are **Hindi-trained** voices used for both Hindi and English (Indian English accent), not a separate Western English TTS.
+
+**English / Hindi / Hinglish Speak:** Mithi only. `speak-lexicon.ts` helps pronunciation (English path: syllable spellings for Jain/Hindi loanwords; Hindi/Hinglish: Devanagari).
+
 | Surface | Voice |
 |--------|--------|
-| Settings default | Woman |
+| Settings default | Woman (Malini) |
 | Settings options | Woman, Man only (no device / system list) |
-| Gatha, quizzes, Navkar jaap, other non-chat read-aloud | Settings choice |
-| AI chat — Sadhu ji | Man |
-| AI chat — Sadhvi ji | Woman |
-| Navkar mantra clip | Pre-recorded MP3 under `/audio/v6/{woman\|man}/` |
+| Gatha, quizzes, Navkar jaap, other non-chat read-aloud | Settings choice → Malini / Satvik |
+| AI chat — Sadhu ji | Man (Satvik) |
+| AI chat — Sadhvi ji | Woman (Malini) |
+| Navkar mantra clip | Pre-recorded MP3 under `/audio/v6/{woman\|man}/` (re-record with `make-voice.mjs` after a voice change) |
 
 ## Storage and “do we download again?”
 
@@ -63,17 +67,21 @@ frontend/app/_voice/
   asset-integrity.ts    # looksIntact, fingerprint, content stamp
   storage-adapter.ts    # OPFS-first + Cache mirror, prune old versions
   model-store.ts        # ensure / missing / inventory / ready flags
+  transfer.ts           # Same-buffer postMessage transfer lists
+  runtime-budget.ts     # Shared WASM helper-thread caps
+  voice-metrics.ts      # Performance marks (boot / TTFA / stop-to-final)
   warm-voice.ts         # Shared warm of ASR+TTS
   use-voice-setup.ts    # Chat gate: download UI vs silent boot
-  voice-client.ts       # Singleton ASR + TTS engines
+  voice-client.ts       # Singleton ASR + Mithi
   asr-session.ts        # TinyASR worker session
   tts-session.ts        # Mithi worker session
-  client-microphone.ts  # Mic → ASR
+  speak-lexicon.ts      # Loanword prep (en / hi)
+  client-microphone.ts  # Mic → ASR (AudioWorklet + fallback)
   spoken-language.ts    # en / hi preference from text + LID
   speech-audio-cache.ts # ~10 min PCM cache for TTS replay
   progress.ts           # Download / load progress events
 
-frontend/public/voice/  # Runtime workers, ORT wasm, espeak, mithi_*.zip
+frontend/public/voice/  # Runtime workers, ORT wasm, espeak, mithi_*.zip, capture-worklet.js
 frontend/public/audio/v6/  # Navkar only (woman + man)
 ```
 
@@ -110,11 +118,45 @@ Generators: `frontend/scripts/voice-texts.mjs` (Navkar only), `make-voice.mjs`, 
 5. **Service worker**  
    `frontend/public/reminders-worker.js` must continue to skip deleting `jain-voice*` / `jain-mithi*` caches.
 
+## Runtime optimizations (TinyASR + Mithi v1 Edge)
+
+Applied without changing model weights, sample rates (16 kHz ASR / 24 kHz Float32 TTS), or VAD/BEAM. Shipping TTS speakers are Malini / Satvik (see Voices).
+
+| Area | Change |
+|------|--------|
+| Boot I/O | `ensureAsr` / `ensureTts` return validated buffers; boot no longer re-reads + double-`slice`s |
+| Transfers | Message fields and the transfer list share the **same** `ArrayBuffer` (`transfer.ts`) |
+| Cache | OPFS hits skip Cache rewrite when the mirror size already matches |
+| Threads | Shared `runtime-budget.ts` caps ASR / LID / Mithi helpers; LID stays 1 lane when contested |
+| Mithi | No duplicate parent decoder ORT session; `ready` before background warm; warm yields to Speak; skip HF `files.json` when the local pack is complete; optional English pack prefetch |
+| Capture | AudioWorklet (`capture-worklet.js`) with ScriptProcessor fallback; session ids; final words after Stop; LID assembles only when free |
+| Playback | Track all scheduled sources for Stop; TTFA on first buffer; TTS-only `ensureTts` (no forced ASR warm); schedule look-ahead cap |
+| Hosting | Staging COEP `credentialless` + CSP hosts for Hugging Face / jsDelivr; local preview matches |
+
+**WebGPU:** not used. Vendored ORT 1.20.1 has no `webgpu` backend; stay on WASM (+ SIMD / threads when isolated).
+
+### Measuring (no unverified device claims)
+
+In DevTools Performance or console after a chat session:
+
+```js
+performance.getEntriesByType("measure").filter((e) => e.name.startsWith("jain-voice:"))
+```
+
+Marks include `asr-boot`, `tts-boot`, `asr-first-partial`, `asr-stop-to-final`, `tts-ttfa`. Compare cold (cleared site data) vs warm (models already in OPFS). Peak RAM / battery need a real phone; do not publish those until measured.
+
+### Remaining bottlenecks
+
+- Pyodide + eSpeak front-end cost on first TTS boot
+- English phonemization quality (eSpeak → Indic voices) for Latin Jain/Hindi loanwords
+- Main-thread Web Audio scheduling (unavoidable for playback)
+- Without COEP, engines stay single-threaded WASM (correct fallback)
+
 ## Tests (frontend)
 
 ```powershell
 cd frontend
-node --test test/model-store.test.mjs test/asset-integrity.test.mjs test/speech-audio-cache.test.mjs test/voice-client.test.mjs test/client-voice-path.test.mjs test/daily.test.mjs test/companion.test.mjs test/teacher.test.mjs
+node --test test/model-store.test.mjs test/asset-integrity.test.mjs test/speech-audio-cache.test.mjs test/voice-client.test.mjs test/client-voice-path.test.mjs test/voice-runtime.test.mjs test/speak-lexicon.test.mjs test/voice-warm-banner.test.mjs test/daily.test.mjs test/companion.test.mjs test/teacher.test.mjs
 npm run typecheck
 ```
 
@@ -133,3 +175,4 @@ See `frontend/public/voice/NOTICE.md` (Apache-2.0 for vendored pieces as listed 
 
 - Server-side Maya / old `voice/*.py` listen-speak path for the web app (removed or replaced by client voice).
 - Shipping multi‑GB model blobs inside the git repo (they download once per device).
+- ORT WebGPU builds or third-party English-only TTS packs (app stays on Mithi for Hindi + Indian English).

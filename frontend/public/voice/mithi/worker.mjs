@@ -11,6 +11,15 @@ const here = (p) => new URL(p, import.meta.url).href;
 let engine = null, py = null, proc = null, enLoaded = false, t0 = 0, dec = null;
 /** @type {Map<string, Uint8Array>} */
 let preloaded = new Map();
+/** Real synth cancels leftover background warm. */
+let warmCancel = false;
+/** Serialize engine use so background warm never races a Speak. */
+let gate = Promise.resolve();
+function exclusive(fn) {
+  const run = gate.then(fn, fn);
+  gate = run.catch(() => undefined);
+  return run;
+}
 
 const mark = () => {};
 
@@ -66,16 +75,34 @@ async function process(text, lang, limit) {
 function makeDecoder(model, threads, paths) {
   const w = new Worker(here("./decoder_worker.mjs"), { type: "module" });
   const waiting = new Map();
-  let ready, n = 0;
-  const up = new Promise((r) => { ready = r; });
+  let settled = false;
+  let ready, fail, n = 0;
+  const killWaiting = (err) => {
+    for (const p of waiting.values()) p.reject(err);
+    waiting.clear();
+  };
+  const up = new Promise((r, j) => {
+    ready = () => { if (!settled) { settled = true; r(); } };
+    fail = (err) => {
+      // After ready, a fatal decoder error must fail in-flight runs — not only the boot promise.
+      if (!settled) { settled = true; j(err); }
+      killWaiting(err);
+    };
+  });
   w.onmessage = (e) => {
     const m = e.data;
     if (m.type === "ready") return ready();
+    if (m.type === "error" && m.id == null) return fail(new Error(m.message));
     const p = waiting.get(m.id);
+    if (!p) {
+      if (m.type === "error") fail(new Error(m.message));
+      return;
+    }
     waiting.delete(m.id);
     if (m.type === "audio") p.resolve(m.audio);
     else p.reject(new Error(m.message));
   };
+  w.onerror = (err) => fail(err.error ?? new Error(err.message));
   w.postMessage({ type: "init", model, threads, paths }, [model.buffer]);
   return {
     up,
@@ -87,12 +114,18 @@ function makeDecoder(model, threads, paths) {
   };
 }
 
-async function init(base, wanted, frontend = true, filesMap) {
+function hasCompleteLocalPack(keys) {
+  const need = ["mithi.bert.onnx", "mithi.decoder.onnx", "mithi.writer_kv.onnx", "mithi.writer_mem.onnx", "mithi.reader.onnx",
+    "mithi.depth.bin", "mithi.spiece.model", "mithi.old2new.npy", "mithi.depth.json", "mithi.voices.json", "mithi.mithi.json"];
+  return need.every((k) => keys.has(k) || [...keys].some((x) => x.endsWith(k) || x.includes(k)));
+}
+
+async function init(base, wanted, frontend = true, filesMap, opts = {}) {
   t0 = performance.now();
   if (filesMap) {
     preloaded = new Map(Object.entries(filesMap).map(([k, v]) => [k, v instanceof Uint8Array ? v : new Uint8Array(v)]));
   }
-  const decThreads = self.crossOriginIsolated ? Math.max(2, Math.min(wanted || 4, 8)) - 1 : 1;
+  const decThreads = self.crossOriginIsolated ? Math.max(1, Math.min(wanted || 2, 4)) : 1;
   const paths = {
     mjs: here("./vendor/ort/ort-wasm-simd-threaded.mjs"),
     wasm: here("./vendor/ort/ort-wasm-simd-threaded.wasm"),
@@ -102,14 +135,17 @@ async function init(base, wanted, frontend = true, filesMap) {
 
   let GRAPHS = { bert: 1051e4, decoder: 1783e4, writer_kv: 283e4, writer_mem: 38e4, reader: 247e4 };
   let OTHER = { "depth.bin.gz": 103e4, "spiece.model.gz": 224e4, "old2new.npy.gz": 25e4 };
-  try {
-    const r = await fetch(base + "onnx/files.json", { cache: "no-store" });
-    if (r.ok) {
-      const f = await r.json();
-      GRAPHS = Object.fromEntries(Object.entries(f.graphs).filter(([g]) => g !== "writer_step"));
-      OTHER = f.other;
-    }
-  } catch { /* defaults */ }
+  const localComplete = opts.localFiles && hasCompleteLocalPack(preloaded);
+  if (!localComplete) {
+    try {
+      const r = await fetch(base + "onnx/files.json", { cache: "no-store" });
+      if (r.ok) {
+        const f = await r.json();
+        GRAPHS = Object.fromEntries(Object.entries(f.graphs).filter(([g]) => g !== "writer_step"));
+        OTHER = f.other;
+      }
+    } catch { /* defaults */ }
+  }
   if (!frontend) {
     OTHER = Object.fromEntries(Object.entries(OTHER).filter(([f]) => f.startsWith("depth")));
   }
@@ -152,8 +188,11 @@ async function init(base, wanted, frontend = true, filesMap) {
       const fromStore = preloaded.get(key);
       const b = fromStore || await getFile(base + `onnx/${g}.onnx.gz`, bytes);
       if (g === "decoder") {
-        dec = makeDecoder(b.slice(), decThreads, paths);
+        // Only the nested decoder worker owns this graph — skip a duplicate parent ORT session (~18 MB).
+        const owned = b.slice();
+        dec = makeDecoder(owned, decThreads, paths);
         await dec.up;
+        return;
       }
       sessions[g] = await ort.InferenceSession.create(b, so);
     }),
@@ -190,32 +229,65 @@ import mithi_tts.web as W; W.init("/model/indic_encoder")`);
 
   engine = new MithiEngine(ort, files, { decoder: dec.run });
   await engine.init();
+  // Drop boot-only asset bytes once ORT / FS own what they need.
+  preloaded = new Map();
   mark("ready");
   post({ type: "ready", threads: 1 + decThreads, seconds: (performance.now() - t0) / 1e3, meta: engine.meta });
+
   if (frontend) {
-    // Warm the same voices the app uses (jahnavi / nakul) so the first Listen is not a cold graph.
-    const warm = (await process("नमस्ते", "hi", 400))[0];
-    await engine.synthPiece(warm, "hi", "jahnavi", {});
-    await engine.synthPiece(warm, "hi", "nakul", {});
-    mark("warm-up done");
+    // Warm after ready. Do not clear warmCancel — a stop/synth during init must still win.
+    void (async () => {
+      try {
+        if (warmCancel) return;
+        if (opts.preferEnglish) {
+          try { await loadEnglish(); } catch { /* English pack optional until first en synth */ }
+        }
+        await exclusive(async () => {
+          if (warmCancel) return;
+          const warm = (await process("नमस्ते", "hi", 400))[0];
+          if (warmCancel) return;
+          await engine.synthPiece(warm, "hi", "malini", {});
+          if (warmCancel) return;
+          await engine.synthPiece(warm, "hi", "satvik", {});
+          mark("warm-up done");
+          post({ type: "warmed" });
+        });
+      } catch { /* warm is best-effort */ }
+    })();
   }
 }
 
 let current = 0;
 let chain = Promise.resolve();
+/** Synths with id <= this were cancelled by stop before they entered exclusive(). */
+let stoppedThrough = 0;
+let lastSynthId = 0;
 
 self.onmessage = (e) => {
   const m = e.data;
-  if (m.type === "stop") {
-    current = -1;
-    return;
+  if (m.type === "stop" || m.type === "synth") {
+    warmCancel = true;
+    if (m.type === "synth") lastSynthId = Math.max(lastSynthId, m.id | 0);
+    if (m.type === "stop") {
+      current = -1;
+      stoppedThrough = Math.max(stoppedThrough, lastSynthId);
+      return;
+    }
   }
   chain = chain.then(async () => {
     try {
       if (m.type === "init") {
-        await init(m.base, m.threads, m.frontend !== false, m.files);
+        await init(m.base, m.threads, m.frontend !== false, m.files, {
+          preferEnglish: !!m.preferEnglish,
+          localFiles: !!m.localFiles,
+        });
       } else if (m.type === "synth") {
-        await (async function synth({ id, text, lang, voice, opts, pieces: given }) {
+        await exclusive(async () => {
+          const { id, text, lang, voice, opts, pieces: given } = m;
+          if (id <= stoppedThrough) {
+            post({ type: "done", id, stats: { cancelled: true } });
+            return;
+          }
           current = id;
           const t1 = performance.now();
           let pieces = given;
@@ -260,7 +332,7 @@ self.onmessage = (e) => {
           }
           const sec = (performance.now() - t1) / 1e3;
           post({ type: "done", id, stats: { first, seconds: sec, audio: samples / 24e3, pieces: pieces.length, chunks } });
-        })(m);
+        });
       } else if (m.type === "process") {
         if (m.lang === "en" || /[A-Za-z]/.test(m.text)) await loadEnglish();
         post({ type: "pieces", id: m.id, pieces: await process(m.text, m.lang, m.limit) });
@@ -268,6 +340,7 @@ self.onmessage = (e) => {
         await engine.synthPiece(m.pieces[0], m.lang, m.voice, {});
         post({ type: "warmed" });
       } else if (m.type === "dispose") {
+        warmCancel = true;
         engine = null;
         py = null;
         proc = null;

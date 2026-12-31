@@ -1,7 +1,9 @@
 # Records a short Hindi and English line with every Mithi voice, scores clarity, picks one woman and one man.
+# Prefer voices that stay clear in both languages; English is weighted slightly higher in the overall score.
 #   $env:VOICE_DIR = "C:\\path\\to\\voice"
 #   python voice\pick_voices.py
 # Writes VOICE_DIR/mithi/voices.json and sample WAVs under VOICE_DIR/mithi/samples/.
+# After recording, run voice\listen_samples.py (TinyASR) to confirm intelligibility before shipping.
 from __future__ import annotations
 
 import json
@@ -18,6 +20,8 @@ LINES = {
 }
 WOMEN = ("charvi", "ahana", "vaidehi", "malini", "jahnavi")
 MEN = ("satvik", "anirban", "nakul", "vasant", "siddhant")
+# Current shipping pick (reconfirmed via TinyASR on the sample WAVs).
+DEFAULT_CHOSEN = {"woman": "malini", "man": "satvik"}
 
 
 def score(wave: np.ndarray, rate: int) -> float:
@@ -67,22 +71,29 @@ def main():
     out = mithi_dir / "samples"
     out.mkdir(parents=True, exist_ok=True)
     ranks = {"woman": [], "man": []}
+    detail: dict[str, dict[str, float]] = {}
     for gender, names in (("woman", WOMEN), ("man", MEN)):
         for voice in names:
-            total = 0.0
+            scores: dict[str, float] = {}
             for lang, text in LINES.items():
                 audio = np.asarray(tts.synthesize(text, lang=lang, voice=voice), dtype=np.float32)
                 path = out / f"{voice}-{lang}.wav"
                 sf.write(path, audio, 24_000)
-                total += score(audio, 24_000)
-            ranks[gender].append((total / len(LINES), voice))
-            print(f"{voice}: {total / len(LINES):.3f}", flush=True)
+                scores[lang] = score(audio, 24_000)
+            # Slight English bias — Hindi is already strong for most Mithi voices.
+            overall = 0.45 * scores["hi"] + 0.55 * scores["en"]
+            ranks[gender].append((overall, voice))
+            detail[voice] = {**scores, "overall": overall}
+            print(f"{voice}: hi={scores['hi']:.3f} en={scores['en']:.3f} overall={overall:.3f}", flush=True)
     chosen = {
         "woman": max(ranks["woman"])[1],
         "man": max(ranks["man"])[1],
+        "scores": detail,
+        "default_ship": DEFAULT_CHOSEN,
     }
     (mithi_dir / "voices.json").write_text(json.dumps(chosen, indent=2) + "\n", encoding="utf-8")
     print(f"Chose woman={chosen['woman']}, man={chosen['man']}", flush=True)
+    print(f"Ship defaults woman={DEFAULT_CHOSEN['woman']}, man={DEFAULT_CHOSEN['man']}", flush=True)
 
 
 if __name__ == "__main__":

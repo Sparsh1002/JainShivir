@@ -36,9 +36,11 @@ import { useTeacher } from "./use-teacher";
 import { useVoice } from "./use-voice";
 import { VoiceProblemLine } from "./voice-problem";
 import { VoiceSetupScreen } from "./voice-setup";
+import { VoiceWarmBanner, voiceWarmMessage } from "./voice-warm-banner";
 import { preferSpokenLanguage } from "../_voice/spoken-language";
 import { useVoiceSetup } from "../_voice/use-voice-setup";
 import { mergeSpokenDraft } from "./spoken-draft";
+
 
 type Mode = "ai" | "notes" | "guard";
 // "proof" is the server's own mark on an AI reply. Only marked replies are sent back as context, so nobody can invent one.
@@ -143,6 +145,7 @@ export function Companion({ copy, locale, tag, accountId, name, active, corner, 
   const spokenFlush = useRef(0);
   const spokenPending = useRef("");
   const voiceSetup = useVoiceSetup(active);
+  const warmBanner = voiceWarmMessage(voiceSetup.progress, copy);
   const voice = useVoice(data?.listen ?? false, (text) => {
     spoken.current = true;
     spokenPending.current = text;
@@ -515,11 +518,15 @@ export function Companion({ copy, locale, tag, accountId, name, active, corner, 
   }
   // The teachers speak only when this is tapped.
   const speaker = (id: string, text: string, language: Locale, who: Teacher) => voice.canRead && (
-    <button type="button" className="round-button" aria-label={voice.reading === id ? copy.stopListening : copy.listen} data-preparing={voice.reading === id && voice.preparing || undefined}
-      aria-pressed={voice.reading === id} onClick={() => voice.read(id, text, language, who)}><Icon name={voice.reading === id ? "stop" : "sound"} /></button>
+    <button type="button" className="round-button"
+      aria-label={voice.reading === id ? copy.stopListening : copy.listen}
+      data-preparing={voice.reading === id && voice.preparing || undefined}
+      aria-busy={voice.reading === id && voice.preparing || undefined}
+      aria-pressed={voice.reading === id}
+      onClick={() => voice.read(id, text, language, who)}><Icon name={voice.reading === id ? "stop" : "sound"} /></button>
   );
   const firstMessage = first && <FirstMessage copy={wordsOf(chatMessages[locale], opener).first} who={opener} name={memory?.callName || name} canSpeak={voice.canListen} ai={data ? data.ai : null} speaking={voice.reading === firstId}
-    note={voice.unread === firstId ? copy.noVoice : voice.reading === firstId && voice.preparing ? copy.preparing : ""} speaker={(text) => speaker(firstId, text, locale, opener)} />;
+    note={voice.unread === firstId ? copy.noVoice : ""} speaker={(text) => speaker(firstId, text, locale, opener)} />;
   const presence = presenceOf({
     online, failed: lost, loaded: data !== null,
     listening: voice.listening, understanding: voice.understanding,
@@ -555,6 +562,9 @@ export function Companion({ copy, locale, tag, accountId, name, active, corner, 
         {corner && <><button type="button" className="round-button" aria-label={copy.expand} onClick={onExpand}><Icon name="expand" /></button>
           <button type="button" className="round-button" aria-label={copy.close} onClick={leave}><Icon name="close" /></button></>}
       </header>
+
+      {/* Background pack warm only. Speak wait uses the speaker-button spinner — no status text. */}
+      {warmBanner && !voice.preparing && <VoiceWarmBanner message={warmBanner} fraction={voiceSetup.progress.fraction} />}
 
       {/* Words appear one by one, so the log itself stays silent. The line at its end tells a screen reader what happened. */}
       <div className="companion-log" ref={scroller} role="log" aria-live="off" aria-busy={busy} tabIndex={0} aria-label={copy.name}
@@ -616,7 +626,6 @@ export function Companion({ copy, locale, tag, accountId, name, active, corner, 
                       <footer lang={tag}>
                         {copied === message.id ? <span className="reply-note" role="status">{copy.copied}</span> : voice.unread === message.id ? <span className="reply-note" role="status">{copy.noVoice}</span> : <time className="reply-note">{timeText(message.at)}</time>}
                         {!otherLanguage(message.text) && speaker(message.id, plainReply(message.text), language, writerOf(message))}
-                        {voice.reading === message.id && voice.preparing && <span className="reply-note" aria-hidden="true">{copy.preparing}</span>}
                         {message.mode !== "guard" && <button type="button" className="round-button" aria-label={copied === message.id ? copy.copied : copy.copy} onClick={() => void copyText(message.id, message.text, message.references)}>
                           <Icon name={copied === message.id ? "check" : "copy"} /></button>}
                       </footer>
@@ -643,7 +652,6 @@ export function Companion({ copy, locale, tag, accountId, name, active, corner, 
         <p className="sr-only" role="status" lang={announced?.lang}>
           {voice.understanding ? copy.understanding
             : voice.listening ? copy.listening
-            : voice.preparing ? copy.preparing
             : busy && !answered ? copy.thinking
             : announced?.text}
         </p>

@@ -39,6 +39,10 @@ test("client TTS prefers on-device speak and skips /companion/speech", async () 
         onChunk({ audio: new Float32Array(480), piece: 0, final: true });
       },
     },
+    speak: async (_text, _locale, _speaker, { onChunk }) => {
+      spoke++;
+      onChunk({ audio: new Float32Array(480), piece: 0, final: true });
+    },
     dispose() {},
   });
 

@@ -143,7 +143,14 @@ export function useVoiceSetup(active: boolean): VoiceSetupState {
       setReady(false);
       setBlocking(false);
       setError(null);
-      emitVoiceProgress({ stage: "ready", label: "Opening chat…", detail: "Voice keeps downloading", feature: "all", fraction: 0.5 });
+      // Stay on "downloading" so the in-chat banner explains background warm (do not fake ready).
+      emitVoiceProgress({
+        stage: "downloading",
+        label: "Downloading voice models…",
+        detail: "Chat is open — voice keeps downloading",
+        feature: "all",
+        fraction: Math.max(0.15, getVoiceProgress().fraction || 0.15),
+      });
       void warmVoiceModels().then((ok) => { if (ok) setReady(true); });
     },
   };

@@ -6,6 +6,7 @@ const models = {};
 const BEAM = 1;
 let S = 0, M = 0;
 let vad = null;
+let session = 0;
 
 function put(b) {
   const p = x.tinyasr_alloc(b.length);
@@ -43,7 +44,7 @@ const newSession = (lang) => create((l, err, n) => x.tinyasr_session_new(M, l, x
 
 function stop() {
   if (!S) return;
-  postMessage({ type: "events", ev: JSON.parse(str(x.tinyasr_session_finish(S))) });
+  postMessage({ type: "events", session, ev: JSON.parse(str(x.tinyasr_session_finish(S))) });
   x.tinyasr_session_free(S); S = 0;
 }
 
@@ -65,30 +66,33 @@ onmessage = async (ev) => {
       postMessage({ type: "loaded", file: m.file, ms: performance.now() - t });
     } else if (m.type === "start") {
       stop();
+      session = m.session || session + 1;
       M = models[m.file];
       if (!M) throw new Error("model not loaded: " + m.file);
       S = newSession(m.lang);
-      postMessage({ type: "started", lang: m.lang, file: m.file });
+      postMessage({ type: "started", lang: m.lang, file: m.file, session });
     } else if (m.type === "replay") {
       if (S) { x.tinyasr_session_free(S); S = 0; }
+      session = m.session || session + 1;
       M = models[m.file];
       S = newSession(m.lang);
       const events = [];
       for (const c of m.chunks) events.push(...JSON.parse(str(withPcm(c, (p) => x.tinyasr_session_push(S, p, c.length)))));
-      postMessage({ type: "events", reset: true, ev: events });
+      postMessage({ type: "events", session, reset: true, ev: events });
       if (m.finish) stop();
     } else if (m.type === "audio") {
       if (!S) return;
+      if (m.session != null && m.session !== session) return;
       const events = JSON.parse(str(withPcm(m.x, (p) => x.tinyasr_session_push(S, p, m.x.length))));
       let committed = "", partial = "";
       for (const e of events) {
         if (e.type === "commit") committed += wordsToText(e.words);
         if (e.type === "partial") partial = wordsToText([...(e.open || []), ...(e.tail || [])]);
       }
-      postMessage({ type: "events", ev: events, committed, partial });
+      postMessage({ type: "events", session, ev: events, committed, partial });
     } else if (m.type === "stop") {
       stop();
-      postMessage({ type: "stopped" });
+      postMessage({ type: "stopped", session });
     } else if (m.type === "dispose") {
       stop();
       for (const file of Object.keys(models)) {

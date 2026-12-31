@@ -138,9 +138,13 @@ export function createWebStorageAdapter(): StorageAdapter {
       // OPFS first — durable across Cache eviction and service-worker tidy.
       const fromDisk = await readOpfs(key);
       if (fromDisk) {
-        const mirror = await openCache();
-        if (mirror) {
-          try { await mirror.put(cacheUrl(key), modelResponse(fromDisk.slice(0))); } catch { /* quota */ }
+        // Only rewrite the Cache mirror when missing or the wrong size (avoid copying ~tens of MB every boot).
+        const mirrored = await cacheSize(key);
+        if (mirrored !== fromDisk.byteLength) {
+          const mirror = await openCache();
+          if (mirror) {
+            try { await mirror.put(cacheUrl(key), modelResponse(fromDisk.slice(0))); } catch { /* quota */ }
+          }
         }
         return fromDisk;
       }
@@ -148,8 +152,9 @@ export function createWebStorageAdapter(): StorageAdapter {
       if (fromCache) {
         // Promote Cache hits into OPFS so the next visit is permanent-storage first.
         void writeOpfs(key, fromCache.slice(0));
+        // Already in Cache — no put needed unless we are repairing a legacy bucket (matchAnyCache may have hit legacy).
         const mirror = await openCache();
-        if (mirror) {
+        if (mirror && (await cacheSize(key)) !== fromCache.byteLength) {
           try { await mirror.put(cacheUrl(key), modelResponse(fromCache.slice(0))); } catch { /* quota */ }
         }
         return fromCache;

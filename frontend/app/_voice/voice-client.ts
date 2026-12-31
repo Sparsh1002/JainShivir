@@ -1,12 +1,18 @@
-import { AsrEngine } from "./asr-session";
 import { emitVoiceProgress, getVoiceProgress, subscribeVoiceProgress } from "./progress";
-import { TtsEngine, mithiVoice } from "./tts-session";
+import { AsrEngine } from "./asr-session";
+import { TtsEngine, mithiVoice, type TtsChunk } from "./tts-session";
 
 export type VoiceClient = {
   asrReady: boolean;
   ttsReady: boolean;
   ensureAsr: (signal?: AbortSignal) => Promise<void>;
-  ensureTts: (signal?: AbortSignal) => Promise<void>;
+  ensureTts: (signal?: AbortSignal, opts?: { preferEnglish?: boolean }) => Promise<void>;
+  /** On-device Speak — Mithi only (Hindi-trained voices for Hindi and English). */
+  speak: (text: string, locale: string, speaker: string, opts: {
+    onChunk: (chunk: TtsChunk) => void;
+    signal?: AbortSignal;
+    speed?: number;
+  }) => Promise<void>;
   asr: AsrEngine;
   tts: TtsEngine;
   dispose: () => void;
@@ -32,13 +38,23 @@ function makeClient(): VoiceClient {
       });
       await asrBoot;
     },
-    async ensureTts(signal) {
-      ttsBoot ??= tts.boot(signal).catch((err) => {
+    async ensureTts(signal, opts) {
+      if (tts.ready) return;
+      // Drop a stale resolved boot if the engine was torn down after a crash/timeout.
+      ttsBoot ??= tts.boot(signal, opts).catch((err) => {
         ttsBoot = null;
         emitVoiceProgress({ stage: "error", label: String(err?.message || err), feature: "tts", loaded: 0, total: 1 });
         throw err;
       });
       await ttsBoot;
+      if (!tts.ready) {
+        ttsBoot = null;
+        throw new Error("tts not ready");
+      }
+    },
+    async speak(text, locale, speaker, opts) {
+      if (!tts.ready) throw new Error("TTS not ready");
+      await tts.speak(text, locale, speaker, opts);
     },
     dispose() {
       asr.dispose();

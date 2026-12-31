@@ -304,14 +304,23 @@ export class ModelStore {
     return results;
   }
 
+  /** Ensure ASR assets and return the validated buffers (same objects ensure() loaded — no second OPFS pass). */
   async ensureAsr(language: "en" | "hi" | "both" = "both", signal?: AbortSignal) {
-    await this.ensure({
-      ids: asrAssetIds(language), feature: "asr", label: "Downloading speech recognition…", signal,
+    const ids = asrAssetIds(language);
+    const bufs = await this.ensure({
+      ids, feature: "asr", label: "Downloading speech recognition…", signal,
     });
+    const map = new Map<VoiceAssetId, ArrayBuffer>();
+    ids.forEach((id, i) => map.set(id, bufs[i]!));
+    return map;
   }
 
+  /** Ensure TTS assets and return id → buffer for a single transfer into the Mithi worker. */
   async ensureTts(signal?: AbortSignal) {
-    await this.ensure({ ids: TTS_IDS, feature: "tts", label: "Downloading speech voice…", signal });
+    const bufs = await this.ensure({ ids: TTS_IDS, feature: "tts", label: "Downloading speech voice…", signal });
+    const map = new Map<VoiceAssetId, ArrayBuffer>();
+    TTS_IDS.forEach((id, i) => map.set(id, bufs[i]!));
+    return map;
   }
 
   /** Download ASR + TTS packs together so the first chat open finishes sooner. */

@@ -21,6 +21,7 @@ export function GathaCard({ locale, look, streakCopy, data, waiting, active, onA
 }) {
   const [index, setIndex] = useState(() => Math.floor(Date.parse(shivirToday()) / 86_400_000) % gathas.length);
   const [reading, setReading] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   const [copied, setCopied] = useState(false);
   const [picture, setPicture] = useState<Parameters<typeof VersePicture>[0]["verse"] | null>(null);
   // True only while this card owns the voice, so it never stops the Navkar or another reader.
@@ -53,10 +54,16 @@ export function GathaCard({ locale, look, streakCopy, data, waiting, active, onA
     if (reading) return stopSpeaking();
     stopMusic();
     setReading(true);
+    setPreparing(true);
     mine.current = true;
     stopSpeaking();
     const hush = playTanpura();
-    readAloud([...lines, meaning[locale]].join("\n"), locale, () => { hush(); mine.current = false; setReading(false); });
+    readAloud([...lines, meaning[locale]].join("\n"), locale, () => {
+      hush();
+      mine.current = false;
+      setReading(false);
+      setPreparing(false);
+    }, () => setPreparing(false), setPreparing);
   }
   async function share() {
     const text = `${lines.join("\n")}\n\n${meaning[locale]}\n${from}\n\n${messages[locale].name}`;
@@ -80,7 +87,7 @@ export function GathaCard({ locale, look, streakCopy, data, waiting, active, onA
       </div>
       <div className="gatha-meaning" key={`${id}-meaning`}><p>{meaning[locale]}</p><small>{from}</small></div>
       <div className="form-actions">
-        <button type="button" className="gold" aria-pressed={reading} onClick={listen}><Icon name={reading ? "stop" : "sound"} />{reading ? copy.stop : copy.listen}</button>
+        <button type="button" className="gold" aria-pressed={reading} data-preparing={preparing || undefined} aria-busy={preparing || undefined} onClick={listen}><Icon name={reading ? "stop" : "sound"} />{reading ? copy.stop : copy.listen}</button>
         <button type="button" className="glass-chip" onClick={() => void share()}><Icon name={copied ? "check" : "share"} />{copied ? copy.copied : copy.share}</button>
         <button type="button" className="glass-chip" onClick={() => setPicture({ lines, meaning: meaning[locale], source: from, appName: messages[locale].name })}><Icon name="image" />{copy.picture}</button>
         <button type="button" className="glass-chip" onClick={() => onAsk(ask[locale])}><Icon name="spark" />{copy.ask}</button>

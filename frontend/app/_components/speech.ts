@@ -21,7 +21,9 @@ let live = false;
 let asking: AbortController | null = null;
 let context: AudioContext | null = null;
 let endStream: (() => void) | null = null;
-let liveSource: AudioBufferSourceNode | null = null;
+let liveSources = new Set<AudioBufferSourceNode>();
+/** Cap how far ahead of the playhead we schedule so Stop stays responsive. */
+const LOOK_AHEAD = 0.85;
 // True when live TTS is available (on-device Mithi or server) for anything that is not a fixed Navkar clip.
 export function setLiveVoice(on: boolean) {
   live = on;
@@ -60,8 +62,10 @@ export function stopSpeaking() {
   player?.pause();
   endStream?.();
   endStream = null;
-  try { liveSource?.stop(); } catch { /* already ended */ }
-  liveSource = null;
+  for (const node of liveSources) {
+    try { node.stop(); } catch { /* already ended */ }
+  }
+  liveSources.clear();
   if (canSpeak()) window.speechSynthesis.cancel();
   done?.();
 }
@@ -172,15 +176,19 @@ export function setClientTts(on: boolean) {
 
 function schedulePcm(ctx: AudioContext, pcm: Float32Array, when: number) {
   const buffer = ctx.createBuffer(1, pcm.length, 24_000);
-  buffer.copyToChannel(new Float32Array(pcm), 0);
+  // copyToChannel needs a Float32Array backed by ArrayBuffer (not SharedArrayBuffer).
+  const channel = pcm.buffer instanceof ArrayBuffer && pcm.byteOffset === 0 && pcm.byteLength === pcm.buffer.byteLength
+    ? pcm as Float32Array<ArrayBuffer>
+    : new Float32Array(pcm);
+  buffer.copyToChannel(channel, 0);
   const startAt = Math.max(when, ctx.currentTime + 0.003);
   const node = ctx.createBufferSource();
   node.buffer = buffer;
   node.connect(ctx.destination);
-  liveSource = node;
+  liveSources.add(node);
   const ended = new Promise<void>((resolve) => {
     node.onended = () => {
-      if (liveSource === node) liveSource = null;
+      liveSources.delete(node);
       resolve();
     };
   });
@@ -188,30 +196,57 @@ function schedulePcm(ctx: AudioContext, pcm: Float32Array, when: number) {
   return { when: startAt + buffer.duration, ended };
 }
 
+async function waitLookAhead(ctx: AudioContext, when: number, signal: AbortSignal) {
+  const behind = when - ctx.currentTime - LOOK_AHEAD;
+  if (behind <= 0 || signal.aborted) return;
+  await new Promise<void>((resolve) => {
+    const timer = window.setTimeout(resolve, behind * 1_000);
+    signal.addEventListener("abort", () => { window.clearTimeout(timer); resolve(); }, { once: true });
+  });
+}
+
 async function playClientLive(parts: string[], speech: Speech, voice: string, mine: number) {
   // Unlock + open the audio graph during the same tap so the first sample can start immediately.
   unlockSpeech();
   const stop = asking = new AbortController();
   let heard = false;
+  let started = false;
+  const noteStart = () => {
+    if (started || mine !== run) return;
+    started = true;
+    speech.onStart?.();
+  };
   try {
-    const [{ getVoiceClient, canUseClientVoice }, { readSpeechCache, writeSpeechCache }] = await Promise.all([
+    const [
+      { getVoiceClient, canUseClientVoice },
+      { readSpeechCache, writeSpeechCache },
+      { voiceMarkEnd, voiceMarkStart },
+    ] = await Promise.all([
       import("../_voice/voice-client"),
       import("../_voice/speech-audio-cache"),
+      import("../_voice/voice-metrics"),
     ]);
     if (!canUseClientVoice()) throw new Error("no client voice");
     const client = getVoiceClient();
-    // Finish any incomplete download before speaking; fall through if it still is not ready.
+    // Spinner until first audio (Mithi only — Hindi-trained voices for en + hi).
+    speech.onWait?.(true);
+    // TTS-only boot — do not force a full ASR warm on Speak.
     if (!client.ttsReady) {
-      const { warmVoiceModels } = await import("../_voice/warm-voice");
-      await warmVoiceModels(stop.signal);
-      await client.ensureTts(stop.signal);
+      const preferEnglish = speech.locale.toLowerCase().startsWith("en") || speech.locale.toLowerCase().startsWith("hinglish");
+      await client.ensureTts(stop.signal, { preferEnglish });
     }
     if (!client.ttsReady) throw new Error("tts not ready");
     if (mine !== run) return;
     const ctx = context ?? new AudioContext({ sampleRate: 24_000 });
     context = ctx;
-    if (ctx.state !== "running") await ctx.resume().catch(() => undefined);
-    speech.onStart?.();
+    if (ctx.state !== "running") {
+      // iOS can leave resume() pending forever if it is not tied to a fresh gesture.
+      await Promise.race([
+        ctx.resume().catch(() => undefined),
+        new Promise((resolve) => window.setTimeout(resolve, 1_000)),
+      ]);
+    }
+    if (ctx.state !== "running") throw new Error("audio context blocked");
 
     // One synth call per paragraph (not per sentence): Mithi pipelines clauses inside the worker.
     const pieces = clientSpeakPieces(parts);
@@ -219,16 +254,25 @@ async function playClientLive(parts: string[], speech: Speech, voice: string, mi
     // Tiny lead so the first buffer is not late; cache hits play almost at once.
     let when = ctx.currentTime + 0.008;
     let lastEnd = Promise.resolve();
+    voiceMarkStart("tts-ttfa");
+    const leave = () => {
+      // Clear spinner only when this Speak is still the active one.
+      if (mine === run) speech.onWait?.(false);
+    };
 
     for (let i = 0; i < pieces.length; i++) {
-      if (mine !== run || stop.signal.aborted) return;
+      if (mine !== run || stop.signal.aborted) return leave();
       const part = pieces[i]!;
       const cacheId = { text: part, locale: speech.locale, voice, speed: rate };
       const cached = readSpeechCache(cacheId);
       if (cached) {
         for (const chunk of cached) {
-          if (mine !== run || stop.signal.aborted) return;
+          if (mine !== run || stop.signal.aborted) return leave();
+          await waitLookAhead(ctx, when, stop.signal);
+          if (mine !== run || stop.signal.aborted) return leave();
           heard = true;
+          if (!started) voiceMarkEnd("tts-ttfa");
+          noteStart();
           const scheduled = schedulePcm(ctx, chunk, when);
           when = scheduled.when;
           lastEnd = scheduled.ended;
@@ -240,13 +284,14 @@ async function playClientLive(parts: string[], speech: Speech, voice: string, mi
         let notify: (() => void) | null = null;
         const wait = () => new Promise<void>((resolve) => { if (queue.length || done) resolve(); else notify = resolve; });
         let speakFailed: unknown = null;
-        const speak = client.tts.speak(part, speech.locale, voice, {
+        const speak = client.speak(part, speech.locale, voice, {
           signal: stop.signal,
           speed: rate,
           onChunk: ({ audio }) => {
-            const copy = audio.slice();
-            queue.push(copy);
-            collected.push(copy);
+            if (!audio.length) return;
+            // Keep one view for playback + cache; Web Audio copyToChannel does not detach the buffer.
+            queue.push(audio);
+            collected.push(audio);
             notify?.();
             notify = null;
           },
@@ -266,7 +311,11 @@ async function playClientLive(parts: string[], speech: Speech, voice: string, mi
           if (speakFailed) throw speakFailed;
           const chunk = queue.shift();
           if (!chunk) { if (done) break; continue; }
+          await waitLookAhead(ctx, when, stop.signal);
+          if (mine !== run || stop.signal.aborted) break;
           heard = true;
+          if (!started) voiceMarkEnd("tts-ttfa");
+          noteStart();
           const scheduled = schedulePcm(ctx, chunk, when);
           when = scheduled.when;
           lastEnd = scheduled.ended;
@@ -274,7 +323,7 @@ async function playClientLive(parts: string[], speech: Speech, voice: string, mi
         await speak;
         if (speakFailed) throw speakFailed;
         // Only cache finished utterances — aborted / partial synths stay out.
-        if (mine === run && !stop.signal.aborted) writeSpeechCache(cacheId, collected);
+        if (mine === run && !stop.signal.aborted) writeSpeechCache(cacheId, collected.map((c) => c.slice()));
       }
       // Tiny natural breath only between paragraphs — not after every sentence.
       if (i + 1 < pieces.length) when += (speech.gap ?? 45) / 1_000;
@@ -282,10 +331,12 @@ async function playClientLive(parts: string[], speech: Speech, voice: string, mi
     await lastEnd;
     if (mine === run) stopSpeaking();
   } catch {
+    // Do not clear the *new* Speak's spinner when an older request fails.
     if (mine !== run) return;
+    speech.onWait?.(false);
     // If some audio already played, do not restart the whole answer from the server.
     if (heard) {
-      if (mine === run) stopSpeaking();
+      stopSpeaking();
       return;
     }
     playServerLive(parts, speech, voice, mine);

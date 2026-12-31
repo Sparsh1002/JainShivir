@@ -65,9 +65,10 @@
 .nav-wait .bone-line { width: 2.4rem; height: 0.55rem; }
 .nav-wait-icon { border-radius: 999px; }
 
-/* Saving, sending, and joining: three small dots under the label. The button keeps its size. */
+/* Saving, sending, and joining: three small dots under the label. The button keeps its size.
+   Speak wait uses the edge ring in forms.css (`data-preparing`) — skip those. */
 button[aria-busy="true"] { position: relative; }
-button[aria-busy="true"]::after { position: absolute; inset: auto 0 0.3rem; width: 1.6rem; height: 0.3rem; margin-inline: auto; background: radial-gradient(circle closest-side, currentcolor 90%, transparent) 0 0 / 33.3% 100%; transform: none; animation: busy 900ms ease-in-out infinite alternate; content: ""; }
+button[aria-busy="true"]:not([data-preparing])::after { position: absolute; inset: auto 0 0.3rem; width: 1.6rem; height: 0.3rem; margin-inline: auto; background: radial-gradient(circle closest-side, currentcolor 90%, transparent) 0 0 / 33.3% 100%; transform: none; animation: busy 900ms ease-in-out infinite alternate; content: ""; }
 @keyframes busy { from { opacity: 0.25; } }
 
 /* The app itself, before it has started. The script in the page head sets data-returning for someone who was signed in last time. */

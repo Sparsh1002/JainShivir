@@ -35,8 +35,10 @@ createServer((request, response) => {
   const headers = {
     "Content-Type": types[extname(file)] ?? "application/octet-stream", "Accept-Ranges": "bytes",
     "Cache-Control": path.startsWith("/_next/static/") ? "public, max-age=31536000, immutable" : "no-cache",
-    // COOP only in local preview — full COEP breaks YouTube embeds; production can opt in.
+    // Match Next export: credentialless COEP enables SharedArrayBuffer for threaded voice WASM.
+    // (require-corp would break YouTube embeds; credentialless is the production choice.)
     "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Embedder-Policy": "credentialless",
   };
   // Sound and video ask for a part of the file.
   const range = found && /^bytes=(\d+)-(\d*)$/.exec(request.headers.range ?? "");
