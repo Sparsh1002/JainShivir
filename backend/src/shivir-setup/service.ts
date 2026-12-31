@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
+import { managesShivir } from "../platform-access.js";
 import { transaction } from "../transaction.js";
 
 export type TapDraft = { nameEn: string; nameHi: string; position: number | null };
@@ -16,9 +17,7 @@ export type Contact = { name: string; phone: string };
 export const setupLimits = { groups: 20, tapTypes: 20 };
 
 // The same people who may edit the Shivir's details.
-const edits = `(EXISTS (SELECT 1 FROM platform_super_admins WHERE account_id = $1)
-  OR EXISTS (SELECT 1 FROM memberships WHERE shivir_id = s.id AND account_id = $1 AND role = 'shivir_admin'))`;
-const organizes = "EXISTS (SELECT 1 FROM memberships WHERE shivir_id = s.id AND account_id = $1 AND role = 'organizer')";
+const edits = managesShivir("$1", "s.id");
 // Also true for an entry that was chosen once and then cleared, because the history still names it.
 const used = `(EXISTS (SELECT 1 FROM tap_marks WHERE shivir_id = $1 AND status = t.code)
   OR EXISTS (SELECT 1 FROM tap_changes WHERE shivir_id = $1 AND t.code IN (status, previous_status)))`;
@@ -98,7 +97,7 @@ export function createShivirSetup(database: Pool) {
 
     // All of them or none. A null group takes the children out of theirs.
     assign(accountId: string, shivirId: string, groupId: string | null, childIds: string[]) {
-      return change(accountId, shivirId, organizes, async (client) => {
+      return change(accountId, shivirId, edits, async (client) => {
         if (groupId) found((await client.query("SELECT 1 FROM child_groups WHERE shivir_id = $1 AND id = $2", [shivirId, groupId])).rowCount);
         const { rowCount } = await client.query("UPDATE children SET group_id = $3 WHERE shivir_id = $1 AND id = ANY($2::uuid[])", [shivirId, childIds, groupId]);
         if (rowCount !== new Set(childIds.map((id) => id.toLowerCase())).size) throw new Refused("not_found");

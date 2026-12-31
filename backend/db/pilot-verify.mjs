@@ -83,7 +83,7 @@ test("pilot journey: demo login, child registration, interrupted save, and paren
 
         const staff = await signIn("organizer@example.test", "Sample Organizer");
         const { data: { shivirs: [shivir] } } = await request("/shivirs", { cookie: staff, status: 200 });
-        assert.deepEqual(shivir.roles, ["organizer"]);
+        assert.deepEqual(shivir.roles, ["shivir_admin"]);
         const shivirPath = `/shivirs/${shivir.id}`;
         const registration = { requestId: randomUUID(), displayName: "Pilot Sample Child", parentPhone: "+1 202 555 0122", parentPhoneConfirmed: true };
         const { data: { child } } = await request(`${shivirPath}/children`, {

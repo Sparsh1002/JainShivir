@@ -9,8 +9,7 @@ const en = {
   search: "Search",
   results: "Registered children",
   empty: "No children found.",
-  edit: "Edit name",
-  save: "Save name",
+  edit: "Edit details",
   cancel: "Cancel",
   previous: "Previous",
   next: "Next",
@@ -23,7 +22,7 @@ const en = {
   sameName: "A child with the same name is already registered here. Check the roster before adding another child.",
   confirm: "Register a different child with this name",
   added: "Child registered.",
-  updated: "Name updated.",
+  updated: "Details saved.",
 };
 
 export type RegistrationMessages = typeof en;
@@ -39,8 +38,7 @@ export const registrationMessages: Record<Locale, RegistrationMessages> = {
     search: "खोजें",
     results: "पंजीकृत बच्चे",
     empty: "कोई बच्चा नहीं मिला।",
-    edit: "नाम बदलें",
-    save: "नाम सहेजें",
+    edit: "जानकारी बदलें",
     cancel: "रद्द करें",
     previous: "पिछला",
     next: "अगला",
@@ -53,7 +51,7 @@ export const registrationMessages: Record<Locale, RegistrationMessages> = {
     sameName: "इस शिविर में इसी नाम का बच्चा पहले से है। दूसरा बच्चा जोड़ने से पहले सूची देखें।",
     confirm: "इसी नाम के दूसरे बच्चे का पंजीकरण करें",
     added: "बच्चे का पंजीकरण हो गया।",
-    updated: "नाम बदल दिया गया।",
+    updated: "जानकारी सहेज ली गई।",
   },
   hinglish: {
     heading: "Bachchon ka registration",
@@ -64,8 +62,7 @@ export const registrationMessages: Record<Locale, RegistrationMessages> = {
     search: "Khojein",
     results: "Registered bachche",
     empty: "Koi bachcha nahi mila.",
-    edit: "Naam badlein",
-    save: "Naam save karein",
+    edit: "Details badlein",
     cancel: "Cancel karein",
     previous: "Pichhla",
     next: "Agla",
@@ -78,6 +75,6 @@ export const registrationMessages: Record<Locale, RegistrationMessages> = {
     sameName: "Is Shivir mein isi naam ka bachcha pehle se hai. Doosra bachcha add karne se pehle list dekhein.",
     confirm: "Isi naam ke doosre bachche ko register karein",
     added: "Bachcha register ho gaya.",
-    updated: "Naam badal diya gaya.",
+    updated: "Details save ho gayi.",
   },
 };

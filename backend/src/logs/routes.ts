@@ -1,11 +1,12 @@
 import type { FastifyPluginAsync } from "fastify";
+import type { Redis } from "ioredis";
 import { sessionCookieName } from "../auth/routes.js";
 import type { AuthService } from "../auth/service.js";
 import { limitAccounts, perMinute } from "../limits.js";
 import { readBatch } from "./events.js";
 import { noteProblem, type Logs } from "./service.js";
 
-type Options = { auth: AuthService; logs: Logs; webOrigins: string[] };
+type Options = { auth: AuthService; logs: Logs; webOrigins: string[]; redis?: Redis };
 
 const readJson = (body: unknown) => {
   if (typeof body !== "string") return body;
@@ -13,14 +14,14 @@ const readJson = (body: unknown) => {
 };
 
 // The app reports its use and its errors here, also before sign-in. The answer comes before anything is stored.
-export const logRoutes: FastifyPluginAsync<Options> = async (app, { auth, logs, webOrigins }) => {
+export const logRoutes: FastifyPluginAsync<Options> = async (app, { auth, logs, webOrigins, redis }) => {
   app.decorateRequest("viewer", null);
   app.addHook("onRequest", async (request, reply) => {
     reply.header("Cache-Control", "no-store");
     if (!webOrigins.includes(request.headers.origin ?? "")) return reply.code(403).send({ error: "forbidden" });
     request.setDecorator("viewer", await auth.getSession(request.cookies[sessionCookieName(auth.mode)]));
   });
-  await limitAccounts(app);
+  await limitAccounts(app, { redis });
 
   app.setErrorHandler((error: { statusCode?: number }, request, reply) => {
     noteProblem(request, error);

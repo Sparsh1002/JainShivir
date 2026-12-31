@@ -26,7 +26,8 @@ async function serve(schema) {
     webOrigins: [origin], auth: createAuthService(pool, async () => {}), childAccess: createChildAccess(pool),
     modules: {
       shivirAdmin: createShivirAdmin(pool), library: createLibrary(pool), quizzes: createQuizzes(pool),
-      live: createLive(pool, (error) => process.send({ error: String(error) })),
+      // Rehearsal may exceed the production room cap (500). Pass an explicit limit for this run only.
+      live: createLive(pool, (error) => process.send({ error: String(error) }), Number(process.env.LOAD_PLAYERS || 5_500)),
     },
   });
   await app.listen({ host: "127.0.0.1", port: 0, backlog: 4_096 });
@@ -63,9 +64,9 @@ async function rehearse(count, answerWindow) {
       [people.map(({ token }) => createHash("sha256").update(token).digest("hex")), people.map(({ id }) => id)]);
       await client.query("ANALYZE");
       const [host, ...guests] = people;
-      await client.query("INSERT INTO memberships (shivir_id, account_id, role) VALUES ('10000000-0000-4000-8000-000000000001', $1, 'live_host')", [host.id]);
+      await client.query("INSERT INTO platform_quiz_admins (account_id) VALUES ($1)", [host.id]);
 
-      server = fork(fileURLToPath(import.meta.url), { env: { ...process.env, LOAD_SCHEMA: schema } });
+      server = fork(fileURLToPath(import.meta.url), { env: { ...process.env, LOAD_SCHEMA: schema, LOAD_PLAYERS: String(count + 50) } });
       let memoryMb;
       const port = await new Promise((resolve, reject) => {
         server.on("message", (message) => {

@@ -37,14 +37,16 @@ export function warmVoiceModels(signal?: AbortSignal): Promise<boolean> {
         }
       }
       const client = getVoiceClient();
+      // Prefetch English phoneme pack — bilingual Speak (en + hi) stays hot after warm.
+      const ttsOpts = { preferEnglish: true };
       try {
-        await Promise.all([client.ensureAsr(signal), client.ensureTts(signal)]);
+        await Promise.all([client.ensureAsr(signal), client.ensureTts(signal, ttsOpts)]);
       } catch {
         // Boot failed (often a corrupt file) — wipe ready flag, re-fetch from network, retry once.
         clearVoiceReadyFlag();
         await store.ensureAll(signal, true);
         if (signal?.aborted) return false;
-        await Promise.all([client.ensureAsr(signal), client.ensureTts(signal)]);
+        await Promise.all([client.ensureAsr(signal), client.ensureTts(signal, ttsOpts)]);
       }
       if (signal?.aborted) return false;
       if (client.asrReady && client.ttsReady) {

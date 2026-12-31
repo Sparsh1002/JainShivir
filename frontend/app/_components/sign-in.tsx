@@ -56,6 +56,10 @@ type Session = "loading" | "disabled" | "unavailable" | {
   user: { id: string; displayName: string } | null;
   mode?: "email";
   canManageStaff?: boolean;
+  quizAdmin?: boolean;
+  libraryAdmin?: boolean;
+  centralAdmin?: boolean;
+  superAdmin?: boolean;
   phoneEnabled?: boolean;
   phoneLinked?: boolean;
   demoOtp?: string;
@@ -448,7 +452,10 @@ export function SignIn({
     <div className="signed-in" inert={ended} data-ended={ended || undefined}>
       <SectionGuard text={guard}><Suspense fallback={<AppSkeleton label={copy.loading} locale={locale} shown />}>
         <Workspace copy={copy} phoneCopy={phoneCopy} registration={registration} staffAccess={staffAccess}
-          attendance={attendance} tap={tap} locale={locale} roleCopy={roleCopy} user={user} canManageStaff={Boolean(session.canManageStaff)}
+          attendance={attendance} tap={tap} locale={locale} roleCopy={roleCopy} user={user}
+          canManageStaff={Boolean(session.canManageStaff)}
+          quizAdmin={Boolean(session.quizAdmin)} libraryAdmin={Boolean(session.libraryAdmin)}
+          centralAdmin={Boolean(session.centralAdmin)} superAdmin={Boolean(session.superAdmin)}
           localDemo={localDemo} demoOtp={demoOtp} phoneEnabled={Boolean(phoneEnabled)} phoneLinked={Boolean(session.phoneLinked)}
           arrived={arrived} ended={ended} onLeave={leaveAccount} key={user.id} />
       </Suspense></SectionGuard>

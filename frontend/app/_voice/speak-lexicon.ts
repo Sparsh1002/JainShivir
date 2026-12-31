@@ -92,12 +92,42 @@ const ORDERED = Object.entries(RAW).sort((a, b) => b[0].length - a[0].length);
 
 export type SpeakLexiconMode = "auto" | "en" | "hi";
 
+const ENGLISH_HINT = /\b(the|and|what|is|are|please|about|with|for|this|that|how|why|when|where|who|can|will|should|have|has|was|were|not|your|our|from|into|today|daily|life|explain|practice|because|which|their|there|these|those|would|could|does|did|been|being|also|only|very|more|most|some|any|each|every|before|after|under|over|again|here|now|just|like|make|made|know|think|want|need|read|write|learn|teach|hello|thanks|thank|please)\b/i;
+const ROMAN_HINDI_HINT = /\b(hai|hain|kya|kyun|kyon|aur|mein|me[in]?|kaa?|kii?|ko|se|nahin?|bahut|aap|hum|tum|yeh|woh|ji|samajh|bata(?:ye|o)|karo|kariye|chahiye|liye|wali|wala|mat|accha|achha|theek|shukriya|namaste|pranam)\b/i;
+
+/**
+ * Pick Mithi G2P + lexicon path from UI locale and the actual text script.
+ * Devanagari → Hindi. Clear English Latin → English. Roman Hindi Latin → Hindi
+ * (Devanagari lexicon). Hinglish UI defaults to English until script says otherwise.
+ */
+export function resolveSpeakLang(locale: string, text = ""): "en" | "hi" {
+  const sample = text.slice(0, 600);
+  const indic = (sample.match(/[\u0900-\u097F]/g) || []).length;
+  const latin = (sample.match(/[A-Za-z]/g) || []).length;
+  const tag = locale.toLowerCase();
+  const hinglishUi = tag.startsWith("hinglish") || tag === "hi-latn";
+  if (indic >= 3 && indic >= latin * 0.6) return "hi";
+  if (latin >= 6 && latin > indic * 1.2) {
+    const english = ENGLISH_HINT.test(sample);
+    const romanHi = ROMAN_HINDI_HINT.test(sample);
+    if (english && !romanHi) return "en";
+    // Roman Hindi under Hindi UI → Devanagari lexicon; Hinglish UI stays on English G2P.
+    if (romanHi && !english && !hinglishUi) return "hi";
+    if (english || hinglishUi) return "en";
+    if (romanHi) return "hi";
+  }
+  if (tag.startsWith("en")) return "en";
+  // Hinglish UI is mostly Roman — English path + syllable lexicon for Jain terms.
+  if (hinglishUi) return "en";
+  return "hi";
+}
+
 /** Apply lexicon for the TTS language path. Pure and cheap; safe on every Speak. */
 export function prepareSpeakText(text: string, locale: string, mode: SpeakLexiconMode = "auto"): string {
   if (!text) return text;
   const path: "en" | "hi" = mode === "en" || mode === "hi"
     ? mode
-    : locale.toLowerCase().startsWith("en") ? "en" : "hi";
+    : resolveSpeakLang(locale, text);
   let out = text;
   for (const [key, entry] of ORDERED) {
     const re = new RegExp(`\\b${escapeRe(key)}\\b`, "gi");

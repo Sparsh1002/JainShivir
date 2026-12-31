@@ -29,7 +29,7 @@ async function prepare() {
     en: { title: "Live demo: play now", description: "Runs by itself with sample players. Join, and it starts 20 seconds later." },
     hinglish: { title: "Live demo: abhi khelein", description: "Sample khiladiyon ke saath apne aap chalta hai. Judein, 20 second mein shuru hoga." },
   };
-  await pool.query("INSERT INTO memberships (shivir_id, account_id, role) VALUES ($1, $2, 'live_host') ON CONFLICT DO NOTHING", [shivir, autoHost]);
+  await pool.query("INSERT INTO platform_quiz_admins (account_id) VALUES ($1) ON CONFLICT DO NOTHING", [autoHost]);
   await pool.query(`
     INSERT INTO quizzes (id, shivir_id, mode, title, description, audience, status, opens_at, seconds_per_question, elimination, join_code, language, translations, created_by)
     VALUES ($1, $2, 'live', 'लाइव डेमो: अभी खेलें', 'नमूना खिलाड़ियों के साथ अपने आप चलता है। जुड़ें, 20 सेकंड में शुरू होगा।', 'everyone', 'published', now() - interval '1 hour', 15, 'wrong', 'DEMA22', 'hi', $3, $4)

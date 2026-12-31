@@ -34,9 +34,11 @@ function downsampleTo16k(input: Float32Array, fromRate: number) {
 
 /** Keep ~2.4 s of audio for language-switch replay (TinyASR is one language per session). */
 const RING_SAMPLES = 16_000 * 2.4;
-/** Run LID about every 1.2 s of speech. */
-const LID_EVERY = 19_200;
-const LID_MARGIN = 0.1;
+/** First LID after ~0.6 s so English/Hindi packs lock sooner. */
+const LID_FIRST = 9_600;
+/** Later LID about every 1.0 s of speech. */
+const LID_EVERY = 16_000;
+const LID_MARGIN = 0.08;
 
 function listenWithAsr(asr: AsrEngine, { language, onText, onLevel, onUnderstanding, onEnd, onError }: Listener): Listening {
   const left = new AbortController();
@@ -62,6 +64,7 @@ function listenWithAsr(asr: AsrEngine, { language, onText, onLevel, onUnderstand
   let listenSession = 0;
   let lidBusy = false;
   let sinceLid = 0;
+  let lidChecks = 0;
   const ring: Float32Array[] = [];
   let ringSamples = 0;
   let ringStart = 0;
@@ -159,11 +162,19 @@ function listenWithAsr(asr: AsrEngine, { language, onText, onLevel, onUnderstand
   function switchLanguage(next: SpokenLanguage) {
     if (next === detected || closed || left.signal.aborted) return;
     detected = next;
-    // Seal open words before the pack flip so earlier English/Hindi is not rewritten.
-    if (asrState.partial.trim()) {
-      asrState.committed = `${asrState.committed} ${asrState.partial}`.replace(/\s+/g, " ").trim();
-      asrState.partial = "";
-      publish();
+    // Never seal wrong-pack open words into committed — they poison the draft.
+    asrState.partial = "";
+    publish();
+    const chunks = ring.slice(ringStart).map((c) => c.slice());
+    const early = asrState.committed.trim();
+    const earlyWords = early ? early.split(/\s+/).length : 0;
+    // Early flips: replay the ring in the correct pack. Later flips keep committed text.
+    if (earlyWords <= 4) {
+      listenSession = asr.replay(next, chunks, (msg) => {
+        if (closed || left.signal.aborted) return;
+        onAsr(msg);
+      });
+      return;
     }
     listenSession = asr.start(next, (msg) => {
       if (closed || left.signal.aborted) return;
@@ -181,7 +192,8 @@ function listenWithAsr(asr: AsrEngine, { language, onText, onLevel, onUnderstand
       const fromScript = scriptSuggestsLanguage(`${asrState.committed} ${asrState.partial}`);
       if (fromScript && fromScript !== detected) {
         const favor = fromScript === "en" ? scores.en - scores.hi : scores.hi - scores.en;
-        if (favor > -0.05) next = fromScript;
+        // Script mismatch with near-tie LID → trust the live caption script.
+        if (favor > -0.08) next = fromScript;
       }
       if (next !== detected) switchLanguage(next);
     }).catch(() => { lidBusy = false; });
@@ -191,9 +203,12 @@ function listenWithAsr(asr: AsrEngine, { language, onText, onLevel, onUnderstand
     if (captureClosed || closed || left.signal.aborted) return;
     pushRing(forAsr);
     sinceLid += forAsr.length;
-    if (sinceLid >= LID_EVERY && !lidBusy) {
+    const need = lidChecks === 0 ? LID_FIRST : LID_EVERY;
+    if (sinceLid >= need && !lidBusy) {
       sinceLid = 0;
-      const joined = new Float32Array(Math.min(ringSamples, LID_EVERY));
+      lidChecks += 1;
+      const window = Math.min(ringSamples, Math.max(need, LID_EVERY));
+      const joined = new Float32Array(window);
       let off = joined.length;
       for (let i = ring.length - 1; i >= ringStart && off > 0; i--) {
         const c = ring[i]!;

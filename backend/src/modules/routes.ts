@@ -1,3 +1,4 @@
+import { getCities, isStateCode } from "@vishivish18/india-states-cities";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import type { SessionUser } from "../auth/service.js";
 import { calendarDateSchema, isCalendarDate } from "../calendar-date.js";
@@ -5,7 +6,7 @@ import { dashboardRoutes } from "../dashboard/routes.js";
 import type { Dashboard } from "../dashboard/service.js";
 import { shivirParams, uuidSchema, type ShivirParams } from "../children/params.js";
 import { perMinute } from "../limits.js";
-import { rememberShivir, type Audit } from "../audit/service.js";
+import { auditActionCodes, auditAreas, auditOutcomes, auditPageSizes, rememberShivir, skipRecord, type Audit, type AuditQuery } from "../audit/service.js";
 import { isCover, maxCoverBytes } from "./covers.js";
 import { fileType, maxVideoBytes, youtubeId, type DocumentDetails, type Library } from "./library.js";
 import type { Live, LiveAction } from "./live.js";
@@ -38,15 +39,19 @@ export function cleanText(value: string, multiline = false) {
   return cleaned && !/[\u0000-\u0009\u000b-\u001f\u007f]/u.test(cleaned) ? cleaned : null;
 }
 
-const detailsBody = body({
+const detailsFields = {
   name: text(120), place: nullable(text(120)), startsOn: nullable(calendarDateSchema), endsOn: nullable(calendarDateSchema),
-});
+  state: nullable({ type: "string", pattern: "^[A-Z]{2}$" }), city: nullable(text(100)),
+};
 function readDetails(input: ShivirDetails): ShivirDetails | null {
   const name = cleanText(input.name);
   const place = input.place && cleanText(input.place);
   const datesValid = [input.startsOn, input.endsOn].every((date) => date === null || isCalendarDate(date))
     && (!input.endsOn || Boolean(input.startsOn && input.endsOn >= input.startsOn));
-  return name && datesValid ? { ...input, name, place: place || null } : null;
+  const { state = null, city = null } = input;
+  // A city of that state, or neither.
+  const locationValid = state === null || city === null ? state === city : isStateCode(state) && getCities(state).includes(city);
+  return name && datesValid && locationValid ? { ...input, name, place: place || null } : null;
 }
 
 const dateTime = { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d{1,3})?)?(Z|[+-]\\d{2}:\\d{2})$" };
@@ -158,14 +163,17 @@ export const moduleRoutes: FastifyPluginAsync<Modules> = async (app, { shivirAdm
   if (dashboard) app.register(dashboardRoutes, { dashboard });
   // Shivir lifecycle
   app.get("/admin/shivir-details", (request) => shivirAdmin.list(accountId(request)));
-  app.post<{ Body: ShivirDetails }>("/admin/shivir-details", { bodyLimit: 2048, schema: { body: detailsBody } }, async (request, reply) => {
-    const details = readDetails(request.body);
+  app.post<{ Body: ShivirDetails & { managerId?: string } }>("/admin/shivir-details", {
+    bodyLimit: 2048, schema: { body: body({ ...detailsFields, managerId: uuidSchema }, ["state", "city", "managerId"]) },
+  }, async (request, reply) => {
+    const { managerId, ...input } = request.body;
+    const details = readDetails(input);
     if (!details) return reply.code(400).send({ error: "invalid_details" });
-    const id = await shivirAdmin.create(accountId(request), details);
-    return id ? reply.code(201).send({ id }) : reply.code(404).send({ error: "not_found" });
+    const created = await shivirAdmin.create(accountId(request), details, managerId);
+    return "id" in created ? reply.code(201).send(created) : reply.code(created.error === "not_found" ? 404 : 400).send(created);
   });
   app.patch<{ Params: ShivirParams; Body: ShivirDetails }>("/admin/shivir-details/:shivirId", {
-    bodyLimit: 2048, schema: { params: shivirParams, body: detailsBody },
+    bodyLimit: 2048, schema: { params: shivirParams, body: body(detailsFields, ["state", "city"]) },
   }, async (request, reply) => {
     const details = readDetails(request.body);
     if (!details) return reply.code(400).send({ error: "invalid_details" });
@@ -481,11 +489,31 @@ export const moduleRoutes: FastifyPluginAsync<Modules> = async (app, { shivirAdm
   });
 
   // Activity log
-  if (audit) app.get<{ Querystring: { before?: string; shivirId?: string } }>("/admin/activity", {
-    schema: { querystring: { type: "object", properties: { before: { type: "string", pattern: "^[0-9]{1,18}$" }, shivirId: uuidSchema } } },
+  if (audit) app.get<{ Querystring: AuditQuery }>("/admin/activity", {
+    config: perMinute(120),
+    schema: {
+      querystring: {
+        type: "object",
+        properties: {
+          page: { type: "integer", minimum: 1, maximum: 1_000_000, default: 1 },
+          pageSize: { type: "integer", enum: auditPageSizes, default: 25 },
+          q: { type: "string", maxLength: 100 },
+          area: { enum: auditAreas },
+          action: { enum: auditActionCodes },
+          outcome: { enum: auditOutcomes },
+          from: calendarDateSchema,
+          to: calendarDateSchema,
+          until: { type: "string", pattern: "^[0-9]{1,18}$" },
+        },
+      },
+    },
   }, async (request, reply) => {
+    const { q, from, to } = request.query;
+    if (q?.includes("\0") || [from, to].some((day) => day !== undefined && !isCalendarDate(day)) || (from && to && from > to)) {
+      return reply.code(400).send({ error: "bad_request" });
+    }
     await audit.flush();
-    return await audit.list(accountId(request), request.query.before ?? null, request.query.shivirId ?? null) ?? reply.code(404).send({ error: "not_found" });
+    return await audit.list(accountId(request), request.query) ?? reply.code(404).send({ error: "not_found" });
   });
 
   // Reminders
@@ -496,13 +524,13 @@ export const moduleRoutes: FastifyPluginAsync<Modules> = async (app, { shivirAdm
       schema: { body: body({ endpoint: text(2048), p256dh: text(200), auth: text(100), locale: { enum: ["en", "hi", "hinglish"] } }) },
     }, async (request, reply) => {
       if (!isPushEndpoint(request.body.endpoint)) return reply.code(400).send({ error: "invalid_endpoint" });
-      await reminders.subscribe(accountId(request), request.body);
+      if (!await reminders.subscribe(accountId(request), request.body)) skipRecord(request);
       return reply.code(204).send();
     });
     app.post<{ Body: { endpoint: string } }>("/reminders/unsubscribe", {
       bodyLimit: 4096, schema: { body: body({ endpoint: text(2048) }) },
     }, async (request, reply) => {
-      await reminders.unsubscribe(accountId(request), request.body.endpoint);
+      if (!await reminders.unsubscribe(accountId(request), request.body.endpoint)) skipRecord(request);
       return reply.code(204).send();
     });
   }

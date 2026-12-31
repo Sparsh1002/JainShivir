@@ -39,6 +39,14 @@ export function useResource<T>(path: string, active = true, owner = "") {
   return { data: current?.data ?? null, failed: trouble !== null, trouble, reload };
 }
 
+// Loads again when another part of the page has changed the same data. The old data stays on screen meanwhile.
+export function useReloadOn(revision: number, ...reloads: (() => void)[]) {
+  const [seen, setSeen] = useState(revision);
+  if (seen === revision) return;
+  setSeen(revision);
+  for (const reload of reloads) reload();
+}
+
 // For lists that change by themselves. Loads again every minute, and when the person comes back to the app.
 export function useFresh<T>(path: string, accountId: string | undefined) {
   const resource = useResource<T>(path, Boolean(accountId), accountId);

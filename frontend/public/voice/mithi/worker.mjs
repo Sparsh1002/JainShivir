@@ -244,11 +244,18 @@ import mithi_tts.web as W; W.init("/model/indic_encoder")`);
         }
         await exclusive(async () => {
           if (warmCancel) return;
-          const warm = (await process("नमस्ते", "hi", 400))[0];
+          const warmHi = (await process("नमस्ते", "hi", 400))[0];
           if (warmCancel) return;
-          await engine.synthPiece(warm, "hi", "malini", {});
+          await engine.synthPiece(warmHi, "hi", "malini", {});
           if (warmCancel) return;
-          await engine.synthPiece(warm, "hi", "satvik", {});
+          await engine.synthPiece(warmHi, "hi", "satvik", {});
+          // Prefetch English G2P path so first English Speak is not cold.
+          if (opts.preferEnglish && !warmCancel) {
+            try {
+              const warmEn = (await process("Jai Jinendra", "en", 400))[0];
+              if (!warmCancel) await engine.synthPiece(warmEn, "en", "malini", {});
+            } catch { /* English warm is best-effort */ }
+          }
           mark("warm-up done");
           post({ type: "warmed" });
         });

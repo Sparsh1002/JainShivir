@@ -10,6 +10,7 @@ import { childRoutes } from "./children/routes.js";
 import type { Modules } from "./modules/routes.js";
 import { recordRequests } from "./audit/service.js";
 import type { Feedback } from "./feedback/service.js";
+import type { Redis } from "ioredis";
 import { limitFloods } from "./limits.js";
 import { logRoutes } from "./logs/routes.js";
 import { describeError } from "./logs/scrub.js";
@@ -31,6 +32,9 @@ type AppOptions = {
   logger?: boolean;
   trustedProxies?: string[];
   checkDatabase?: () => Promise<void>;
+  /** Optional Redis ping for /ready detail; Postgres readiness still decides 200 vs 503. */
+  checkRedis?: () => Promise<void>;
+  redis?: Redis;
   auth?: AuthService;
   childAccess?: ChildAccess;
   parentLinks?: ParentLinks;
@@ -51,7 +55,7 @@ type AppOptions = {
 };
 
 export function buildApp({
-  webOrigins, logger = false, trustedProxies, checkDatabase, auth, childAccess, parentLinks, staffAccess, attendance, tap, modules, profiles, practice, companion, speech, ear, programme, rosterExport, setup, feedback, logs,
+  webOrigins, logger = false, trustedProxies, checkDatabase, checkRedis, redis, auth, childAccess, parentLinks, staffAccess, attendance, tap, modules, profiles, practice, companion, speech, ear, programme, rosterExport, setup, feedback, logs,
 }: AppOptions) {
   const app = Fastify({
     trustProxy: trustedProxies?.length ? trustedProxies : false,
@@ -76,15 +80,15 @@ export function buildApp({
     reply.headers({ "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer", "X-Request-Id": request.id });
   });
   if (logs) recordProblems(app, logs);
-  limitFloods(app);
+  limitFloods(app, { redis });
   if (modules?.audit) recordRequests(app, modules.audit);
   app.register(cors, { origin: webOrigins, credentials: true, methods: ["GET", "HEAD", "POST", "PATCH"], exposedHeaders: ["X-Request-Id"] });
   if (auth) {
     app.register(cookie, { hook: "onRequest" });
-    app.register(authRoutes, { prefix: "/auth", auth, webOrigins, staffAccess, audited: Boolean(modules?.audit) });
-    if (logs) app.register(logRoutes, { auth, logs, webOrigins });
+    app.register(authRoutes, { prefix: "/auth", auth, webOrigins, staffAccess, audited: Boolean(modules?.audit), redis });
+    if (logs) app.register(logRoutes, { auth, logs, webOrigins, redis });
     if (childAccess) app.register(childRoutes, {
-      auth, access: childAccess, webOrigins, parentLinks, staffAccess, attendance, tap, modules, profiles, practice, companion, speech, ear, programme, rosterExport, setup, feedback,
+      auth, access: childAccess, webOrigins, parentLinks, staffAccess, attendance, tap, modules, profiles, practice, companion, speech, ear, programme, rosterExport, setup, feedback, redis,
     });
   }
 
@@ -109,7 +113,17 @@ export function buildApp({
     try {
       if (checkDatabase) {
         await checkDatabase();
-        return { status: "ready" };
+        let redisOk: boolean | undefined;
+        if (checkRedis) {
+          try {
+            await checkRedis();
+            redisOk = true;
+          } catch {
+            // Postgres is up; Redis is degraded. Rate limits fail open until it returns; OTP still has Postgres quotas.
+            redisOk = false;
+          }
+        }
+        return { status: "ready", ...(redisOk !== undefined && { redis: redisOk ? "up" : "down" }) };
       }
     } catch {
       // Do not include database connection details in the response.

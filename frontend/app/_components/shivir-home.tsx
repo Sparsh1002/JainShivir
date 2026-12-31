@@ -17,6 +17,9 @@ import type { ShivirAccess } from "./workspace-access";
 const day = 86_400_000;
 const indianToday = () => Date.parse(new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10));
 
+// Older Shivirs often have the city in the venue already.
+export const venue = ({ place, city }: Pick<ShivirAccess, "place" | "city">) => place && city && !place.toLowerCase().includes(city.toLowerCase()) ? `${place}, ${city}` : place || city;
+
 // The first thing on the Shivir page for everyone: which Shivir, when, where, and its programme. Organizer tools follow below it. Notices are only in the bell.
 export function ShivirHome({ locale, shivirs, loading, roleCopy, programme, onRetry }: {
   locale: Locale; shivirs: ShivirAccess[] | null; loading: string | null; roleCopy: WorkspaceRoleMessages; programme: ReactNode; onRetry: () => void;
@@ -45,7 +48,7 @@ export function ShivirHome({ locale, shivirs, loading, roleCopy, programme, onRe
               <li key={shivir.id} className="shivir-card">
                 {now && <span className="shivir-state" data-on={now.on}>{now.label}</span>}
                 <h2>{shivir.name}</h2>
-                {shivir.place && <p><Icon name="pin" />{shivir.place}</p>}
+                {venue(shivir) && <p><Icon name="pin" />{venue(shivir)}</p>}
                 <p><Icon name="calendar" />{shivir.startsOn ? dayRange(shivir.startsOn, shivir.endsOn ?? shivir.startsOn, locale) : text.noDates}</p>
                 <ul className="role-chips" aria-label={roleCopy.label}>{shivir.roles.map((role) => <li key={role}>{roleCopy.roles[role]}</li>)}</ul>
               </li>

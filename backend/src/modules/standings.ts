@@ -1,4 +1,7 @@
+import { createHash } from "node:crypto";
+import type { Redis } from "ioredis";
 import type { Pool } from "pg";
+import { redisGet, redisSetEx } from "../redis.js";
 import { csvCell } from "../spreadsheet.js";
 import { eligible, lastAttempt, revealed, shownRank } from "./quizzes.js";
 
@@ -66,27 +69,40 @@ export function shortName(name: string) {
 const defaultCacheSeconds = 30;
 const mostCached = 200;
 
-export function createStandings(database: Pool, cacheSeconds = defaultCacheSeconds) {
-  // Totals are the same for everyone who can see the same quizzes, so one short-lived copy serves them all.
+export function createStandings(database: Pool, cacheSeconds = defaultCacheSeconds, redis?: Redis) {
+  // In-process singleflight + short sticky cache; Redis shares totals across API processes.
   const cache = new Map<string, { until: number; totals: Promise<Total[]> }>();
 
   function totalsFor(quizIds: string[], period: BoardQuery["period"]) {
     const now = Date.now();
-    const key = `${period} ${quizIds.join()}`;
-    const kept = cache.get(key);
+    const localKey = `${period} ${quizIds.join()}`;
+    const kept = cache.get(localKey);
     if (kept && kept.until > now) return kept.totals;
     for (const [old, { until }] of cache) if (until <= now || cache.size >= mostCached) cache.delete(old);
-    const totals = database.query<Total>(`
-      WITH finals AS (${finals})
-      SELECT f.account_id AS id, sum(f.score)::int AS points, count(*)::int AS quizzes, sum(f.correct)::int AS correct, sum(f.answered)::int AS answered, sum(f.ms)::float8 AS ms,
-        sum((SELECT count(*) FROM quiz_questions WHERE quiz_id = f.quiz_id))::int AS questions
-      FROM finals f WHERE f.quiz_id = ANY($1::uuid[])
-        AND ($2 = 'all' OR f.ended_at >= date_trunc($2, now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata')
-      GROUP BY f.account_id
-    `, [quizIds, period]).then(({ rows }) => rows);
+
+    const redisKey = `lb:${period}:${createHash("sha256").update(quizIds.join(",")).digest("hex").slice(0, 32)}`;
+    const totals = (async () => {
+      if (redis && cacheSeconds > 0) {
+        const hit = await redisGet(redis, redisKey);
+        if (hit) {
+          try { return JSON.parse(hit) as Total[]; } catch { /* treat as miss */ }
+        }
+      }
+      const { rows } = await database.query<Total>(`
+        WITH finals AS (${finals})
+        SELECT f.account_id AS id, sum(f.score)::int AS points, count(*)::int AS quizzes, sum(f.correct)::int AS correct, sum(f.answered)::int AS answered, sum(f.ms)::float8 AS ms,
+          sum((SELECT count(*) FROM quiz_questions WHERE quiz_id = f.quiz_id))::int AS questions
+        FROM finals f WHERE f.quiz_id = ANY($1::uuid[])
+          AND ($2 = 'all' OR f.ended_at >= date_trunc($2, now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata')
+        GROUP BY f.account_id
+      `, [quizIds, period]);
+      await redisSetEx(redis, redisKey, cacheSeconds, JSON.stringify(rows));
+      return rows;
+    })();
+
     // A failed query must not be remembered.
-    totals.catch(() => cache.delete(key));
-    if (cacheSeconds > 0) cache.set(key, { until: now + cacheSeconds * 1_000, totals });
+    totals.catch(() => cache.delete(localKey));
+    if (cacheSeconds > 0) cache.set(localKey, { until: now + cacheSeconds * 1_000, totals });
     return totals;
   }
 

@@ -29,7 +29,9 @@ test("migrations preserve older registrations, seed retries, and Shivir membersh
       assert.equal(previousChildren.length, 1);
       assert.ok((await migrate(client, schema)).length > 0);
       const { rows: migratedChildren } = await client.query("SELECT * FROM children ORDER BY id");
-      assert.deepEqual(migratedChildren, previousChildren.map((row) => ({ ...row, registration_request_id: null, group_id: null, birth_date: null })));
+      assert.deepEqual(migratedChildren, previousChildren.map((row) => ({
+        ...row, registration_request_id: null, group_id: null, birth_date: null, guardian_name: null, gender: null, school_class: null, state_code: null, city: null,
+      })));
       assert.deepEqual(await migrate(client, schema), []);
 
       await seed(client, schema);

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { draftIssue, emptyDraft, feedbackCategories, keepDraft, messageLength, parseDraft, readDraft } from "../app/_components/feedback-draft.ts";
+import { experienceMessages } from "../app/_i18n/experience-messages.ts";
 import { feedbackMessages } from "../app/_i18n/feedback-messages.ts";
 
 const [me, other] = ["20000000-0000-4000-8000-000000000001", "20000000-0000-4000-8000-000000000002"];
@@ -17,6 +18,15 @@ test("the app offers what the server accepts, in every language", async () => {
   const shape = (value) => typeof value === "string" ? (value.match(/\{\w+\}/g) ?? []).toSorted() : Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, shape(inner)]));
   for (const locale of ["hi", "hinglish"]) assert.deepEqual(shape(feedbackMessages[locale]), shape(feedbackMessages.en), locale);
   for (const text of Object.values(feedbackMessages)) for (const words of Object.values(text.categories)) assert.ok(server.includes(`"${words}"`), `${words} is called differently in the export`);
+});
+
+test("every screen a message can come from has a name in the list", async () => {
+  const events = await readFile(new URL("../../backend/src/logs/events.ts", import.meta.url), "utf8");
+  const screens = [...JSON.parse(/pages = (\[.*?\])/.exec(events)[1]), "activity", "feedback"];
+  for (const locale of Object.keys(feedbackMessages)) {
+    const names = { ...experienceMessages[locale].nav, ...feedbackMessages[locale].list.screens };
+    for (const screen of screens) assert.ok(names[screen], `${locale} ${screen}`);
+  }
 });
 
 test("a message is counted like on the server", () => {

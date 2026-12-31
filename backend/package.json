@@ -23,7 +23,7 @@
     "db:auth:verify": "node --env-file-if-exists=.env --test db/auth-verify.mjs",
     "db:attendance:verify": "node --env-file-if-exists=.env --test db/attendance-verify.mjs",
     "db:pilot:verify": "node --env-file-if-exists=.env --test db/pilot-verify.mjs",
-    "db:integration:verify": "node --env-file-if-exists=.env --test --test-concurrency=1 db/verify.mjs db/migrations-verify.mjs db/auth-verify.mjs db/attendance-verify.mjs db/parent-history-verify.mjs db/parent-access-verify.mjs db/pilot-verify.mjs db/onboarding-verify.mjs db/phone-signin-verify.mjs db/signup-profile-verify.mjs db/modules-verify.mjs db/profile-verify.mjs db/companion-verify.mjs db/programme-verify.mjs db/shivir-setup-verify.mjs db/logs-verify.mjs db/dashboard-verify.mjs db/feedback-verify.mjs"
+    "db:integration:verify": "node --env-file-if-exists=.env --test --test-concurrency=1 db/verify.mjs db/migrations-verify.mjs db/auth-verify.mjs db/attendance-verify.mjs db/parent-history-verify.mjs db/parent-access-verify.mjs db/child-details-verify.mjs db/pilot-verify.mjs db/onboarding-verify.mjs db/phone-signin-verify.mjs db/signup-profile-verify.mjs db/modules-verify.mjs db/profile-verify.mjs db/companion-verify.mjs db/programme-verify.mjs db/shivir-setup-verify.mjs db/logs-verify.mjs db/dashboard-verify.mjs db/feedback-verify.mjs db/users-verify.mjs"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",
@@ -31,6 +31,7 @@
     "@fastify/rate-limit": "^11.3.1",
     "@vishivish18/india-states-cities": "0.2.0",
     "fastify": "^5.0.0",
+    "ioredis": "^5.11.1",
     "libphonenumber-js": "1.12",
     "node-pg-migrate": "^8.0.4",
     "nodemailer": "^10.6.5",

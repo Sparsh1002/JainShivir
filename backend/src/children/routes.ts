@@ -1,10 +1,10 @@
 import type { FastifyPluginAsync } from "fastify";
+import type { Redis } from "ioredis";
 import { attendanceRoutes } from "../attendance/routes.js";
 import type { Attendance } from "../attendance/service.js";
 import { sessionCookieName } from "../auth/routes.js";
 import type { AuthService, SessionUser } from "../auth/service.js";
 import { normalizeMobile } from "../auth/phone.js";
-import { calendarDateSchema, isCalendarDate } from "../calendar-date.js";
 import { companionRoutes } from "../companion/routes.js";
 import type { Companion } from "../companion/service.js";
 import type { Ear } from "../companion/listen.js";
@@ -30,6 +30,8 @@ import type { StaffAccess } from "../staff-roles/service.js";
 import { tapRoutes } from "../tap/routes.js";
 import type { Tap } from "../tap/service.js";
 import type { ChildAccess } from "./access.js";
+import { childDetailRoutes } from "./detail-routes.js";
+import { readDetails } from "./details.js";
 import { childParams, childPath, groupFilterSchema, registrationPath, shivirParams, uuidSchema, type ChildParams, type ShivirParams } from "./params.js";
 
 type Options = {
@@ -50,20 +52,13 @@ type Options = {
   rosterExport?: RosterExport;
   setup?: ShivirSetup;
   feedback?: Feedback;
+  redis?: Redis;
 };
-type RegistrationBody = { displayName: string; requestId: string; allowSameName?: boolean; parentPhone: string; parentPhoneConfirmed: true; birthDate?: string };
+type RegistrationBody = { requestId: string; allowSameName?: boolean; parentPhone: string; parentPhoneConfirmed: true; [detail: string]: unknown };
 
-const displayNameField = { type: "string", minLength: 1, maxLength: 120 };
 const parentPhoneField = { type: "string", minLength: 1, maxLength: 32 };
 
-function cleanDisplayName(value: string) {
-  const name = value.normalize("NFC").trim().replace(/\s+/gu, " ");
-  return name && !Array.from(name).some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127) ? name : null;
-}
-// Up to today in India.
-const isPastDate = (value: string) => isCalendarDate(value) && value >= "1900-01-01" && value <= new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
-
-export const childRoutes: FastifyPluginAsync<Options> = async (app, { auth, access, webOrigins, parentLinks, staffAccess, attendance, tap, modules, profiles, practice, companion, speech, ear, programme, rosterExport, setup, feedback }) => {
+export const childRoutes: FastifyPluginAsync<Options> = async (app, { auth, access, webOrigins, parentLinks, staffAccess, attendance, tap, modules, profiles, practice, companion, speech, ear, programme, rosterExport, setup, feedback, redis }) => {
   app.decorateRequest("viewer", null);
   const sessionCookie = sessionCookieName(auth.mode);
 
@@ -78,7 +73,7 @@ export const childRoutes: FastifyPluginAsync<Options> = async (app, { auth, acce
     request.setDecorator("viewer", viewer);
   });
   // Runs after the hook above, because route limits are added to each route.
-  await limitAccounts(app);
+  await limitAccounts(app, { redis });
 
   app.setErrorHandler((error, request, reply) => {
     noteProblem(request, error);
@@ -106,6 +101,7 @@ export const childRoutes: FastifyPluginAsync<Options> = async (app, { auth, acce
   if (rosterExport) app.register(rosterExportRoutes, { rosterExport });
   if (setup) app.register(shivirSetupRoutes, { setup });
   if (feedback) app.register(feedbackRoutes, { feedback });
+  app.register(childDetailRoutes, { access });
 
   app.get<{ Params: ShivirParams; Querystring: { search?: string; offset?: number; group?: string; check?: boolean } }>(registrationPath, {
     schema: {
@@ -136,15 +132,13 @@ export const childRoutes: FastifyPluginAsync<Options> = async (app, { auth, acce
   });
 
   app.post<{ Params: ShivirParams; Body: RegistrationBody }>(registrationPath, {
-    bodyLimit: 1024,
+    bodyLimit: 2048,
     preValidation: async (request, reply) => {
       // An own answer, because this is the one thing a person can put right.
       if (request.body?.parentPhone === undefined || request.body.parentPhone === "") {
         return reply.code(400).send({ error: "parent_phone_required" });
       }
-      if (typeof request.body.displayName !== "string"
-        || typeof request.body.parentPhone !== "string" || request.body.parentPhoneConfirmed !== true
-        || (request.body.birthDate !== undefined && typeof request.body.birthDate !== "string")
+      if (typeof request.body.parentPhone !== "string" || request.body.parentPhoneConfirmed !== true
         || (request.body.allowSameName !== undefined && typeof request.body.allowSameName !== "boolean")) {
         return reply.code(400).send({ error: "bad_request" });
       }
@@ -155,22 +149,22 @@ export const childRoutes: FastifyPluginAsync<Options> = async (app, { auth, acce
         type: "object",
         required: ["displayName", "requestId", "parentPhone", "parentPhoneConfirmed"],
         properties: {
-          displayName: displayNameField, requestId: uuidSchema, allowSameName: { type: "boolean" },
-          parentPhone: parentPhoneField, parentPhoneConfirmed: { const: true }, birthDate: calendarDateSchema,
+          requestId: uuidSchema, allowSameName: { type: "boolean" }, parentPhone: parentPhoneField, parentPhoneConfirmed: { const: true },
         },
       },
     },
   }, async (request, reply) => {
-    const displayName = cleanDisplayName(request.body.displayName);
+    const { requestId, allowSameName, parentPhone: typedPhone, parentPhoneConfirmed: _confirmed, ...rest } = request.body;
+    const input = readDetails(rest);
+    if ("error" in input) return reply.code(400).send(input);
+    const { displayName, ...details } = input.details;
     if (!displayName) return reply.code(400).send({ error: "bad_request" });
-    const parentPhone = normalizeMobile(request.body.parentPhone);
+    const parentPhone = normalizeMobile(typedPhone);
     if (!parentPhone) return reply.code(400).send({ error: "invalid_parent_phone" });
-    const { birthDate = null } = request.body;
-    if (birthDate !== null && !isPastDate(birthDate)) return reply.code(400).send({ error: "invalid_birth_date" });
     const result = await access.registerChild(
       request.getDecorator<SessionUser>("viewer").id,
       request.params.shivirId,
-      { displayName, requestId: request.body.requestId, allowSameName: request.body.allowSameName === true, parentPhone, birthDate },
+      { ...details, displayName, requestId, allowSameName: allowSameName === true, parentPhone },
     );
     if (result.status === "already_registered") return reply.code(409).send({ error: "already_registered", child: result.child });
     if ("child" in result) return reply.code(result.status === "created" ? 201 : 200).send({ child: result.child });
@@ -218,26 +212,13 @@ export const childRoutes: FastifyPluginAsync<Options> = async (app, { auth, acce
     return removed ? reply.code(204).send() : reply.code(404).send({ error: "not_found" });
   });
 
-  app.patch<{ Params: ChildParams; Body: { displayName: string } }>(childPath, {
-    bodyLimit: 1024,
-    preValidation: async (request, reply) => {
-      if (typeof request.body?.displayName !== "string") return reply.code(400).send({ error: "bad_request" });
-    },
-    schema: {
-      params: childParams,
-      body: {
-        type: "object",
-        required: ["displayName"],
-        properties: { displayName: displayNameField },
-      },
-    },
-  }, async (request, reply) => {
-    const displayName = cleanDisplayName(request.body.displayName);
-    if (!displayName) return reply.code(400).send({ error: "bad_request" });
+  app.patch<{ Params: ChildParams }>(childPath, { bodyLimit: 2048, schema: { params: childParams } }, async (request, reply) => {
+    const input = readDetails(request.body);
+    if ("error" in input) return reply.code(400).send(input);
 
     const accountId = request.getDecorator<SessionUser>("viewer").id;
     const { shivirId, childId } = request.params;
-    const result = await access.updateChildName(accountId, shivirId, childId, displayName);
+    const result = await access.updateChild("staff", accountId, shivirId, childId, input.details);
     if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
     if (result.status === "already_registered") return reply.code(409).send({ error: "already_registered", child: result.child });
     return { child: result.child };

@@ -1,30 +1,33 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
+import { accountMessages } from "../_i18n/account-messages";
+import { childMessages } from "../_i18n/child-messages";
 import { guardianPhoneMessages } from "../_i18n/guardian-phone";
 import type { Locale } from "../_i18n/messages";
 import { phoneMessages } from "../_i18n/phone-messages";
 import type { RegistrationMessages } from "../_i18n/registration-messages";
-import { Avatar } from "./avatar";
-import { firstBirthDate } from "./birth-date";
-import { DateField } from "./date-field";
+import { ChildEditor, ChildFields, CropStep, DetailProblem, problemOf } from "./child-details";
+import { ageText, classText, cleanName, detailsOf, emptyChild, type ChildDetails, type ChildDraft } from "./child-draft";
+import { ChildFace, usePhotoDraft } from "./child-photo";
 import { indiaDay } from "./dates";
 import { Icon } from "./icon";
 import { emptyPhoneDraft, normalizeSignInPhone, phoneDraftAfterInput, showPhone, type PhoneDraft } from "./phone-number";
 import { PhoneNumberFields } from "./phone-number-fields";
 import { fill, send, type Sent } from "./resource";
+import { Sheet } from "./sheet";
 import { Unsaved } from "./trouble";
+import { useSheetPlace } from "./use-sheet-place";
 
 type Copy = RegistrationMessages;
-export type Child = {
-  id: string; displayName: string; groupId?: string | null; parentPhone?: string | null; parentSignedIn?: boolean;
+export type Child = ChildDetails & {
+  id: string; photo?: string | null; groupId?: string | null; parentPhone?: string | null; parentSignedIn?: boolean;
   // People who still see this child through a code from before, and whether someone said that it is not their child.
   oldParents?: string[]; refused?: boolean;
 };
 export type ErrorKey = "invalid" | "unavailable" | "forbidden" | "sessionEnded";
 type Answer = { child?: Child; error?: string };
 
-export const cleanName = (value: string) => value.normalize("NFC").trim().replace(/\s+/gu, " ");
 export function errorOf(status: number): ErrorKey {
   if (status === 400) return "invalid";
   if (status === 401) return "sessionEnded";
@@ -40,37 +43,49 @@ export function RegistrationForm({ path, copy, locale, onSaved, onMatch }: {
   path: string; copy: Copy; locale: Locale; onSaved: (child: Child) => void; onMatch: (name: string) => void;
 }) {
   const labels = guardianPhoneMessages[locale];
-  const [name, setName] = useState("");
+  const text = childMessages[locale];
+  const [draft, setDraft] = useState(emptyChild);
+  const photo = usePhotoDraft({ path, version: null });
   const [phone, setPhone] = useState(emptyPhoneDraft);
   const [confirmed, setConfirmed] = useState(false);
-  const [birthDate, setBirthDate] = useState("");
   const [working, setWorking] = useState(false);
-  const [problem, setProblem] = useState<ErrorKey | "sameName" | "phone" | "birth" | null>(null);
+  const [problem, setProblem] = useState<Parameters<typeof DetailProblem>[0]["problem"] | "sameName" | "phone" | null>(null);
   // The same name with the same number is already here. Only a birth date can tell a second child apart.
   const [existing, setExisting] = useState<Child | null>(null);
+  const [photoLost, setPhotoLost] = useState(false);
   const pending = useRef<{ key: string; id: string } | null>(null);
+  useSheetPlace(photo.opened !== null, photo.close);
 
+  // Another name or number is another question about who is already here. The other details leave the answer as it is.
   function changed() {
     setProblem(null);
     setExisting(null);
-    setBirthDate("");
+    setPhotoLost(false);
+  }
+  function change(part: Partial<ChildDraft>) {
+    setDraft({ ...draft, ...part });
+    if ("displayName" in part) changed();
+    else if (problem !== "sameName") setProblem(null);
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (working) return;
-    const displayName = cleanName(name);
+    const displayName = cleanName(draft.displayName);
     const parentPhone = normalizeSignInPhone(phone);
-    if (!displayName) return setProblem("invalid");
+    if (!displayName) return setProblem("name");
     if (!parentPhone || !confirmed) return setProblem("phone");
 
     const allowSameName = problem === "sameName" || Boolean(existing);
-    const key = JSON.stringify([displayName, parentPhone, birthDate]);
+    const details = detailsOf(draft);
+    const key = JSON.stringify([details, parentPhone]);
     if (pending.current?.key !== key) pending.current = { key, id: crypto.randomUUID() };
     setWorking(true);
     const result = await send<Answer>(path, {
-      displayName, requestId: pending.current.id, parentPhone, parentPhoneConfirmed: true, allowSameName, ...(birthDate && { birthDate }),
+      ...details, requestId: pending.current.id, parentPhone, parentPhoneConfirmed: true, allowSameName,
     });
+    // The photo belongs to a child, so it follows once the child is there.
+    const photoSaved = !result.ok || !result.data?.child || await photo.save(`${path}/${result.data.child.id}`) === true;
     setWorking(false);
     const there = alreadyThere(result);
     if (there) {
@@ -82,40 +97,42 @@ export function RegistrationForm({ path, copy, locale, onSaved, onMatch }: {
       onMatch(displayName);
     } else if (result.ok && result.data?.child) {
       pending.current = null;
-      setName("");
+      setDraft(emptyChild);
+      photo.reset();
       setPhone(emptyPhoneDraft);
       setConfirmed(false);
       changed();
+      setPhotoLost(!photoSaved);
       onSaved(result.data.child);
     } else {
       const reason = result.data?.error;
-      setProblem(reason === "parent_phone_required" || reason === "invalid_parent_phone" ? "phone" : reason === "invalid_birth_date" ? "birth" : errorOf(result.status));
+      setProblem(reason === "parent_phone_required" || reason === "invalid_parent_phone" ? "phone" : problemOf(result.status, reason, text));
     }
   }
 
   return (
-    <form className="staff-form" onSubmit={(event) => void submit(event)}>
-      <div className="form-field">
-        <label htmlFor="register-child-name">{copy.name}</label>
-        <input id="register-child-name" enterKeyHint="next" autoCapitalize="words" autoComplete="off" maxLength={120} required value={name} disabled={working}
-          onChange={(event) => { setName(event.target.value); changed(); }} />
-      </div>
-      <ParentNumber id="register-parent" locale={locale} phone={phone} confirmed={confirmed} working={working} error={problem === "phone"}
-        onPhone={(value) => { setPhone(value); setConfirmed(false); changed(); }} onConfirmed={setConfirmed} />
-      {existing && (
-        <div className="same-child">
-          <p role="alert"><Icon name="info" /><span>{fill(labels.already, { name: existing.displayName })}</span></p>
-          <p>{labels.twin}</p>
-          <DateField id="register-birth-date" label={labels.birth} locale={locale} birth="child" required min={firstBirthDate} max={indiaDay()} value={birthDate} disabled={working}
-            onChange={(value) => { setBirthDate(value); setProblem(null); }} />
-        </div>
+    <>
+      <form className="staff-form child-form" onSubmit={(event) => void submit(event)}>
+        <ChildFields id="register-child" draft={draft} photo={photo} locale={locale} working={working} birthNeeded={Boolean(existing)} onChange={change}>
+          <ParentNumber id="register-parent" locale={locale} phone={phone} confirmed={confirmed} working={working} error={problem === "phone"}
+            onPhone={(value) => { setPhone(value); setConfirmed(false); changed(); }} onConfirmed={setConfirmed} />
+        </ChildFields>
+        {existing && (
+          <div className="same-child">
+            <p role="alert"><Icon name="info" /><span>{fill(labels.already, { name: existing.displayName })}</span></p>
+            {!draft.birthDate && <p>{labels.twin}</p>}
+          </div>
+        )}
+        {problem === "sameName" ? <p role="alert">{copy.sameName}</p> : problem && problem !== "phone" && <DetailProblem problem={problem} locale={locale} />}
+        {photoLost && <p role="alert">{text.photoLater}</p>}
+        <button type="submit" aria-busy={working} disabled={working || (Boolean(draft.state) && !draft.city)}>
+          {working ? copy.saving : problem === "sameName" || existing ? copy.confirm : copy.add}
+        </button>
+      </form>
+      {photo.opened && (
+        <Sheet title={accountMessages[locale].photo.crop} close={accountMessages[locale].close} onClose={photo.close}><CropStep photo={photo} locale={locale} /></Sheet>
       )}
-      {problem === "sameName" ? <p role="alert">{copy.sameName}</p> : problem === "birth" ? <p role="alert">{labels.birthInvalid}</p>
-        : problem && problem !== "phone" && <Problem error={problem} copy={copy} />}
-      <button type="submit" aria-busy={working} disabled={working}>
-        {working ? copy.saving : problem === "sameName" || existing ? copy.confirm : copy.add}
-      </button>
-    </form>
+    </>
   );
 }
 
@@ -123,7 +140,9 @@ export function RosterChild({ path, child, group, copy, locale, onSaved }: {
   path: string; child: Child; group?: string; copy: Copy; locale: Locale; onSaved: (name: string, what: "updated" | "phone") => void;
 }) {
   const labels = guardianPhoneMessages[locale];
-  const [open, setOpen] = useState<"name" | "phone" | null>(null);
+  const text = childMessages[locale];
+  const facts = [child.birthDate && ageText(child.birthDate, indiaDay(), text), child.schoolClass && classText(child.schoolClass, text), child.guardianName].filter(Boolean);
+  const [open, setOpen] = useState<"details" | "phone" | null>(null);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<ErrorKey | null>(null);
   const close = () => setOpen(null);
@@ -141,22 +160,23 @@ export function RosterChild({ path, child, group, copy, locale, onSaved }: {
 
   return (
     <li>
-      <div className="person"><Avatar name={child.displayName} /><div>
+      <div className="person"><ChildFace name={child.displayName} path={path} version={child.photo} /><div>
         <p>{child.displayName}</p>
+        {facts.length > 0 && <small className="child-facts">{facts.join(" · ")}</small>}
         {child.parentPhone ? (
           <small className="parent-number"><bdi>{showPhone(child.parentPhone)}</bdi> <span>{child.parentSignedIn ? labels.signedIn : labels.notYet}</span></small>
         ) : <small className="needs-check"><Icon name="info" />{labels.missing}</small>}
         {child.refused && <small className="needs-check"><Icon name="info" />{labels.refused}</small>}
         {group && <span className="card-badge group-name">{group}</span>}
       </div></div>
-      {open === null ? (
+      {open !== "phone" ? (
         <div className="roster-actions form-actions">
           <button type="button" className={child.parentPhone && !child.refused ? "secondary" : undefined} aria-label={`${child.parentPhone ? labels.edit : labels.add}: ${child.displayName}`}
             onClick={() => setOpen("phone")}><Icon name="phone" />{child.parentPhone ? labels.edit : labels.add}</button>
-          <button type="button" className="secondary" aria-label={`${copy.edit}: ${child.displayName}`} onClick={() => setOpen("name")}>{copy.edit}</button>
+          <button type="button" className="secondary" aria-label={`${copy.edit}: ${child.displayName}`} onClick={() => setOpen("details")}>{copy.edit}</button>
         </div>
-      ) : open === "name" ? <NameEditor path={path} child={child} copy={copy} locale={locale} onSaved={(name) => onSaved(name, "updated")} onClose={close} />
-        : <NumberEditor path={path} child={child} copy={copy} locale={locale} onSaved={() => onSaved(child.displayName, "phone")} onClose={close} />}
+      ) : <NumberEditor path={path} child={child} copy={copy} locale={locale} onSaved={() => onSaved(child.displayName, "phone")} onClose={close} />}
+      {open === "details" && <ChildEditor child={child} childPath={path} savePath={path} locale={locale} onSaved={(name) => { close(); onSaved(name, "updated"); }} onClose={close} />}
       {old.length > 0 && (
         <div className="old-links">
           <small>{fill(labels.old, { names: old.join(", ") })}</small>
@@ -165,43 +185,6 @@ export function RosterChild({ path, child, group, copy, locale, onSaved }: {
       )}
       {error && <Problem error={error} copy={copy} />}
     </li>
-  );
-}
-
-function NameEditor({ path, child, copy, locale, onSaved, onClose }: { path: string; child: Child; copy: Copy; locale: Locale; onSaved: (name: string) => void; onClose: () => void }) {
-  const [draft, setDraft] = useState(child.displayName);
-  const [working, setWorking] = useState(false);
-  const [problem, setProblem] = useState<ErrorKey | { already: string } | null>(null);
-  const id = `child-name-${child.id}`;
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const displayName = cleanName(draft);
-    if (working) return;
-    if (!displayName) return setProblem("invalid");
-    setWorking(true);
-    setProblem(null);
-    const result = await send<Answer>(path, { displayName }, "PATCH");
-    setWorking(false);
-    const there = alreadyThere(result);
-    if (there) setProblem({ already: there.displayName });
-    else if (result.ok) onSaved(result.data?.child?.displayName ?? displayName);
-    else setProblem(errorOf(result.status));
-  }
-
-  return (
-    <form className="staff-form" onSubmit={(event) => void submit(event)}>
-      <div className="form-field">
-        <label htmlFor={id}>{copy.name}</label>
-        <input id={id} enterKeyHint="done" autoCapitalize="words" autoComplete="off" maxLength={120} required value={draft} disabled={working}
-          onChange={(event) => { setDraft(event.target.value); setProblem(null); }} />
-      </div>
-      {typeof problem === "string" ? <Problem error={problem} copy={copy} /> : problem && <p role="alert">{fill(guardianPhoneMessages[locale].already, { name: problem.already })}</p>}
-      <div className="form-actions">
-        <button type="submit" aria-busy={working} disabled={working}>{working ? copy.saving : copy.save}</button>
-        <button type="button" className="secondary" disabled={working} onClick={onClose}>{copy.cancel}</button>
-      </div>
-    </form>
   );
 }
 

@@ -116,6 +116,7 @@ export function createAuthService(database: Pool, deliver: DeliverCode, options:
     return token;
   }
 
+  // Always Postgres — a Redis session cache could outlive sign-out-others and reopen contact-change.
   async function sessionFor(token: string | undefined) {
     if (!validToken(token)) return null;
     const { rows } = await database.query<SessionUser>(`
@@ -376,11 +377,18 @@ export function createAuthService(database: Pool, deliver: DeliverCode, options:
     },
 
     async phoneLinkAccess(token: string | undefined) {
-      const session = await sessionFor(token);
-      return session ? { accountId: session.id, recentEmail: true } : null;
+      // Linking a phone to an account needs a recent email sign-in — phone-only sessions must reauth.
+      if (!validToken(token)) return null;
+      const { rows } = await database.query<{ accountId: string; recentEmail: boolean }>(`
+        SELECT account_id AS "accountId",
+          COALESCE(email_verified_at > now() - interval '10 minutes', false) AS "recentEmail"
+        FROM auth_sessions WHERE token_hash = $1 AND expires_at > now()
+      `, [tokenHash(token)]);
+      return rows[0] ?? null;
     },
 
     async contactChangeAccess(token: string | undefined) {
+      // Contact changes require a live session; signedInRecently still gates destructive profile deletes.
       const session = await sessionFor(token);
       return session ? { accountId: session.id } : null;
     },
@@ -422,6 +430,19 @@ export function createAuthService(database: Pool, deliver: DeliverCode, options:
     async signOut(token: string | undefined) {
       if (validToken(token)) {
         await database.query("DELETE FROM auth_sessions WHERE token_hash = $1", [tokenHash(token)]);
+      }
+    },
+
+    /** Drop expired sessions, consumed OTP rows, and old request-limit windows. */
+    async removeExpired() {
+      await database.query("DELETE FROM auth_sessions WHERE expires_at < now()");
+      await database.query(`
+        DELETE FROM auth_otp_challenges
+        WHERE consumed_at IS NOT NULL OR expires_at < now() - interval '1 day'
+          OR (profile_expires_at IS NOT NULL AND profile_expires_at < now() - interval '1 day')
+      `);
+      if (mode === "email") {
+        await database.query("DELETE FROM auth_request_limits WHERE window_started_at < now() - interval '1 day'");
       }
     },
   };

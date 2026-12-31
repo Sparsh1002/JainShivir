@@ -2,8 +2,10 @@
 
 import { useState, type ReactNode } from "react";
 import type { AuthMessages } from "../_i18n/auth-messages";
+import { childMessages } from "../_i18n/child-messages";
 import { dailyMessages } from "../_i18n/daily-messages";
 import { familyMessages, type FamilyMessages } from "../_i18n/family-messages";
+import { guardianPhoneMessages } from "../_i18n/guardian-phone";
 import type { Locale } from "../_i18n/messages";
 import type { PhoneMessages } from "../_i18n/phone-messages";
 import { Avatar } from "./avatar";
@@ -12,7 +14,10 @@ import {
   askOf, chooseChild, daysBefore, milestones, monthNumbers, monthOf, monthsBack, shivirPhase, weekNumbers,
   type ChildDay, type ChildSummary, type Family, type LinkedChild,
 } from "./child-days";
-import { clockText, fullDay, shortDay, weekLetters, weekdayOf } from "./dates";
+import { ChildEditor } from "./child-details";
+import { ageText, classText, type ChildDetails } from "./child-draft";
+import { ChildFace } from "./child-photo";
+import { clockText, fullDay, indiaDay, shortDay, weekLetters, weekdayOf } from "./dates";
 import { Icon, type IconName } from "./icon";
 import { Kamal } from "./kamal";
 import { MonthView } from "./month-view";
@@ -33,6 +38,7 @@ function useLive<T>(path: string, active: boolean, accountId: string) {
 }
 
 type Shown = { text: FamilyMessages; locale: Locale };
+type OwnChild = ChildDetails & { id: string; photo: string | null };
 const lookIcon = { present: "check", absent: "minus" } as const;
 
 export function FamilyPage({ locale, active, accountId, programme, phone, onChanged, onProgramme }: {
@@ -59,7 +65,7 @@ export function FamilyPage({ locale, active, accountId, programme, phone, onChan
         <>
           {children.length > 1 && <Switcher list={children} chosen={child.childId} text={text} onChoose={(id) => { setChosen(id); setHidden(false); }} />}
           <ChildPage key={child.childId} child={child} text={text} locale={locale} active={active} accountId={accountId} programme={programme} onProgramme={onProgramme}
-            onGone={again} onRefused={() => { setHidden(true); setChosen(""); again(); }} />
+            onSaved={again} onGone={again} onRefused={() => { setHidden(true); setChosen(""); again(); }} />
           {verify && link(false)}
         </>
       ) : (
@@ -106,11 +112,13 @@ function Card({ tone, icon, title, tall, children }: { tone: string; icon: IconN
   );
 }
 
-function ChildPage({ child, text, locale, active, accountId, programme, onProgramme, onGone, onRefused }: Shown & {
-  child: LinkedChild; active: boolean; accountId: string; programme: ProgrammeFeed; onProgramme: () => void; onGone: () => void; onRefused: () => void;
+function ChildPage({ child, text, locale, active, accountId, programme, onProgramme, onSaved, onGone, onRefused }: Shown & {
+  child: LinkedChild; active: boolean; accountId: string; programme: ProgrammeFeed; onProgramme: () => void; onSaved: () => void; onGone: () => void; onRefused: () => void;
 }) {
   const path = `/parent/shivirs/${child.shivirId}/children/${child.childId}`;
   const { data, failed, trouble, reload } = useLive<ChildSummary>(`${path}/summary`, active, accountId);
+  const own = useResource<{ child: OwnChild }>(`${path}/details`, active, accountId);
+  const childPath = `/shivirs/${child.shivirId}/children/${child.childId}`;
   // The number was changed while this page was open. What was shown before goes as well.
   if (failed && trouble === "missing") return (
     <section className="family-empty">
@@ -128,11 +136,14 @@ function ChildPage({ child, text, locale, active, accountId, programme, onProgra
     <>
       {failed && <CouldNotLoad small trouble={trouble} onRetry={reload}>{text.failed}</CouldNotLoad>}
       <div className="family-grid">
-        <Today data={data} phase={phase} text={text} locale={locale} />
+        <Today data={data} phase={phase} face={<ChildFace name={data.child.displayName} path={childPath} version={own.data?.child.photo} />} text={text} locale={locale} />
         {plan.length > 0 && programme.clock && <Plan items={plan} time={programme.clock.time} text={text} onProgramme={onProgramme} />}
         {running && <Week data={data} text={text} locale={locale} />}
         <Month data={data} path={path} text={text} locale={locale} active={active} accountId={accountId} />
         <SoFar data={data} text={text} locale={locale} />
+        {own.data ? (
+          <About child={own.data.child} path={path} childPath={childPath} archived={data.shivir.archived} locale={locale} onSaved={() => { own.reload(); reload(); onSaved(); }} />
+        ) : own.failed && <CouldNotLoad small trouble={own.trouble} onRetry={own.reload}>{text.failed}</CouldNotLoad>}
         {running && (
           <Card tone="guide" icon="chat" title={text.ask.heading}>
             <p>{plan.length > 0 && programme.clock && dayState(plan, programme.clock.time).over.length > 0
@@ -150,7 +161,28 @@ function ChildPage({ child, text, locale, active, accountId, programme, onProgra
   );
 }
 
-function Today({ data, phase, text, locale }: Shown & { data: ChildSummary; phase: ReturnType<typeof shivirPhase> }) {
+// What a parent may put right without asking. The number stays with the organizer, because it decides who sees the child.
+function About({ child, path, childPath, archived, locale, onSaved }: { child: OwnChild; path: string; childPath: string; archived: boolean; locale: Locale; onSaved: () => void }) {
+  const text = childMessages[locale];
+  const [open, setOpen] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const facts = [
+    [guardianPhoneMessages[locale].birth, child.birthDate && fullDay(child.birthDate, locale), child.birthDate && ageText(child.birthDate, indiaDay(), text)],
+    [text.schoolClass, child.schoolClass && classText(child.schoolClass, text)], [text.guardian, child.guardianName], [text.place, child.city],
+  ];
+  return (
+    <Card tone="staff" icon="person" title={text.heading}>
+      <dl className="family-plan">
+        {facts.map(([name, value, more]) => <div key={name}><dt>{name}</dt><dd>{value ? <strong>{value}</strong> : <small>{text.missing}</small>}{more && <small>{more}</small>}</dd></div>)}
+      </dl>
+      {saved && <p className="success-message" role="status">{text.saved}</p>}
+      {!archived && <button type="button" className="secondary" onClick={() => { setSaved(false); setOpen(true); }}><Icon name="pencil" />{text.edit}</button>}
+      {open && <ChildEditor parent child={child} childPath={childPath} savePath={`${path}/details`} locale={locale} onSaved={() => { setOpen(false); setSaved(true); onSaved(); }} onClose={() => setOpen(false)} />}
+    </Card>
+  );
+}
+
+function Today({ data, phase, face, text, locale }: Shown & { data: ChildSummary; phase: ReturnType<typeof shivirPhase>; face: ReactNode }) {
   const { child, shivir, today } = data;
   const entry = data.days.find(({ date }) => date === today);
   const look = entry?.attendance ?? null;
@@ -164,7 +196,7 @@ function Today({ data, phase, text, locale }: Shown & { data: ChildSummary; phas
   return (
     <section className="family-today" data-tone="family">
       <header>
-        <Avatar name={child.displayName} />
+        {face}
         <div><h2>{child.displayName}</h2><p>{shivir.name}{child.group && <> · {child.group}</>}</p></div>
       </header>
       <p className="family-state"><span><Icon name={icon} /></span><strong>{headline}</strong></p>

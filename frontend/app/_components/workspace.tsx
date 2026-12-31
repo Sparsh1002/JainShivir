@@ -66,7 +66,7 @@ import { WorkspaceOverview, homeTabOf, type HomeTab } from "./workspace-overview
 // Home is in this file's own download. Every other section is fetched while the phone is idle, or at once when it is opened.
 const loaders = {
   quizzes: () => import("./quizzes"), studio: () => import("./quiz-studio"), library: () => import("./library"), family: () => import("./family"),
-  shivir: () => import("./staff-registration"), roles: () => import("./staff-access"), details: () => import("./shivir-details"), activity: () => import("./activity-log"), feedback: () => import("./feedback-list"), dashboard: () => import("./dashboard"),
+  shivir: () => import("./staff-registration"), roles: () => import("./roles-panel"), manage: () => import("./shivir-manage"), activity: () => import("./activity-log"), feedback: () => import("./feedback-list"), dashboard: () => import("./dashboard"),
   guide: () => import("./companion"), help: () => import("./help-center"), reader: loadReader, profile: () => import("./profile-panel"),
 };
 // On a website, Ask opens in the corner and the page stays open. A phone, also on its side, needs the whole screen for a chat.
@@ -79,8 +79,8 @@ const QuizStudio = dynamic(() => loaders.studio().then((file) => file.QuizStudio
 const Library = dynamic(() => loaders.library().then((file) => file.Library));
 const FamilyPage = dynamic(() => loaders.family().then((file) => file.FamilyPage));
 const StaffRegistration = dynamic(() => loaders.shivir().then((file) => file.StaffRegistration));
-const StaffAccess = dynamic(() => loaders.roles().then((file) => file.StaffAccess));
-const ShivirDetails = dynamic(() => loaders.details().then((file) => file.ShivirDetails));
+const RolesPanel = dynamic(() => loaders.roles().then((file) => file.RolesPanel));
+const ShivirManage = dynamic(() => loaders.manage().then((file) => file.ShivirManage));
 const Dashboard = dynamic(() => loaders.dashboard().then((file) => file.Dashboard));
 const ActivityLog = dynamic(() => loaders.activity().then((file) => file.ActivityLog));
 const FeedbackList = dynamic(() => loaders.feedback().then((file) => file.FeedbackList));
@@ -112,11 +112,14 @@ function Section({ active, corner, shape, children, ...text }: SectionText & { a
 
 export function Workspace({
   copy, phoneCopy, registration, staffAccess, attendance, tap, locale, roleCopy,
-  user, canManageStaff, localDemo, demoOtp, phoneEnabled, phoneLinked, arrived, ended, onLeave,
+  user, canManageStaff, quizAdmin, libraryAdmin, centralAdmin, superAdmin,
+  localDemo, demoOtp, phoneEnabled, phoneLinked, arrived, ended, onLeave,
 }: {
   copy: AuthMessages; phoneCopy: PhoneMessages; registration: RegistrationMessages;
   staffAccess: StaffRoleMessages; attendance: AttendanceMessages; tap: AttendanceMessages; locale: Locale; roleCopy: WorkspaceRoleMessages;
-  user: { id: string; displayName: string }; canManageStaff: boolean; localDemo: boolean; demoOtp?: string; phoneEnabled: boolean; phoneLinked: boolean;
+  user: { id: string; displayName: string }; canManageStaff: boolean;
+  quizAdmin?: boolean; libraryAdmin?: boolean; centralAdmin?: boolean; superAdmin?: boolean;
+  localDemo: boolean; demoOtp?: string; phoneEnabled: boolean; phoneLinked: boolean;
   arrived: Arrival | null;
   // The login is over. This page is then covered but stays, because someone may be in the middle of writing a quiz or marking attendance.
   ended: boolean; onLeave: () => void;
@@ -154,9 +157,17 @@ export function Workspace({
   const board = useBoard(accountId);
   const programme = useProgramme(accountId);
   const learned = useResource<CompanionOverview>(`/companion?locale=${locale}`, ["home", "profile", "quizzes"].includes(chosenView), accountId);
-  const access = scopes?.shivirs ? workspaceAccess(scopes.shivirs, canManageStaff) : null;
+  const access = scopes?.shivirs ? workspaceAccess(scopes.shivirs, {
+    canManageStaff, quizAdmin, libraryAdmin, centralAdmin, superAdmin,
+  }) : null;
   const organizerScopes = access?.organizerShivirs ?? [];
-  const dashboard = Boolean(canManageStaff) || organizerScopes.length > 0;
+  const showShivir = Boolean(access?.showShivir);
+  // Central and super admins look after everyone. A Shivir admin gets the same page with only their own team.
+  const platform = Boolean(centralAdmin || superAdmin);
+  const staff = canManageStaff || platform;
+  const dashboard = staff || organizerScopes.length > 0;
+  // The server's "canManageStaff" also covers a Shivir admin whose Shivirs are all archived.
+  const managesShivirs = platform || canManageStaff || organizerScopes.length > 0;
 
   if (arrived && arrived.id !== answered) {
     setAnswered(arrived.id);
@@ -196,8 +207,8 @@ export function Workspace({
 
   // Home comes first. The other sections follow one by one, so they never compete with it on a slow phone.
   // Pages for the people who run a Shivir come only to them.
-  const later = ["library", "reader", "quizzes", "family", "guide", "help", "profile", ...(organizerScopes.length > 0 ? ["shivir"] : []), ...(access?.runsQuizzes ? ["studio"] : []),
-    ...(dashboard ? ["dashboard"] : []), ...(canManageStaff ? ["roles", "details", "activity", "feedback"] : [])].join(" ");
+  const later = ["library", "reader", "quizzes", "family", "guide", "help", "profile", ...(showShivir ? ["shivir"] : []), ...(access?.runsQuizzes ? ["studio"] : []),
+    ...(dashboard ? ["dashboard"] : []), ...(managesShivirs ? ["manage"] : []), ...(platform ? ["roles"] : []), ...(superAdmin ? ["activity", "feedback"] : [])].join(" ");
   useEffect(() => {
     let stopped = false;
     const timer = window.setTimeout(async () => {
@@ -276,11 +287,11 @@ export function Workspace({
   const net = useNet();
   const experience = wordsOf(experienceMessages[locale], teacher);
   // Nothing is listed until the person's roles are known, so a section never appears and then disappears.
-  const views = scopes ? visibleViews({ staff: Boolean(canManageStaff), dashboard }) : null;
+  const views = scopes ? visibleViews({ staff: platform, dashboard, shivir: showShivir, activity: Boolean(superAdmin), feedback: Boolean(superAdmin) }) : null;
   // Without an answer about the roles nobody can say whether this page is theirs, so it opens and gives the reason.
   const unsure = scopes?.shivirs === null && !views?.includes(chosenView);
   const view = !views || views.includes(chosenView) || unsure ? chosenView : "home";
-  const pageTool = view === "shivir" && toolPage && (!scopes || organizerScopes.length > 0) ? tool : null;
+  const pageTool = view === "shivir" && toolPage && (!scopes || showShivir) ? tool : null;
   const openView = (next: WorkspaceView, nextTool?: StaffTool, group: ProfileGroup | null = null) => {
     if (next === "profile") setGroupRequest({ group, id: Date.now(), focus: true });
     if (next !== view || (nextTool ?? null) !== pageTool) {
@@ -332,13 +343,19 @@ export function Workspace({
   const name = account.profile?.displayName ?? user.displayName;
   const chosenLook = readLook(account.profile?.avatar);
   const look = chosenLook ?? { person: "man" as const };
-  const shivirHome = scopes || !pageTool ? <ShivirHome key="shivir-home" locale={locale} shivirs={scopes?.shivirs ?? null} loading={scopes ? null : learning.loading} roleCopy={roleCopy} onRetry={refreshAccess}
+  const shivirHome = scopes || !pageTool ? <ShivirHome locale={locale} shivirs={scopes?.shivirs ?? null} loading={scopes ? null : learning.loading} roleCopy={roleCopy} onRetry={refreshAccess}
     programme={(canManageStaff || scopes?.shivirs?.some(({ archived }) => !archived)) && <ProgrammePanel feed={programme} locale={locale} accountId={accountId} />} /> : null;
-  const staffTools = organizerScopes.length > 0 ? (
-    <StaffRegistration scopes={organizerScopes} request={toolRequest} copy={registration} attendance={attendance}
-      tap={tap} locale={locale} tool={tool} onTool={changeTool} focused={Boolean(pageTool)}
-      rosterLocked={rosterLocked} onRosterPending={setRosterLocked} key={`staff-${user.id}`} />
-  ) : pageTool ? <div className="staff-registration" data-focused key="tools-waiting"><Bone h={3.75} className="bone-tile" /><Loading label={learning.loading} shape={toolShapes[pageTool]} rows={4} /></div> : null;
+  const toolsWaiting = <div className="staff-registration" data-focused={pageTool ? true : undefined}><Bone h={3.75} className="bone-tile" /><Loading label={learning.loading} shape={toolShapes[pageTool ?? tool]} rows={4} /></div>;
+  // Whoever runs a Shivir chooses one, and finds its tools on its page. Everyone else keeps the parents' view.
+  const shivirPage = managesShivirs ? (
+    <ShivirManage copy={learning} locale={locale} active={view === "shivir"} accountId={accountId} roleCopy={roleCopy} programme={programme}
+      shivirs={scopes?.shivirs ?? null} unknownRoles={scopes?.shivirs === null} organizerScopes={organizerScopes} toolLabels={toolLabels} chooseLabel={registration.chooseShivir}
+      tool={tool} onTool={changeTool} toolPage={Boolean(pageTool)} request={toolRequest} rosterLocked={rosterLocked}
+      waiting={toolsWaiting} onChanged={refreshAccess} onRetry={refreshAccess} key={`manage-${user.id}`}
+      tools={(scope) => <StaffRegistration scopes={[scope]} request={toolRequest} copy={registration} attendance={attendance}
+        tap={tap} locale={locale} tool={tool} onTool={changeTool} focused={Boolean(pageTool)}
+        rosterLocked={rosterLocked} onRosterPending={setRosterLocked} key={`staff-${user.id}`} />} />
+  ) : pageTool ? toolsWaiting : shivirHome;
   return (
     <TeacherProvider value={teacher}>
     <div className="workspace-shell" data-tone={viewTone(view)} data-menu={menu}>
@@ -403,7 +420,7 @@ export function Workspace({
           <UpNext copy={accountMessages[locale]} learning={learning} locale={locale} quizzes={quizList.quizzes}
             onOpen={() => openView("quizzes")} onRoom={(id) => { openView("quizzes"); openRoom(id); }} />
 
-          <WorkspaceOverview copy={experience} waiting={!scopes} organizer={organizerScopes.length > 0} staff={Boolean(canManageStaff)} dashboard={dashboard}
+          <WorkspaceOverview copy={experience} waiting={!scopes} organizer={organizerScopes.length > 0} staff={platform} dashboard={dashboard}
             toolLabels={toolLabels}
             lockedTool={rosterLocked ? tool : null} hidden={hidden} look={look} shell={shell} accountId={user.id} onOpen={openView}
               locale={locale} tab={homeTab} onTab={setHomeTab} onPlace={openPlace}
@@ -418,7 +435,7 @@ export function Workspace({
               </>} />
         </div>
         <Section active={view === "shivir"} shape={pageTool ? toolShapes[pageTool] : "shivir"} {...section}>
-          {pageTool ? [staffTools, shivirHome] : [shivirHome, staffTools]}
+          {shivirPage}
         </Section>
         <Section active={view === "quizzes"} shape="quizzes" {...section}>
           <Quizzes copy={learning} extra={quizCopy} locale={locale} list={quizList} initialCode={liveCode} joinId={answered ?? 0}
@@ -428,7 +445,8 @@ export function Workspace({
               onRoom={openRoom} onChanged={quizList.reload} /> : null} />
         </Section>
         <Section active={view === "library"} shape={Object.keys(readPlaces(user.id)).length ? "libraryStarted" : "library"} {...section}>
-          <Library copy={learning} extra={extra.library} locale={locale} accountId={user.id} active={view === "library"} key={`library-${user.id}`} />
+          <Library copy={learning} extra={extra.library} locale={locale} accountId={user.id} active={view === "library"}
+            key={`library-${user.id}`} />
         </Section>
         <Section active={view === "family"} shape="family" {...section}>
           <FamilyPage locale={locale} active={view === "family"} accountId={user.id} programme={programme} phone={{ enabled: phoneEnabled, copy: phoneCopy, auth: copy, localDemo, demoOtp }}
@@ -441,12 +459,19 @@ export function Workspace({
               onTool={(next, request) => { setToolRequest({ ...request, id: Date.now() }); openView("shivir", next); }} key={`dashboard-${user.id}`} />
           </Section>
         )}
-        {canManageStaff && (
+        {platform && (
           <Section active={view === "staff"} shape="team" {...section}>
-            <StaffAccess copy={staffAccess} hints={extra.roleHints} locale={locale} active={view === "staff"} onChanged={refreshAccess} key={`roles-${user.id}`} />
-            <ShivirDetails copy={learning} locale={locale} active={view === "staff"} onChanged={refreshAccess} key={`details-${user.id}`} />
-            <FeedbackList locale={locale} active={view === "staff"} key={`feedback-${user.id}`} />
-            <ActivityLog locale={locale} active={view === "staff"} key={`activity-${user.id}`} />
+            <RolesPanel copy={staffAccess} locale={locale} active={view === "staff"} superAdmin={Boolean(superAdmin)} revision={accessRevision} onChanged={refreshAccess} key={`people-${user.id}`} />
+          </Section>
+        )}
+        {superAdmin && (
+          <Section active={view === "feedback"} shape="activity" {...section}>
+            <FeedbackList locale={locale} active={view === "feedback"} key={`feedback-${user.id}`} />
+          </Section>
+        )}
+        {superAdmin && (
+          <Section active={view === "activity"} shape="activity" {...section}>
+            <ActivityLog locale={locale} active={view === "activity"} key={`activity-${user.id}`} />
           </Section>
         )}
         <Section active={!ended && (view === "guide" || askOpen)} corner={askOpen && view !== "guide"} shape="chat" {...section}>

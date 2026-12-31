@@ -13,7 +13,7 @@ const en = {
   periods: { today: "Today", week: "7 days", all: "Whole Shivir" },
   trends: "How it is going",
   details: "Details",
-  none: { title: "No Shivir yet", text: "Add a Shivir under Staff. Its numbers then appear here." },
+  none: { title: "No Shivir yet", text: "Add a Shivir on the Shivir page. Its numbers then appear here." },
   today: {
     title: "Today",
     here: "{present} of {children} children are here",
@@ -124,7 +124,7 @@ const hi: DashboardMessages = {
   periods: { today: "आज", week: "7 दिन", all: "पूरा शिविर" },
   trends: "शिविर कैसा चल रहा है",
   details: "विस्तार से देखें",
-  none: { title: "अभी कोई शिविर नहीं है", text: "“कार्यकर्ता” में शिविर जोड़ें। फिर उसकी जानकारी यहाँ दिखेगी।" },
+  none: { title: "अभी कोई शिविर नहीं है", text: "“शिविर” पेज पर शिविर जोड़ें। फिर उसकी जानकारी यहाँ दिखेगी।" },
   today: {
     title: "आज",
     here: "{children} में से {present} बच्चे आए हैं",
@@ -234,7 +234,7 @@ const hinglish: DashboardMessages = {
   periods: { today: "Aaj", week: "7 din", all: "Poora Shivir" },
   trends: "Shivir kaisa chal raha hai",
   details: "Details dekhein",
-  none: { title: "Abhi koi Shivir nahi hai", text: "“Staff” mein Shivir jodein. Phir uski jaankari yahan dikhegi." },
+  none: { title: "Abhi koi Shivir nahi hai", text: "“Shivir” page par Shivir jodein. Phir uski jaankari yahan dikhegi." },
   today: {
     title: "Aaj",
     here: "{children} mein se {present} bachche aaye hain",

@@ -1,4 +1,5 @@
 import type { Pool } from "pg";
+import { holdShivirManager, managesShivir, runsTheApp } from "../platform-access.js";
 import { transaction } from "../transaction.js";
 
 const maxPdfBytes = 15 * 1024 * 1024;
@@ -10,10 +11,13 @@ type LibraryDocument = DocumentDetails & {
   id: string; kind: "pdf" | "video" | "youtube"; videoId: string | null; fileSize: number; cover: string | null; published: boolean; shivirName: string; canPublish: boolean; canRemove: boolean;
 };
 
+const libraryAdmin = `EXISTS (SELECT 1 FROM platform_library_admins WHERE account_id = $1)`;
 const canPublish = `(
-  EXISTS (SELECT 1 FROM platform_super_admins WHERE account_id = $1) OR EXISTS (
+  ${runsTheApp("$1")}
+  OR ${libraryAdmin}
+  OR (d.shivir_id IS NOT NULL AND EXISTS (
     SELECT 1 FROM active_memberships m WHERE m.account_id = $1 AND m.shivir_id = d.shivir_id AND m.role = 'shivir_admin'
-  ))`;
+  )))`;
 // Uploaders can withdraw their own draft, but approval stays with an admin.
 const canSeeDraft = `(${canPublish} OR d.uploaded_by = $1)`;
 const canOpen = `(d.published_at IS NOT NULL OR ${canSeeDraft})`;
@@ -41,18 +45,19 @@ export function createLibrary(database: Pool) {
       const { rows } = await database.query<LibraryDocument>(`
         SELECT d.id, d.kind, d.video_id AS "videoId", d.title, d.description, d.language, d.category, d.file_size AS "fileSize",
           (SELECT c.version FROM library_covers c WHERE c.document_id = d.id) AS cover,
-          d.published_at IS NOT NULL AS published, s.name AS "shivirName", ${canPublish} AS "canPublish",
+          d.published_at IS NOT NULL AS published, d.shivir_id AS "shivirId", COALESCE(s.name, '') AS "shivirName", ${canPublish} AS "canPublish",
           ${canManage} AS "canRemove"
-        FROM library_documents d JOIN shivirs s ON s.id = d.shivir_id
+        FROM library_documents d LEFT JOIN shivirs s ON s.id = d.shivir_id
         WHERE ${canOpen}
         ORDER BY d.published_at IS NOT NULL, d.published_at DESC, d.created_at DESC, d.id
         LIMIT 200
       `, [accountId]);
       const { rows: uploadScopes } = await database.query<{ id: string; name: string }>(`
-        SELECT DISTINCT s.id, s.name FROM active_memberships m JOIN shivirs s ON s.id = m.shivir_id
-        WHERE m.account_id = $1 AND m.role IN ('organizer', 'shivir_admin') ORDER BY s.name, s.id
+        SELECT s.id, s.name FROM shivirs s
+        WHERE s.archived_at IS NULL AND ${managesShivir("$1", "s.id")} ORDER BY s.name, s.id
       `, [accountId]);
-      return { documents: rows, uploadScopes };
+      const { rowCount: everywhere } = await database.query(`SELECT 1 WHERE ${libraryAdmin} OR ${runsTheApp("$1")}`, [accountId]);
+      return { documents: rows, uploadScopes, canUploadGlobal: Boolean(everywhere) };
     },
 
     // Which of these books this person may still open. A phone asks this about the books it keeps.
@@ -82,11 +87,7 @@ export function createLibrary(database: Pool) {
     // The source is a file, or the id of a YouTube video.
     upload(accountId: string, shivirId: string, details: DocumentDetails, source: { content: Buffer; type: string } | { videoId: string }) {
       return transaction(database, async (client) => {
-        const scope = await client.query(`
-          SELECT 1 FROM active_memberships
-          WHERE account_id = $1 AND shivir_id = $2 AND role IN ('organizer', 'shivir_admin') FOR KEY SHARE
-        `, [accountId, shivirId]);
-        if (!scope.rowCount) return null;
+        if (!await holdShivirManager(client, accountId, shivirId)) return null;
         const { rows: [saved] } = await client.query<{ id: string }>(`
           INSERT INTO library_documents (shivir_id, title, description, language, category, file_size, uploaded_by, kind, content_type, video_id)
           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id

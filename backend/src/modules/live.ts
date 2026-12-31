@@ -1,4 +1,7 @@
+import { randomUUID } from "node:crypto";
+import type { Redis } from "ioredis";
 import type { Pool, PoolClient } from "pg";
+import { redisSetEx, releaseLivePresence } from "../redis.js";
 import { transaction } from "../transaction.js";
 import { finishedText, playerText, type Locale, type QuestionText, type QuizText, type Translations } from "./languages.js";
 import { answerGraceSeconds, answerMsSql, earnedSql, eligible, lateOpen, makeCode, optionOrder, pointsSql, staffScope } from "./quizzes.js";
@@ -19,7 +22,7 @@ type PlayerRow = {
   accountId: string; alias: string; avatar: string | null; score: number; eliminatedPosition: number | null; kept: boolean;
   option: number | null; correct: boolean | null; rank: number; previousRank: number; gained: number;
 };
-type Subscriber = { accountId: string; send: (snapshot: object) => void };
+type Subscriber = { accountId: string; connectionId: string; send: (snapshot: object) => void };
 type Room = { subscribers: Set<Subscriber>; waiting: Set<Subscriber>; everyone?: boolean; deadline?: NodeJS.Timeout; counts?: NodeJS.Timeout; retry?: NodeJS.Timeout; loading?: Promise<void>; again?: boolean };
 
 export const liveChannel = "shivir_live";
@@ -28,8 +31,9 @@ const readingSeconds = 3;
 const activeStatuses = "('lobby', 'question', 'reveal')";
 // The host, as long as they still have the role. An archived Shivir keeps its host, who can still read the results.
 const currentHost = `(SELECT s.host_id WHERE EXISTS (
-  SELECT 1 FROM memberships m WHERE m.account_id = s.host_id AND m.role = 'live_host' AND (q.shivir_id IS NULL OR m.shivir_id = q.shivir_id)
-) OR (q.shivir_id IS NULL AND EXISTS (SELECT 1 FROM platform_super_admins WHERE account_id = s.host_id)))`;
+  SELECT 1 FROM platform_quiz_admins WHERE account_id = s.host_id
+) OR EXISTS (SELECT 1 FROM platform_super_admins WHERE account_id = s.host_id)
+  OR EXISTS (SELECT 1 FROM platform_central_admins WHERE account_id = s.host_id))`;
 // The lobby opens by itself this long before the start.
 const lobbyMinutes = 15;
 // A quiz without its host goes on after this long, with this much time for each result.
@@ -72,11 +76,12 @@ export function whoLeaves(playing: Playing[], { elimination, roundQuestions, out
   return { ...nobody, out: ids(false), kept: ids(true) };
 }
 
-export function createLive(database: Pool, onError: (error: unknown) => void = () => {}, limit = mostPlayers) {
+export function createLive(database: Pool, onError: (error: unknown) => void = () => {}, limit = mostPlayers, redis?: Redis) {
   const rooms = new Map<string, Room>();
   let listener: PoolClient | null = null;
   let connecting: Promise<void> | null = null;
   let closed = false;
+  const presenceKey = (sessionId: string, accountId: string) => `live:presence:${sessionId}:${accountId}`;
 
   const notify = (client: Pick<PoolClient, "query">, sessionId: string, kind: "phase" | "count") =>
     client.query("SELECT pg_notify($1, $2)", [liveChannel, `${kind}:${sessionId}`]);
@@ -393,7 +398,10 @@ export function createLive(database: Pool, onError: (error: unknown) => void = (
     });
   }
 
-  async function gone(sessionId: string, accountId: string, host: boolean) {
+  async function gone(sessionId: string, accountId: string, host: boolean, connectionId: string) {
+    // With Redis, only the connection that still owns the lease may mark the person gone — stops replica A
+    // from clearing a phone that already reconnected on replica B.
+    if (!(await releaseLivePresence(redis, presenceKey(sessionId, accountId), connectionId))) return;
     if (!host) {
       await database.query("UPDATE live_players SET left_at = clock_timestamp() WHERE session_id = $1 AND account_id = $2", [sessionId, accountId]);
       return;
@@ -609,6 +617,8 @@ export function createLive(database: Pool, onError: (error: unknown) => void = (
       `, [accountId, sessionId]);
       if (!seat) return null;
       await listen();
+      const connectionId = randomUUID();
+      await redisSetEx(redis, presenceKey(sessionId, accountId), 6 * 3_600, connectionId);
       if (seat.host) {
         await database.query("UPDATE live_sessions SET host_left_at = NULL WHERE id = $1 AND host_left_at IS NOT NULL", [sessionId]);
       } else await database.query(`
@@ -623,7 +633,7 @@ export function createLive(database: Pool, onError: (error: unknown) => void = (
       `, [sessionId, accountId]);
       const room = rooms.get(sessionId) ?? { subscribers: new Set<Subscriber>(), waiting: new Set<Subscriber>() };
       rooms.set(sessionId, room);
-      const subscriber = { accountId, send };
+      const subscriber = { accountId, connectionId, send };
       room.subscribers.add(subscriber);
       room.waiting.add(subscriber);
       // Many phones reconnect together, so they share one load.
@@ -632,8 +642,10 @@ export function createLive(database: Pool, onError: (error: unknown) => void = (
       return () => {
         room.subscribers.delete(subscriber);
         room.waiting.delete(subscriber);
-        // Another tab or phone of the same person is still there.
-        if (!closed && ![...room.subscribers].some((other) => other.accountId === accountId)) void gone(sessionId, accountId, seat.host).catch(onError);
+        // Another tab on this process, or a newer lease on another replica, still holds presence.
+        if (!closed && ![...room.subscribers].some((other) => other.accountId === accountId)) {
+          void gone(sessionId, accountId, seat.host, connectionId).catch(onError);
+        }
         if (room.subscribers.size) return;
         stopTimers(room);
         rooms.delete(sessionId);

@@ -184,7 +184,7 @@ test("local OTP, scoped child registration, and parent access", async () => {
         assert.equal((await session(expiringCookie)).json().user.displayName, "Sample Organizer");
         const organizerShivirs = (await scoped("/shivirs", expiringCookie)).json().shivirs;
         const roles = Object.fromEntries(organizerShivirs.map(({ id, roles }) => [id, roles]));
-        assert.deepEqual(roles, { [firstShivir]: ["organizer"], [otherShivir]: ["parent"] });
+        assert.deepEqual(roles, { [firstShivir]: ["shivir_admin"], [otherShivir]: ["parent"] });
         assert.equal((await scoped(childPath(firstShivir, unlinkedChild), expiringCookie)).statusCode, 200);
         assert.equal((await scoped(foreignPath, expiringCookie)).statusCode, 200);
         await denied(scoped(childPath(firstShivir, otherChild), expiringCookie));
@@ -284,7 +284,7 @@ test("local OTP, scoped child registration, and parent access", async () => {
         await denied(scoped(foreignPath, secondCookie));
         await denied(scoped(linkedPath, secondCookie, { displayName: "Parent edit" }));
 
-        await client.query("DELETE FROM memberships WHERE shivir_id = $1 AND account_id = $2 AND role = 'organizer'", [firstShivir, organizerId]);
+        await client.query("DELETE FROM memberships WHERE shivir_id = $1 AND account_id = $2 AND role = 'shivir_admin'", [firstShivir, organizerId]);
         await denied(scoped(localPath, expiringCookie));
         await denied(scoped(localPath, expiringCookie, { displayName: "Revoked organizer edit" }));
         await denied(list());

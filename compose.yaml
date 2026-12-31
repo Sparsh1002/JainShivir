@@ -22,6 +22,8 @@ services:
       PGDATABASE: shivir
       PGUSER: shivir
       PGPASSWORD: "${SHIVIR_POSTGRES_PASSWORD:-shivir-local-only}"
+      # Optional. Uncomment with the redis service below for shared rate limits / caches.
+      # REDIS_URL: redis://redis:6379
     ports:
       - "127.0.0.1:${SHIVIR_API_PORT:-4000}:4000"
     healthcheck:
@@ -30,6 +32,19 @@ services:
         - node
         - -e
         - "fetch('http://127.0.0.1:4000/health').then(r => { process.exitCode = r.ok ? 0 : 1 }).catch(() => { process.exitCode = 1 })"
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  redis:
+    profiles: ["redis"]
+    image: redis:7-alpine
+    # Match staging: ephemeral only, refuse writes when full instead of evicting limit keys.
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "256mb", "--maxmemory-policy", "noeviction"]
+    ports:
+      - "127.0.0.1:${SHIVIR_REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 3s
       retries: 12

@@ -63,6 +63,8 @@ services:
       APP_VERSION: "${APP_VERSION:-}"
       SHIVIR_AUTH_MODE: email
       SHIVIR_AUTH_KEY: "${SHIVIR_AUTH_KEY:?Set the staging OTP key}"
+      # Shared chat-history HMAC across API replicas (base64url 32 bytes). Falls back to AI_API_KEY if unset.
+      COMPANION_HISTORY_SECRET: "${COMPANION_HISTORY_SECRET:-}"
       SMTP_HOST: "${SMTP_HOST:?Set an SMTP relay hostname}"
       SMTP_PORT: "${SMTP_PORT:-587}"
       SMTP_USER: "${SMTP_USER:?Set the SMTP user}"
@@ -71,15 +73,47 @@ services:
       TWILIO_ACCOUNT_SID: "${TWILIO_ACCOUNT_SID:-}"
       TWILIO_AUTH_TOKEN: "${TWILIO_AUTH_TOKEN:-}"
       TWILIO_MESSAGING_SERVICE_SID: "${TWILIO_MESSAGING_SERVICE_SID:-}"
+      REDIS_URL: redis://redis:6379
+      PG_POOL_MAX: "${PG_POOL_MAX:-10}"
+      LEADERBOARD_CACHE_SECONDS: "${LEADERBOARD_CACHE_SECONDS:-30}"
+      AI_BASE_URL: "${AI_BASE_URL:-}"
+      AI_API_KEY: "${AI_API_KEY:-}"
+      AI_MODEL: "${AI_MODEL:-}"
+      AI_MESSAGE_LIMIT: "${AI_MESSAGE_LIMIT:-}"
+      AI_RESET_HOURS: "${AI_RESET_HOURS:-}"
+      VOICE_URL: "${VOICE_URL:-}"
+      MURF_API_KEY: "${MURF_API_KEY:-}"
+      VOICE_DAILY_LETTERS: "${VOICE_DAILY_LETTERS:-}"
+      LISTEN_URL: "${LISTEN_URL:-}"
+      VAPID_PUBLIC_KEY: "${VAPID_PUBLIC_KEY:-}"
+      VAPID_PRIVATE_KEY: "${VAPID_PRIVATE_KEY:-}"
+      VAPID_SUBJECT: "${VAPID_SUBJECT:-}"
     networks: [edge, data]
     depends_on:
       migrate:
         condition: service_completed_successfully
+      redis:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/ready').then(r => { process.exitCode = r.ok ? 0 : 1 }).catch(() => { process.exitCode = 1 })"]
       interval: 10s
       timeout: 5s
       retries: 6
+    logging: *logging
+    restart: unless-stopped
+    # Scale with: docker compose -f compose.staging.yaml up --scale api=2
+    # Budget PG_POOL_MAX so replicas × pool + live LISTEN connections stay under Postgres max_connections.
+
+  redis:
+    image: redis:7-alpine
+    # noeviction: never silently drop rate-limit / presence / quota keys under memory pressure.
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "256mb", "--maxmemory-policy", "noeviction"]
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
     logging: *logging
     restart: unless-stopped
 

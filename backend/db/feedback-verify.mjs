@@ -16,7 +16,7 @@ const origin = "http://127.0.0.1:3000";
 const shivirId = "10000000-0000-4000-8000-000000000001";
 const organizer = "20000000-0000-4000-8000-000000000001";
 const parent = "20000000-0000-4000-8000-000000000002";
-const [superAdmin, shivirAdmin, quizAdmin, liveHost, outsider] = Array.from({ length: 5 }, () => randomUUID());
+const [superAdmin, shivirAdmin, quizAdmin, liveHost, outsider, centralAdmin, libraryAdmin, appShivirAdmin] = Array.from({ length: 8 }, () => randomUUID());
 const secret = "Feedbackwordpratikraman";
 
 // Real sign-in is covered by the auth checks. Here the cookie names the account directly.
@@ -52,9 +52,12 @@ const withFeedback = (run) => withSchema(async (client, schema) => {
   try {
     await migrate(client, schema);
     await seed(client, schema);
-    await pool.query("INSERT INTO accounts (id, display_name) SELECT id, 'Person ' || n FROM unnest($1::uuid[]) WITH ORDINALITY AS t(id, n)", [[superAdmin, shivirAdmin, quizAdmin, liveHost, outsider]]);
+    await pool.query("INSERT INTO accounts (id, display_name) SELECT id, 'Person ' || n FROM unnest($1::uuid[]) WITH ORDINALITY AS t(id, n)", [[superAdmin, shivirAdmin, quizAdmin, liveHost, outsider, centralAdmin, libraryAdmin, appShivirAdmin]]);
     await pool.query("INSERT INTO platform_super_admins (account_id) VALUES ($1)", [superAdmin]);
-    await pool.query("INSERT INTO memberships (shivir_id, account_id, role) VALUES ($1, $2, 'shivir_admin'), ($1, $3, 'quiz_admin'), ($1, $4, 'live_host')", [shivirId, shivirAdmin, quizAdmin, liveHost]);
+    await pool.query("INSERT INTO memberships (shivir_id, account_id, role) VALUES ($1, $2, 'shivir_admin')", [shivirId, shivirAdmin]);
+    await pool.query("INSERT INTO platform_quiz_admins (account_id) VALUES ($1), ($2)", [quizAdmin, liveHost]);
+    await pool.query("INSERT INTO platform_central_admins (account_id) VALUES ($1)", [centralAdmin]);
+    await pool.query("INSERT INTO platform_library_admins (account_id) VALUES ($1)", [libraryAdmin]);
     await run({ call, rows, pool, feedback, logs, audit, schema });
   } finally {
     await app.close();
@@ -65,17 +68,17 @@ const withFeedback = (run) => withSchema(async (client, schema) => {
 test("everyone signed in can write, and only the main admin can read, change, or export", () => withFeedback(async ({ call, rows, logs, audit }) => {
   await call(null, "POST", "/feedback", draft(), 401);
   await call(parent, "POST", "/feedback", draft(), 403, "https://elsewhere.test");
-  const others = { parent, organizer, shivirAdmin, quizAdmin, liveHost, outsider };
+  const others = { parent, organizer, shivirAdmin, quizAdmin, liveHost, outsider, centralAdmin, libraryAdmin, appShivirAdmin };
   for (const who of [superAdmin, ...Object.values(others)]) await call(who, "POST", "/feedback", draft(), 201);
 
   const all = (await call(superAdmin, "GET", "/admin/feedback", undefined, 200)).data;
-  assert.equal(all.messages.length, 7);
-  assert.equal(all.next, null);
+  assert.equal(all.messages.length, 10);
+  assert.deepEqual([all.total, all.page, all.pageSize, all.screens], [10, 1, 25, ["library"]]);
   assert.deepEqual(all.messages.map(({ at }) => at), all.messages.map(({ at }) => at).toSorted().toReversed(), "newest first");
   assert.deepEqual(Object.keys(all.messages[0]).toSorted(), ["at", "category", "device", "id", "locale", "message", "name", "page", "requestId", "status", "theme", "version"], "no email, phone, or account id");
   const { id } = all.messages[0];
 
-  const readers = [["GET", "/admin/feedback"], ["GET", `/admin/feedback?before=${id}`], ["GET", "/admin/feedback/export"], ["POST", `/admin/feedback/${id}/status`, { status: "done" }]];
+  const readers = [["GET", "/admin/feedback"], ["GET", "/admin/feedback?q=page&category=broken&page=2&pageSize=10"], ["GET", "/admin/feedback/export"], ["POST", `/admin/feedback/${id}/status`, { status: "done" }]];
   for (const [name, who] of Object.entries({ ...others, nobody: null })) {
     for (const [method, url, body] of readers) {
       const answer = await call(who, method, url, body);
@@ -91,7 +94,7 @@ test("everyone signed in can write, and only the main admin can read, change, or
   await call(superAdmin, "POST", `/admin/feedback/${id}/status`, { status: "gone" }, 400);
   await call(superAdmin, "POST", `/admin/feedback/${randomUUID()}/status`, { status: "seen" }, 404);
   assert.deepEqual((await call(superAdmin, "GET", "/admin/feedback?status=done", undefined, 200)).data.messages.map((message) => message.id), [id]);
-  assert.equal((await call(superAdmin, "GET", "/admin/feedback?status=new&category=broken", undefined, 200)).data.messages.length, 6);
+  assert.equal((await call(superAdmin, "GET", "/admin/feedback?status=new&category=broken", undefined, 200)).data.messages.length, 9);
   assert.equal((await call(superAdmin, "GET", "/admin/feedback?category=idea", undefined, 200)).data.messages.length, 0);
   await call(superAdmin, "GET", "/admin/feedback?status=all", undefined, 400);
 
@@ -100,7 +103,7 @@ test("everyone signed in can write, and only the main admin can read, change, or
   await call(parent, "POST", "/feedback", draft({ category: secret }), 400);
   await Promise.all([logs.flush(), audit.flush()]);
   const actions = (await rows("SELECT action FROM audit_events WHERE account_id = $1", [superAdmin])).map(({ action }) => action);
-  assert.deepEqual([...new Set(actions)].toSorted(), ["feedback_export", "feedback_list", "feedback_status"]);
+  assert.deepEqual([...new Set(actions)].toSorted(), ["feedback_export", "feedback_list", "feedback_send", "feedback_status"]);
   for (const table of ["audit_events", "technical_records", "usage_events", "usage_daily"]) {
     const found = await rows(`SELECT to_jsonb(t)::text AS text FROM ${table} t`);
     assert.ok(found.every(({ text }) => !text.includes(secret)), table);
@@ -171,18 +174,60 @@ test("a message is checked, stored once, and limited to a few an hour", () => wi
   assert.ok(records.every(({ text }) => !text.includes(secret)));
 }));
 
+test("the main admin can search and filter by text, choices, and days in India", () => withFeedback(async ({ call, pool }) => {
+  const requestId = randomUUID();
+  await pool.query("UPDATE accounts SET display_name = 'Meera Shah' WHERE id = $1", [outsider]);
+  // Half past six in the evening, UTC, is midnight in India.
+  await pool.query(`
+    INSERT INTO feedback (at, account_id, client_id, category, message, version, page, device, locale, theme, request_id) VALUES
+      ('2026-03-01 18:29:59+00', $1, gen_random_uuid(), 'idea', 'Please add a Navkar counter', 'abc123', 'home', 'phone', 'en', 'light', NULL),
+      ('2026-03-01 18:30:00+00', $2, gen_random_uuid(), 'broken', 'Audio stops at 50% every time', 'def456', 'library', 'web', 'hi', 'dark', $4),
+      ('2026-03-03 06:00:00+00', $3, gen_random_uuid(), 'broken', 'The counter_reset button is missing', 'abc123', 'shivir', 'phone', 'hinglish', 'light', NULL)
+  `, [parent, outsider, organizer, requestId]);
+  const [counter, audio, button] = ["Please", "Audio", "The"];
+  const found = async (query) => {
+    const { data } = await call(superAdmin, "GET", `/admin/feedback?${new URLSearchParams(query)}`, undefined, 200);
+    assert.equal(data.total, data.messages.length);
+    return data.messages.map(({ message }) => message.split(" ")[0]);
+  };
+
+  for (const [query, expected] of [
+    [{}, [button, audio, counter]], [{ q: "  COUNTER " }, [button, counter]], [{ q: "meera" }, [audio]], [{ q: "def456" }, [audio]], [{ q: requestId }, [audio]],
+    [{ q: "%" }, [audio]], [{ q: "counter_" }, [button]], [{ q: "nothing like this" }, []],
+    [{ category: "broken" }, [button, audio]], [{ device: "phone" }, [button, counter]], [{ language: "hi" }, [audio]], [{ screen: "library" }, [audio]],
+    [{ category: "broken", device: "phone", q: "counter" }, [button]],
+    [{ from: "2026-03-02" }, [button, audio]], [{ to: "2026-03-01" }, [counter]], [{ from: "2026-03-02", to: "2026-03-02" }, [audio]],
+  ]) assert.deepEqual(await found(query), expected, JSON.stringify(query));
+
+  assert.deepEqual((await call(superAdmin, "GET", "/admin/feedback", undefined, 200)).data.screens.toSorted(), ["home", "library", "shivir"]);
+  const file = await call(superAdmin, "GET", "/admin/feedback/export?q=meera&device=web", undefined, 200);
+  assert.ok(file.body.includes("Audio stops") && !file.body.includes("Navkar") && !file.body.includes("button is missing"));
+
+  for (const wrong of ["from=2026-02-30", "from=2026-03-02&to=2026-03-01", "device=watch", "language=fr", "screen=nowhere", `q=${"a".repeat(101)}`, "q=%00", "pageSize=30", "page=0", "until=yesterday"]) {
+    await call(superAdmin, "GET", `/admin/feedback?${wrong}`, undefined, 400);
+  }
+  // The tabs only the main admin has can be named too.
+  await call(superAdmin, "POST", "/feedback", draft({ page: "feedback" }), 201);
+  await call(superAdmin, "POST", "/feedback", draft({ page: "activity" }), 201);
+}));
+
 test("the list turns pages, the export is safe in a spreadsheet, and old or orphaned messages go", () => withFeedback(async ({ call, rows, pool, feedback }) => {
   await pool.query(`
     INSERT INTO feedback (at, account_id, client_id, category, message, version, page, device, locale, theme)
     SELECT now() - n * interval '1 day', $1, gen_random_uuid(), 'idea', 'Message number ' || n, 'abc', 'home', 'web', 'en', 'light' FROM generate_series(1, 65) AS n
   `, [parent]);
+  const get = async (query) => (await call(superAdmin, "GET", `/admin/feedback?${new URLSearchParams(query)}`, undefined, 200)).data;
+  const { until, total } = await get({ pageSize: 10 });
+  assert.equal(total, 65);
+  // A message that arrives while the pages are turned does not move them.
+  await call(organizer, "POST", "/feedback", draft({ message: "Arrived while reading" }), 201);
   const seen = [];
-  for (let next = "", round = 0; next !== null && round < 5; round++) {
-    const { data } = await call(superAdmin, "GET", `/admin/feedback${next && `?before=${next}`}`, undefined, 200);
-    seen.push(...data.messages.map(({ message }) => message));
-    next = data.next;
-  }
+  for (let page = 1; page <= 7; page++) seen.push(...(await get({ pageSize: 10, page, until })).messages.map(({ message }) => message));
   assert.deepEqual(seen, Array.from({ length: 65 }, (_, index) => `Message number ${index + 1}`));
+  const fresh = await get({ pageSize: 100 });
+  assert.deepEqual([fresh.total, fresh.messages[0].message], [66, "Arrived while reading"]);
+  const beyond = await get({ pageSize: 50, page: 99, until });
+  assert.deepEqual([beyond.page, beyond.messages.length], [2, 15], "a page past the end shows the last one");
 
   await pool.query("UPDATE accounts SET display_name = '@SUM(A1)' WHERE id = $1", [outsider]);
   for (const message of ["=HYPERLINK(\"http://x\")", "+1234567890", "-1234567890", "@formula here", "plain, with \"quotes\"\nand a second line"]) await call(outsider, "POST", "/feedback", draft({ message, category: "sound" }), 201);

@@ -60,10 +60,10 @@ export async function provisionOrganizer(client: Client, email: string, displayN
   const accountId = await ensureEmailAccount(client, email, displayName);
   await client.query(`
     WITH granted AS (
-      INSERT INTO memberships (shivir_id, account_id, role) VALUES ($1, $2, 'organizer')
+      INSERT INTO memberships (shivir_id, account_id, role) VALUES ($1, $2, 'shivir_admin')
       ON CONFLICT (shivir_id, account_id, role) DO NOTHING RETURNING shivir_id, account_id
     )
-    INSERT INTO audit_events (account_id, shivir_id, action) SELECT account_id, shivir_id, 'organizer_granted' FROM granted
+    INSERT INTO audit_events (account_id, shivir_id, action) SELECT account_id, shivir_id, 'shivir_admin_granted' FROM granted
   `, [scope.id, accountId]);
   return true;
 }

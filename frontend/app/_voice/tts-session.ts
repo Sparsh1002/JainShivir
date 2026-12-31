@@ -2,7 +2,7 @@ import { TTS_IDS } from "./manifest";
 import { getModelStore } from "./model-store";
 import { emitVoiceProgress } from "./progress";
 import { ttsDecoderThreads, voiceThreadBudget } from "./runtime-budget";
-import { prepareSpeakText } from "./speak-lexicon";
+import { prepareSpeakText, resolveSpeakLang } from "./speak-lexicon";
 import { ownCopy, transferList } from "./transfer";
 import { voiceMarkEnd, voiceMarkStart } from "./voice-metrics";
 
@@ -18,8 +18,9 @@ export function mithiVoice(speaker: "woman" | "man" | string): string {
   return "malini";
 }
 
-export function mithiLang(locale: string): "hi" | "en" {
-  return locale.toLowerCase().startsWith("en") ? "en" : "hi";
+/** Route Mithi to English or Hindi G2P from locale + spoken text script. */
+export function mithiLang(locale: string, text = ""): "hi" | "en" {
+  return resolveSpeakLang(locale, text);
 }
 
 function withTimeout<T>(promise: Promise<T>, ms: number, label: string, signal?: AbortSignal): Promise<T> {
@@ -187,14 +188,16 @@ export class TtsEngine {
         onDone: () => { cleanup(); resolve(); },
         onError: (err) => { cleanup(); reject(err); },
       });
+      const lang = mithiLang(locale, text);
       this.#worker!.postMessage({
         type: "synth",
         id,
         // Lexicon only — no second model. Fixes Latin Jain/Hindi words inside English.
-        text: prepareSpeakText(text, locale),
-        lang: mithiLang(locale),
+        text: prepareSpeakText(text, locale, lang),
+        lang,
         voice: mithiVoice(speaker),
-        opts: { speed: opts.speed ?? 1 },
+        // Slightly steadier for English eSpeak → Indic voices; Hindi stays natural at 1×.
+        opts: { speed: (opts.speed ?? 1) * (lang === "en" ? 0.96 : 1) },
       });
     });
   }

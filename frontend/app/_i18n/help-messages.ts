@@ -6,11 +6,12 @@ export type HelpTopic = typeof helpTopics[number] | "staff";
 export type HelpItem = { q: string; a: string };
 
 // Who each staff question is for, in the order of items.staff. A super admin sees all of them.
-export type StaffReader = "organizer" | "shivir_admin" | "quiz_admin" | "live_host";
-const quizTeam: StaffReader[] = ["quiz_admin", "live_host"];
-const leaders: StaffReader[] = ["organizer", "shivir_admin"];
+export type StaffReader = "shivir_admin" | "quiz_admin" | "library_admin";
+const camp: StaffReader[] = ["shivir_admin"];
+const quizTeam: StaffReader[] = ["quiz_admin", "shivir_admin"];
+const libraryTeam: StaffReader[] = ["library_admin", "shivir_admin"];
 export const staffReaders: StaffReader[][] = [
-  ["organizer"], ["organizer"], ["organizer"], ["organizer"], leaders, leaders, ["shivir_admin"], ["shivir_admin"], ["shivir_admin"], leaders, quizTeam, ["live_host"], quizTeam, ["shivir_admin"],
+  camp, camp, camp, camp, camp, camp, camp, camp, camp, camp, quizTeam, quizTeam, quizTeam, libraryTeam,
 ];
 
 export type HelpMessages = {
@@ -32,7 +33,7 @@ export const helpMessages: Record<Locale, HelpMessages> = {
     },
     items: {
       start: [
-        { q: "How do I make an account?", a: "Tap “Create an account”, choose Shravak or Shravika, and enter your email or 10-digit WhatsApp number. Type the 6-digit code we send (email or WhatsApp), then fill in your details. You must be 18 or older. There is no password." },
+        { q: "How do I make an account?", a: "Tap “Create an account”, choose the picture that fits you, and enter your email or 10-digit WhatsApp number. Type the 6-digit code we send (email or WhatsApp), then fill in your details. You must be 18 or older. There is no password." },
         { q: "How does sign-in work, and how long do I stay signed in?", a: "We send a new 6-digit code to your email or WhatsApp each time. There is no password. You stay signed in for 24 hours on that phone or computer." },
         { q: "How do I change the language?", a: "In your Profile, open “Text and language” and choose Hindi, Hinglish, or English. Before you sign in, use the settings button at the top of the page." },
         { q: "How do I find something quickly?", a: "Use the search at the top. It finds pages, quizzes, books, and help in all three languages." },
@@ -64,7 +65,7 @@ export const helpMessages: Record<Locale, HelpMessages> = {
         { q: "What name do others see?", a: "Your short name from the profile, such as ‘Asha S.’, and your avatar. You do not type a name. To hide your name in “Leaders”, turn off “Show my name” there." },
       ],
       library: [
-        { q: "What is in the library?", a: "Books as PDF files, and videos. Everyone who is signed in can open them, after a Shivir admin has approved them." },
+        { q: "What is in the library?", a: "Books as PDF files, and videos. Everyone who is signed in can open them, after a Shivir manager or library admin has approved them." },
         { q: "How do I search in a book or keep my place?", a: "In the reader, the magnifying glass searches and the ribbon keeps a bookmark. Your page and the books under “Saved” are remembered on that phone." },
         { q: "Can I read without internet?", a: "Yes. Tap the arrow on a book’s cover and wait for “Downloaded”. It is then under “Downloads”. Connect once every 7 days to keep your books open. Signing out removes them. Videos need internet." },
         { q: "A book or video has a mistake. Whom do I tell?", a: "Tell an organizer, or use “Send feedback” in your Profile and choose “Content or translation is wrong”." },
@@ -92,8 +93,8 @@ export const helpMessages: Record<Locale, HelpMessages> = {
         { q: "When does the microphone listen?", a: "Only after you tap “Speak your question”, and it stops when you do. Our server turns your words into text and does not keep the recording. If that is not possible, your browser may use its own online service." },
       ],
       safety: [
-        { q: "Who can see my details?", a: "Your photo, date of birth, and place are shown only to you. Other players see your avatar, short name, and score. The quiz team and super admins see your full name, times, score, and answers." },
-        { q: "What is kept about my child, and who sees it?", a: "The child’s name, one parent’s number, attendance, and Tap. Only the organizers of that Shivir and the parent with that number see the child’s record. Admins see numbers without names." },
+        { q: "Who can see my details?", a: "Your photo, date of birth, and place are shown only to you. Other players see your avatar, short name, and score. The quiz team, Central managers, and super admins see your full name, times, score, and answers. Central managers and super admins also see part of your email or number." },
+        { q: "What is kept about my child, and who sees it?", a: "The child’s name, one parent’s number, attendance, and Tap. Only that Shivir’s managers, Central managers, super admins, and the parent with that number see the child’s record." },
         { q: "How do I delete my account?", a: "Open your Profile and tap “Delete my account” at the very end. Your profile, results, feedback, and what the AI remembers are deleted at once. A child’s record stays with the Shivir, so ask the organizer about that." },
         { q: "Can I get a copy of my details?", a: "Yes. “Download my details” in your Profile gives you a file with your profile and your feedback messages. Ask us if you need anything else." },
         { q: "Are there ads? Do you sell my details?", a: "No ads, and we do not sell anyone’s details." },
@@ -104,7 +105,7 @@ export const helpMessages: Record<Locale, HelpMessages> = {
         { q: "It says my code is wrong.", a: "Use the newest code. It works for 5 minutes, and after 5 wrong tries you need a new one." },
         { q: "I can’t hear anything.", a: "Turn up the phone’s volume and turn off silent mode. Then open “Sound and voice” in your Profile and check that “Sounds” is on." },
         { q: "A page does not open.", a: "Check your internet and tap “Try again”. If that does not help, close the app and open it again." },
-        { q: "I am on the Shivir team, but I don’t see my tools.", a: "Ask your Shivir admin to give you the role. They need the verified email of your account. Then open the app again." },
+        { q: "I am on the Shivir team, but I don’t see my tools.", a: "Ask a Central manager or super admin to give you the role. Tell them the email or phone number of your account. Then open the app again." },
         { q: "How do I report a problem or share an idea?", a: "Tap “Send feedback” near the end of your Profile. The super admins read it with your name. Please never write a sign-in code. Messages are deleted after a year at the latest." },
       ],
       staff: [
@@ -112,16 +113,16 @@ export const helpMessages: Record<Locale, HelpMessages> = {
         { q: "A parent has a new number, or a child is marked for checking. What do I do?", a: "Open the child and tap “Change parent’s number”. The old number loses access at once. If a parent said the child is not theirs, check the number and save it again." },
         { q: "How do I mark attendance quickly?", a: "Mark those who are absent, tap “Mark the rest present”, then “Save attendance”. You can correct a saved day later." },
         { q: "Can I download attendance and Tap?", a: "Yes. Open Attendance or Tap, then “Download for Excel”, for up to 31 days. The file has children’s names, so share it only with people who need it, and delete it afterwards." },
-        { q: "What does the Dashboard show?", a: "Who is here today, open tasks, and how attendance, Tap, and quizzes are going. “Please check on them” lists children who were absent for 2 days or more. Only organizers of that Shivir see the names." },
-        { q: "How do I send a notice?", a: "Tap the bell, then “Post a notice”. It goes to your Shivir and is shown for 30 days. “Show it later” sets a later time. Only a super admin can write to everyone." },
-        { q: "How do I give someone a role?", a: "They first need an account with a verified email. Then open Staff, enter that email, choose the role, and tap “Grant access”. Only a super admin can appoint a Shivir admin." },
-        { q: "How do I add the day’s programme?", a: "Organizers and Shivir admins can change it. Open Shivir and tap “Add to programme”. Enter the date, time, and title. “Copy this day” puts the same items on another day." },
-        { q: "How do I set up groups, our own Tap entries, absence notices, or a contact?", a: "In Staff, choose your Shivir and open “Groups, Tap, and absence notice”. Everything there is optional. Parents hear about an absence 5 minutes after it is saved." },
-        { q: "How do I add a book or video?", a: "Use “Add a PDF or video”: a PDF up to 15 MB, a video up to 60 MB, or a YouTube link. A Shivir admin or super admin then taps “Approve and publish”. Add only what you may share." },
-        { q: "How do I make a quiz?", a: "In Quizzes, open “Manage” and tap “New quiz”. Choose timed or live and a ready-made set of rules, which you can change under “Time and rules”. AI can suggest or translate questions, so check each one before you tap “Publish”." },
+        { q: "What does the Dashboard show?", a: "Who is here today, open tasks, and how attendance, Tap, and quizzes are going. “Please check on them” lists children who were absent for 2 days or more. Only that Shivir’s managers, Central managers, and super admins see the names." },
+        { q: "How do I send a notice?", a: "Tap the bell, then “Post a notice”. It goes to your Shivir and is shown for 30 days. “Show it later” sets a later time. Only super admins and Central managers can write to everyone." },
+        { q: "How do I give someone a role?", a: "They first need an account. Central managers and super admins open “Users and roles”, find the person by name, phone, or email, choose under “Add role”, and tap “Apply”. For a Shivir manager you also choose the Shivir. Only a super admin can appoint a Central manager." },
+        { q: "How do I add the day’s programme?", a: "Shivir managers can change it. Open Shivir and tap “Add to programme”. Enter the date, time, and title. “Copy this day” puts the same items on another day." },
+        { q: "How do I set up groups, our own Tap entries, absence notices, or a contact?", a: "Open Shivir. Under “Manage Shivirs”, choose your Shivir and open “Groups, Tap, and absence notice”. Everything there is optional. Parents hear about an absence 5 minutes after it is saved." },
+        { q: "How do I add a book or video?", a: "Use “Add a PDF or video”: a PDF up to 15 MB, a video up to 60 MB, or a YouTube link. A Shivir manager, library admin, Central manager, or super admin then taps “Approve and publish”. Add only what you may share." },
+        { q: "How do I make a quiz?", a: "Quiz admins, Central managers, and super admins can do this. In Quizzes, open “Manage” and tap “New quiz”. Choose timed or live and a ready-made set of rules, which you can change under “Time and rules”. AI can suggest or translate questions, so check each one before you tap “Publish”." },
         { q: "How do I run a live quiz?", a: "The lobby opens by itself 15 minutes before, and the quiz starts by itself. You can also tap “Open lobby”, “Start now”, or “5 minutes later”. If your phone loses the connection, the quiz goes on without you." },
         { q: "Where are the results, and can I export them?", a: "Open “Results” in “Manage”. Use “Download these results”, or “Download results for a period” for up to 92 days, as Excel or CSV. The file has names, times, scores, and answers, so share it with care." },
-        { q: "What does the activity log show?", a: "Who did what and when in your Shivir, such as a role change. It never shows what someone wrote. Entries are kept for 365 days." },
+        { q: "What does the audit trail show?", a: "Only a super admin can open Audit. It lists who did what across the app, which feature or action it was, and when. It never shows passwords, codes, chat, or answers. Entries are kept for 365 days." },
       ],
     },
     permissions: {
@@ -147,7 +148,7 @@ export const helpMessages: Record<Locale, HelpMessages> = {
     },
     items: {
       start: [
-        { q: "खाता कैसे बनाऊँ?", a: "“खाता बनाएँ” दबाएँ, श्रावक या श्राविका चुनें और अपना ईमेल या 10 अंकों का व्हाट्सऐप नंबर लिखें। ईमेल या व्हाट्सऐप पर आया 6 अंकों का कोड डालें और अपनी जानकारी भरें। उम्र 18 साल या उससे ज़्यादा होनी चाहिए। कोई पासवर्ड नहीं है।" },
+        { q: "खाता कैसे बनाऊँ?", a: "“खाता बनाएँ” दबाएँ, अपने जैसा चित्र चुनें और अपना ईमेल या 10 अंकों का व्हाट्सऐप नंबर लिखें। ईमेल या व्हाट्सऐप पर आया 6 अंकों का कोड डालें और अपनी जानकारी भरें। उम्र 18 साल या उससे ज़्यादा होनी चाहिए। कोई पासवर्ड नहीं है।" },
         { q: "लॉगिन कैसे होता है, और कब तक चलता है?", a: "हर बार ईमेल या व्हाट्सऐप पर 6 अंकों का नया कोड आता है। कोई पासवर्ड नहीं है। उस फ़ोन या कंप्यूटर पर लॉगिन 24 घंटे चलता है।" },
         { q: "भाषा कैसे बदलूँ?", a: "प्रोफ़ाइल में “अक्षर और भाषा” खोलें और हिंदी, हिंग्लिश या अंग्रेज़ी चुनें। लॉगिन से पहले पेज के ऊपर वाला सेटिंग्स बटन दबाएँ।" },
         { q: "कोई चीज़ जल्दी कैसे ढूँढूँ?", a: "ऊपर की खोज में लिखें। इसमें पेज, प्रश्नोत्तरी, पुस्तकें और मदद तीनों भाषाओं में मिलती है।" },
@@ -179,7 +180,7 @@ export const helpMessages: Record<Locale, HelpMessages> = {
         { q: "दूसरों को मेरा कौन सा नाम दिखता है?", a: "प्रोफ़ाइल से आपका छोटा नाम, जैसे ‘आशा श.’, और आपका अवतार। नाम लिखना नहीं पड़ता। “रैंकिंग” में नाम छिपाने के लिए वहाँ “मेरा नाम दिखाएँ” बंद करें।" },
       ],
       library: [
-        { q: "पुस्तकालय में क्या है?", a: "PDF पुस्तकें और वीडियो। शिविर व्यवस्थापक की स्वीकृति के बाद लॉगिन करने वाला हर व्यक्ति इन्हें खोल सकता है।" },
+        { q: "पुस्तकालय में क्या है?", a: "PDF पुस्तकें और वीडियो। शिविर प्रबंधक या पुस्तकालय व्यवस्थापक की स्वीकृति के बाद लॉगिन करने वाला हर व्यक्ति इन्हें खोल सकता है।" },
         { q: "पुस्तक में कैसे खोजूँ और अपना पन्ना कैसे याद रखूँ?", a: "पढ़ते समय ऊपर का खोज चिह्न खोजता है और रिबन बुकमार्क लगाता है। आपका पन्ना और “सहेजे हुए” की पुस्तकें उसी फ़ोन पर याद रहती हैं।" },
         { q: "क्या बिना इंटरनेट के पढ़ सकते हैं?", a: "हाँ। पुस्तक के आवरण का तीर दबाएँ और “डाउनलोड हो गई” दिखने तक रुकें। पुस्तक “डाउनलोड” में मिलेगी। उसे खुली रखने के लिए 7 दिन में एक बार इंटरनेट से जुड़ें। लॉगआउट पर वह हट जाती है। वीडियो के लिए इंटरनेट चाहिए।" },
         { q: "किसी पुस्तक या वीडियो में गलती है। किसे बताऊँ?", a: "आयोजक को बताएँ, या प्रोफ़ाइल में “सुझाव या समस्या बताएँ” खोलकर “सामग्री या अनुवाद गलत है” चुनें।" },
@@ -207,8 +208,8 @@ export const helpMessages: Record<Locale, HelpMessages> = {
         { q: "माइक्रोफ़ोन कब सुनता है?", a: "केवल “बोलकर पूछें” दबाने के बाद, और आपके रुकते ही बंद हो जाता है। हमारा सर्वर आपकी बात को लिखता है और रिकॉर्डिंग नहीं रखता। ऐसा न हो पाए, तो आपका ब्राउज़र अपनी ऑनलाइन सेवा का उपयोग कर सकता है।" },
       ],
       safety: [
-        { q: "मेरी जानकारी कौन देख सकता है?", a: "फ़ोटो, जन्मतिथि और जगह केवल आपको दिखती है। दूसरे खिलाड़ियों को आपका अवतार, छोटा नाम और अंक दिखते हैं। प्रश्नोत्तरी की टीम और मुख्य व्यवस्थापक को आपका पूरा नाम, समय, अंक और उत्तर दिखते हैं।" },
-        { q: "मेरे बच्चे का क्या रखा जाता है और कौन देखता है?", a: "बच्चे का नाम, एक अभिभावक का नंबर, उपस्थिति और तप। बच्चे का रिकॉर्ड केवल उस शिविर के आयोजक और उस नंबर वाले अभिभावक देखते हैं। व्यवस्थापकों को बिना नाम के केवल गिनती दिखती है।" },
+        { q: "मेरी जानकारी कौन देख सकता है?", a: "फ़ोटो, जन्मतिथि और जगह केवल आपको दिखती है। दूसरे खिलाड़ियों को आपका अवतार, छोटा नाम और अंक दिखते हैं। प्रश्नोत्तरी की टीम, केंद्रीय प्रबंधक और मुख्य व्यवस्थापक को आपका पूरा नाम, समय, अंक और उत्तर दिखते हैं। केंद्रीय प्रबंधक और मुख्य व्यवस्थापक को आपके ईमेल या नंबर का कुछ हिस्सा भी दिखता है।" },
+        { q: "मेरे बच्चे का क्या रखा जाता है और कौन देखता है?", a: "बच्चे का नाम, एक अभिभावक का नंबर, उपस्थिति और तप। बच्चे का रिकॉर्ड केवल उस शिविर के प्रबंधक, केंद्रीय प्रबंधक, मुख्य व्यवस्थापक और उस नंबर वाले अभिभावक देखते हैं।" },
         { q: "अपना खाता कैसे मिटाऊँ?", a: "प्रोफ़ाइल में सबसे नीचे “मेरा खाता मिटाएँ” दबाएँ। आपकी प्रोफ़ाइल, परिणाम, भेजे हुए सुझाव और AI की याद रखी बातें तुरंत मिट जाती हैं। बच्चे का रिकॉर्ड शिविर के पास रहता है, उसके लिए आयोजक से कहें।" },
         { q: "क्या अपनी जानकारी की कॉपी मिल सकती है?", a: "हाँ। प्रोफ़ाइल में “मेरी जानकारी डाउनलोड करें” से एक फ़ाइल मिलती है, जिसमें आपकी प्रोफ़ाइल और आपके भेजे सुझाव होते हैं। कुछ और चाहिए तो हमसे माँगें।" },
         { q: "क्या विज्ञापन हैं? क्या मेरी जानकारी बेची जाती है?", a: "न विज्ञापन हैं, न हम किसी की जानकारी बेचते हैं।" },
@@ -219,7 +220,7 @@ export const helpMessages: Record<Locale, HelpMessages> = {
         { q: "कोड गलत बता रहा है।", a: "सबसे नया कोड डालें। वह 5 मिनट चलता है। 5 बार गलत होने पर नया कोड लेना पड़ता है।" },
         { q: "कोई आवाज़ नहीं आ रही।", a: "फ़ोन की आवाज़ बढ़ाएँ और साइलेंट मोड हटाएँ। फिर प्रोफ़ाइल में “ध्वनि और आवाज़” खोलकर देखें कि “ध्वनि” चालू है।" },
         { q: "कोई पेज नहीं खुल रहा।", a: "इंटरनेट देखें और “फिर कोशिश करें” दबाएँ। फिर भी न खुले, तो ऐप बंद करके दोबारा खोलें।" },
-        { q: "मैं शिविर की टीम में हूँ, पर मेरे काम के बटन नहीं दिखते।", a: "अपने शिविर व्यवस्थापक से ज़िम्मेदारी देने को कहें। उन्हें आपके खाते का सत्यापित ईमेल चाहिए होगा। फिर ऐप दोबारा खोलें।" },
+        { q: "मैं शिविर की टीम में हूँ, पर मेरे काम के बटन नहीं दिखते।", a: "किसी केंद्रीय प्रबंधक या मुख्य व्यवस्थापक से ज़िम्मेदारी देने को कहें। उन्हें अपने खाते का ईमेल या फ़ोन नंबर बताएँ। फिर ऐप दोबारा खोलें।" },
         { q: "कोई समस्या या सुझाव कैसे बताऊँ?", a: "प्रोफ़ाइल में नीचे “सुझाव या समस्या बताएँ” दबाएँ। मुख्य व्यवस्थापक इसे आपके नाम के साथ पढ़ते हैं। लॉगिन कोड कभी न लिखें। संदेश ज़्यादा से ज़्यादा एक साल रहता है।" },
       ],
       staff: [
@@ -227,16 +228,16 @@ export const helpMessages: Record<Locale, HelpMessages> = {
         { q: "अभिभावक का नंबर बदल गया, या बच्चे पर जाँचने का निशान है। क्या करूँ?", a: "बच्चे को खोलें और “अभिभावक का नंबर बदलें” दबाएँ। पुराने नंबर पर बच्चा तुरंत दिखना बंद हो जाता है। किसी ने कहा हो कि बच्चा उनका नहीं है, तो नंबर जाँचकर फिर सहेजें।" },
         { q: "उपस्थिति जल्दी कैसे भरूँ?", a: "जो नहीं आए, उन्हें अनुपस्थित करें। फिर “बाकी सबको उपस्थित करें” और “उपस्थिति सहेजें” दबाएँ। सहेजे हुए दिन को बाद में ठीक कर सकते हैं।" },
         { q: "क्या उपस्थिति और तप डाउनलोड कर सकते हैं?", a: "हाँ। उपस्थिति या तप खोलें, फिर “Excel के लिए डाउनलोड करें” दबाएँ, 31 दिन तक के लिए। फ़ाइल में बच्चों के नाम हैं, इसलिए केवल ज़रूरी लोगों को दें और बाद में मिटा दें।" },
-        { q: "डैशबोर्ड में क्या दिखता है?", a: "आज कौन आया, कौन से काम बाकी हैं, और उपस्थिति, तप और प्रश्नोत्तरी कैसी चल रही हैं। “कृपया इनका हाल पूछें” में 2 या ज़्यादा दिन से अनुपस्थित बच्चे हैं। उनके नाम केवल उस शिविर के आयोजक देखते हैं।" },
-        { q: "सूचना कैसे भेजूँ?", a: "ऊपर घंटी दबाएँ, फिर “सूचना भेजें”। यह आपके शिविर को जाती है और 30 दिन दिखती है। “बाद में दिखाएँ” से आगे का समय चुनें। सबको सूचना केवल मुख्य व्यवस्थापक भेज सकते हैं।" },
-        { q: "किसी को ज़िम्मेदारी कैसे दूँ?", a: "पहले उनका सत्यापित ईमेल वाला खाता होना चाहिए। फिर कार्यकर्ता पेज पर वह ईमेल डालें, ज़िम्मेदारी चुनें और “अनुमति दें” दबाएँ। शिविर व्यवस्थापक केवल मुख्य व्यवस्थापक बनाते हैं।" },
-        { q: "दिन का कार्यक्रम कैसे जोड़ूँ?", a: "आयोजक और शिविर व्यवस्थापक इसे बदल सकते हैं। शिविर खोलें और “कार्यक्रम जोड़ें” दबाएँ। तारीख, समय और नाम लिखें। “यह दिन कॉपी करें” से वही कार्यक्रम दूसरे दिन में जुड़ते हैं।" },
-        { q: "समूह, अपने तप, अनुपस्थिति की सूचना या संपर्क कैसे जोड़ूँ?", a: "“कार्यकर्ता” में अपना शिविर चुनें और “समूह, तप और अनुपस्थिति की सूचना” खोलें। वहाँ सब कुछ वैकल्पिक है। अनुपस्थिति सहेजने के 5 मिनट बाद माता-पिता को पता चलता है।" },
-        { q: "पुस्तक या वीडियो कैसे जोड़ूँ?", a: "“PDF या वीडियो जोड़ें” दबाएँ: PDF 15 MB तक, वीडियो 60 MB तक, या YouTube लिंक। फिर शिविर या मुख्य व्यवस्थापक “स्वीकारें और प्रकाशित करें” दबाते हैं। वही जोड़ें जिसे बाँटने की अनुमति हो।" },
-        { q: "प्रश्नोत्तरी कैसे बनाऊँ?", a: "प्रश्नोत्तरी में “प्रबंधन” खोलें और “नई प्रश्नोत्तरी” दबाएँ। समय वाली या लाइव और तैयार नियम चुनें, जिन्हें “समय और नियम” में बदल सकते हैं। AI प्रश्न सुझा या अनुवाद कर सकता है। “प्रकाशित करें” से पहले हर प्रश्न जाँचें।" },
+        { q: "डैशबोर्ड में क्या दिखता है?", a: "आज कौन आया, कौन से काम बाकी हैं, और उपस्थिति, तप और प्रश्नोत्तरी कैसी चल रही हैं। “कृपया इनका हाल पूछें” में 2 या ज़्यादा दिन से अनुपस्थित बच्चे हैं। उनके नाम केवल उस शिविर के प्रबंधक, केंद्रीय प्रबंधक और मुख्य व्यवस्थापक देखते हैं।" },
+        { q: "सूचना कैसे भेजूँ?", a: "ऊपर घंटी दबाएँ, फिर “सूचना भेजें”। यह आपके शिविर को जाती है और 30 दिन दिखती है। “बाद में दिखाएँ” से आगे का समय चुनें। सबको सूचना केवल मुख्य व्यवस्थापक और केंद्रीय प्रबंधक भेज सकते हैं।" },
+        { q: "किसी को ज़िम्मेदारी कैसे दूँ?", a: "पहले उनका खाता होना चाहिए। केंद्रीय प्रबंधक और मुख्य व्यवस्थापक “लोग और ज़िम्मेदारियाँ” खोलें, नाम, फ़ोन या ईमेल से व्यक्ति को खोजें, “ज़िम्मेदारी जोड़ें” में चुनें और “लागू करें” दबाएँ। शिविर प्रबंधक के लिए शिविर भी चुनें। केंद्रीय प्रबंधक केवल मुख्य व्यवस्थापक बनाते हैं।" },
+        { q: "दिन का कार्यक्रम कैसे जोड़ूँ?", a: "शिविर प्रबंधक इसे बदल सकते हैं। शिविर खोलें और “कार्यक्रम जोड़ें” दबाएँ। तारीख, समय और नाम लिखें। “यह दिन कॉपी करें” से वही कार्यक्रम दूसरे दिन में जुड़ते हैं।" },
+        { q: "समूह, अपने तप, अनुपस्थिति की सूचना या संपर्क कैसे जोड़ूँ?", a: "“शिविर” पेज पर “शिविर प्रबंधन” में अपना शिविर चुनें और “समूह, तप और अनुपस्थिति की सूचना” खोलें। वहाँ सब कुछ वैकल्पिक है। अनुपस्थिति सहेजने के 5 मिनट बाद माता-पिता को पता चलता है।" },
+        { q: "पुस्तक या वीडियो कैसे जोड़ूँ?", a: "“PDF या वीडियो जोड़ें” दबाएँ: PDF 15 MB तक, वीडियो 60 MB तक, या YouTube लिंक। फिर शिविर प्रबंधक, पुस्तकालय व्यवस्थापक, केंद्रीय प्रबंधक या मुख्य व्यवस्थापक “स्वीकारें और प्रकाशित करें” दबाते हैं। वही जोड़ें जिसे बाँटने की अनुमति हो।" },
+        { q: "प्रश्नोत्तरी कैसे बनाऊँ?", a: "यह प्रश्नोत्तरी व्यवस्थापक, केंद्रीय प्रबंधक और मुख्य व्यवस्थापक कर सकते हैं। प्रश्नोत्तरी में “प्रबंधन” खोलें और “नई प्रश्नोत्तरी” दबाएँ। समय वाली या लाइव और तैयार नियम चुनें, जिन्हें “समय और नियम” में बदल सकते हैं। AI प्रश्न सुझा या अनुवाद कर सकता है। “प्रकाशित करें” से पहले हर प्रश्न जाँचें।" },
         { q: "लाइव प्रश्नोत्तरी कैसे चलाऊँ?", a: "प्रतीक्षा कक्ष 15 मिनट पहले अपने आप खुलता है और प्रश्नोत्तरी अपने आप शुरू होती है। चाहें तो “प्रतीक्षा कक्ष खोलें”, “अभी शुरू करें” या “5 मिनट बाद” दबाएँ। आपका इंटरनेट टूटे, तो भी वह चलती रहती है।" },
         { q: "परिणाम कहाँ हैं, और क्या उन्हें डाउनलोड कर सकते हैं?", a: "“प्रबंधन” में “परिणाम” खोलें। “यह परिणाम डाउनलोड करें”, या 92 दिन तक के लिए “कई दिनों के परिणाम डाउनलोड करें” चुनें, Excel या CSV में। फ़ाइल में नाम, समय, अंक और उत्तर हैं, इसलिए सोच-समझकर ही दें।" },
-        { q: "गतिविधि लॉग में क्या दिखता है?", a: "आपके शिविर में किसने, क्या और कब किया, जैसे ज़िम्मेदारी बदलना। किसी का लिखा हुआ इसमें नहीं दिखता। यह 365 दिन रखा जाता है।" },
+        { q: "ऑडिट ट्रेल में क्या दिखता है?", a: "केवल मुख्य व्यवस्थापक ऑडिट खोल सकते हैं। इसमें ऐप भर में किसने क्या किया, कौन-सी सुविधा या काम, और कब, यह सब दिखता है। पासवर्ड, कोड, चैट या उत्तर नहीं। यह 365 दिन रखा जाता है।" },
       ],
     },
     permissions: {
@@ -262,7 +263,7 @@ export const helpMessages: Record<Locale, HelpMessages> = {
     },
     items: {
       start: [
-        { q: "Account kaise banaun?", a: "“Account banayein” dabayein, Shravak ya Shravika chunein aur apna email ya 10-digit WhatsApp number likhein. Email ya WhatsApp par aaya 6-digit code daalein aur apni details bharein. Umar 18 saal ya usse zyada honi chahiye. Koi password nahi hai." },
+        { q: "Account kaise banaun?", a: "“Account banayein” dabayein, apne jaisa chitra chunein aur apna email ya 10-digit WhatsApp number likhein. Email ya WhatsApp par aaya 6-digit code daalein aur apni details bharein. Umar 18 saal ya usse zyada honi chahiye. Koi password nahi hai." },
         { q: "Sign-in kaise hota hai, aur kab tak chalta hai?", a: "Har baar email ya WhatsApp par naya 6-digit code aata hai. Koi password nahi hai. Us phone ya computer par sign-in 24 ghante chalta hai." },
         { q: "Bhasha kaise badlun?", a: "Profile mein “Text aur bhasha” kholein aur Hindi, Hinglish ya English chunein. Sign-in se pehle page ke upar wala settings button dabayein." },
         { q: "Koi cheez jaldi kaise dhoondhun?", a: "Upar ki search mein likhein. Isme pages, quizzes, books aur help teeno bhashaon mein milte hain." },
@@ -294,7 +295,7 @@ export const helpMessages: Record<Locale, HelpMessages> = {
         { q: "Doosron ko mera kaunsa naam dikhta hai?", a: "Profile se aapka chhota naam, jaise ‘Asha S.’, aur aapka avatar. Naam likhna nahi padta. “Leaders” mein naam chhupane ke liye wahan “Mera naam dikhayein” off karein." },
       ],
       library: [
-        { q: "Library mein kya hai?", a: "PDF books aur videos. Shivir admin ke approve karne ke baad sign-in karne wala har vyakti inhe khol sakta hai." },
+        { q: "Library mein kya hai?", a: "PDF books aur videos. Shivir manager ya library admin ke approve karne ke baad sign-in karne wala har vyakti inhe khol sakta hai." },
         { q: "Book mein kaise khojun aur apna page kaise yaad rakhun?", a: "Padhte samay upar ka search icon khojta hai aur ribbon bookmark lagata hai. Aapka page aur “Saved” ki books usi phone par yaad rehti hain." },
         { q: "Kya bina internet ke padh sakte hain?", a: "Haan. Book ke cover ka arrow dabayein aur “Download ho gayi” dikhne tak rukein. Book “Downloads” mein milegi. Use khuli rakhne ke liye 7 din mein ek baar internet se judein. Sign out par woh hat jaati hai. Videos ke liye internet chahiye." },
         { q: "Kisi book ya video mein galti hai. Kise bataun?", a: "Organizer ko batayein, ya Profile mein “Sujhav ya samasya batayein” kholkar “Content ya translation galat hai” chunein." },
@@ -322,8 +323,8 @@ export const helpMessages: Record<Locale, HelpMessages> = {
         { q: "Microphone kab sunta hai?", a: "Sirf “Bolkar poochein” dabane ke baad, aur aapke rukte hi band ho jaata hai. Hamara server aapki baat ko text mein likhta hai aur recording nahi rakhta. Aisa na ho paye, to aapka browser apni online service use kar sakta hai." },
       ],
       safety: [
-        { q: "Meri details kaun dekh sakta hai?", a: "Photo, date of birth aur jagah sirf aapko dikhti hai. Doosre players ko aapka avatar, chhota naam aur score dikhta hai. Quiz team aur super admins ko aapka poora naam, time, score aur answers dikhte hain." },
-        { q: "Mere bachche ka kya rakha jaata hai aur kaun dekhta hai?", a: "Bachche ka naam, ek parent ka number, attendance aur Tap. Bachche ka record sirf us Shivir ke organizers aur us number wale parent dekhte hain. Admins ko bina naam ke sirf ginti dikhti hai." },
+        { q: "Meri details kaun dekh sakta hai?", a: "Photo, date of birth aur jagah sirf aapko dikhti hai. Doosre players ko aapka avatar, chhota naam aur score dikhta hai. Quiz team, Central managers aur super admins ko aapka poora naam, time, score aur answers dikhte hain. Central managers aur super admins ko aapke email ya number ka kuch hissa bhi dikhta hai." },
+        { q: "Mere bachche ka kya rakha jaata hai aur kaun dekhta hai?", a: "Bachche ka naam, ek parent ka number, attendance aur Tap. Bachche ka record sirf us Shivir ke managers, Central managers, super admins aur us number wale parent dekhte hain." },
         { q: "Apna account kaise delete karun?", a: "Profile mein sabse neeche “Mera account delete karein” dabayein. Aapki profile, results, feedback aur AI ki yaad rakhi baatein turant delete ho jaati hain. Bachche ka record Shivir ke paas rehta hai, uske liye organizer se kahein." },
         { q: "Kya apni details ki copy mil sakti hai?", a: "Haan. Profile mein “Meri details download karein” se ek file milti hai, jisme aapki profile aur aapke feedback messages hote hain. Kuch aur chahiye to humse maangein." },
         { q: "Kya ads hain? Kya meri details bechi jaati hain?", a: "Na ads hain, na hum kisi ki details bechte hain." },
@@ -334,7 +335,7 @@ export const helpMessages: Record<Locale, HelpMessages> = {
         { q: "Code galat bata raha hai.", a: "Sabse naya code daalein. Woh 5 minute chalta hai. 5 baar galat hone par naya code lena padta hai." },
         { q: "Koi awaaz nahi aa rahi.", a: "Phone ka volume badhayein aur silent mode hatayein. Phir Profile mein “Sound aur awaaz” kholkar dekhein ki “Sounds” on hai." },
         { q: "Koi page nahi khul raha.", a: "Internet dekhein aur “Phir koshish karein” dabayein. Phir bhi na khule, to app band karke dobara kholein." },
-        { q: "Main Shivir ki team mein hoon, par mere tools nahi dikhte.", a: "Apne Shivir admin se role dene ko kahein. Unhe aapke account ka verified email chahiye hoga. Phir app dobara kholein." },
+        { q: "Main Shivir ki team mein hoon, par mere tools nahi dikhte.", a: "Kisi Central manager ya super admin se role dene ko kahein. Unhe apne account ka email ya phone number batayein. Phir app dobara kholein." },
         { q: "Koi samasya ya sujhav kaise bataun?", a: "Profile mein neeche “Sujhav ya samasya batayein” dabayein. Super admins ise aapke naam ke saath padhte hain. Sign-in code kabhi na likhein. Message zyada se zyada ek saal rehta hai." },
       ],
       staff: [
@@ -342,16 +343,16 @@ export const helpMessages: Record<Locale, HelpMessages> = {
         { q: "Parent ka number badal gaya, ya bachche par check karne ka mark hai. Kya karun?", a: "Bachche ko kholein aur “Parent ka number badlein” dabayein. Purane number par bachcha turant dikhna band ho jaata hai. Kisi ne kaha ho ki bachcha unka nahi hai, to number check karke phir save karein." },
         { q: "Attendance jaldi kaise bharun?", a: "Jo nahi aaye, unhe absent karein. Phir “Baaki sabko present karein” aur “Attendance save karein” dabayein. Save kiye hue din ko baad mein theek kar sakte hain." },
         { q: "Kya attendance aur Tap download kar sakte hain?", a: "Haan. Attendance ya Tap kholein, phir “Excel ke liye download karein” dabayein, 31 din tak ke liye. File mein bachchon ke naam hain, isliye sirf zaroori logon ko dein aur baad mein delete kar dein." },
-        { q: "Dashboard mein kya dikhta hai?", a: "Aaj kaun aaya, kaunse kaam baaki hain, aur attendance, Tap aur quizzes kaise chal rahe hain. “Please inka haal poochein” mein 2 ya zyada din se absent bachche hain. Unke naam sirf us Shivir ke organizers dekhte hain." },
-        { q: "Notice kaise bhejun?", a: "Upar bell dabayein, phir “Notice post karein”. Yeh aapke Shivir ko jaata hai aur 30 din dikhta hai. “Baad mein dikhayein” se aage ka time chunein. Sabko notice sirf super admin bhej sakte hain." },
-        { q: "Kisi ko role kaise dun?", a: "Pehle unka verified email wala account hona chahiye. Phir Staff page par woh email daalein, role chunein aur “Access dein” dabayein. Shivir admin sirf super admin banate hain." },
-        { q: "Din ka programme kaise jodun?", a: "Organizer aur Shivir admin ise badal sakte hain. Shivir kholein aur “Programme mein jodein” dabayein. Tareekh, time aur naam likhein. “Yeh din copy karein” se wahi items doosre din mein judte hain." },
-        { q: "Groups, apne Tap, absence notice ya contact kaise jodun?", a: "Staff mein apna Shivir chunein aur “Groups, Tap aur absence notice” kholein. Wahan sab kuch optional hai. Absent save hone ke 5 minute baad parents ko pata chalta hai." },
-        { q: "Book ya video kaise jodun?", a: "“PDF ya video jodein” dabayein: PDF 15 MB tak, video 60 MB tak, ya YouTube link. Phir Shivir admin ya super admin “Approve aur publish karein” dabate hain. Wahi jodein jise share karne ki permission ho." },
-        { q: "Quiz kaise banaun?", a: "Quizzes mein “Manage” kholein aur “Naya quiz” dabayein. Timed ya live aur taiyaar rules chunein, jinhe “Time aur rules” mein badal sakte hain. AI sawaal suggest ya translate kar sakta hai. “Publish karein” se pehle har sawaal check karein." },
+        { q: "Dashboard mein kya dikhta hai?", a: "Aaj kaun aaya, kaunse kaam baaki hain, aur attendance, Tap aur quizzes kaise chal rahe hain. “Please inka haal poochein” mein 2 ya zyada din se absent bachche hain. Unke naam sirf us Shivir ke managers, Central managers aur super admins dekhte hain." },
+        { q: "Notice kaise bhejun?", a: "Upar bell dabayein, phir “Notice post karein”. Yeh aapke Shivir ko jaata hai aur 30 din dikhta hai. “Baad mein dikhayein” se aage ka time chunein. Sabko notice sirf super admin aur Central manager bhej sakte hain." },
+        { q: "Kisi ko role kaise dun?", a: "Pehle unka account hona chahiye. Central manager aur super admin “Users aur roles” kholein, naam, phone ya email se vyakti ko khojein, “Role jodein” mein chunein aur “Lagu karein” dabayein. Shivir manager ke liye Shivir bhi chunein. Central manager sirf super admin banate hain." },
+        { q: "Din ka programme kaise jodun?", a: "Shivir manager ise badal sakte hain. Shivir kholein aur “Programme mein jodein” dabayein. Tareekh, time aur naam likhein. “Yeh din copy karein” se wahi items doosre din mein judte hain." },
+        { q: "Groups, apne Tap, absence notice ya contact kaise jodun?", a: "Shivir page par “Shivir manage karein” mein apna Shivir chunein aur “Groups, Tap aur absence notice” kholein. Wahan sab kuch optional hai. Absent save hone ke 5 minute baad parents ko pata chalta hai." },
+        { q: "Book ya video kaise jodun?", a: "“PDF ya video jodein” dabayein: PDF 15 MB tak, video 60 MB tak, ya YouTube link. Phir Shivir manager, library admin, Central manager ya super admin “Approve aur publish karein” dabate hain. Wahi jodein jise share karne ki permission ho." },
+        { q: "Quiz kaise banaun?", a: "Yeh Quiz admin, Central manager aur super admin kar sakte hain. Quizzes mein “Manage” kholein aur “Naya quiz” dabayein. Timed ya live aur taiyaar rules chunein, jinhe “Time aur rules” mein badal sakte hain. AI sawaal suggest ya translate kar sakta hai. “Publish karein” se pehle har sawaal check karein." },
         { q: "Live quiz kaise chalaun?", a: "Lobby 15 minute pehle apne aap khulti hai aur quiz apne aap shuru hota hai. Chahein to “Lobby kholein”, “Abhi shuru karein” ya “5 minute baad” dabayein. Aapka internet toote, to bhi quiz chalta rehta hai." },
         { q: "Results kahan hain, aur kya unhe download kar sakte hain?", a: "“Manage” mein “Results” kholein. “Yeh results download karein”, ya 92 din tak ke liye “Kai dinon ke results download karein” chunein, Excel ya CSV mein. File mein naam, time, score aur answers hain, isliye soch-samajhkar hi dein." },
-        { q: "Activity log mein kya dikhta hai?", a: "Aapke Shivir mein kisne, kya aur kab kiya, jaise role badalna. Kisi ka likha hua isme nahi dikhta. Yeh 365 din rakha jaata hai." },
+        { q: "Audit trail mein kya dikhta hai?", a: "Sirf super admin Audit khol sakte hain. Ismein app bhar mein kisne kya kiya, kaunsi feature ya action, aur kab, yeh sab dikhta hai. Password, code, chat ya answers nahi. Yeh 365 din rakha jaata hai." },
       ],
     },
     permissions: {

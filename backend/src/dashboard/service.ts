@@ -1,11 +1,12 @@
 import type { Pool, PoolClient } from "pg";
+import { managesShivir, runsTheApp } from "../platform-access.js";
 import { tapLabels } from "../tap/service.js";
 import { mergeSmall, registrationSteps, type Part } from "./numbers.js";
 
 export const periods = ["today", "week", "all"] as const;
 export type Period = typeof periods[number];
 type Texts = Record<string, { prompt: string; answer: string }>;
-type Scope = { id: string; name: string; startsOn: string | null; endsOn: string | null; organizer: boolean; publishes: boolean };
+type Scope = { id: string; name: string; startsOn: string | null; endsOn: string | null };
 type ChildRow = {
   shivirId: string; groupId: string | null; groupName: string | null; children: number; present: number; marked: number; joined: number; waiting: number;
 };
@@ -39,17 +40,16 @@ export function createDashboard(database: Pool, { logSchema = "logs" }: { logSch
   }
 
   return {
-    // Null when this account runs no Shivir, or not the one it asked for. Organizers and Shivir admins get their own Shivirs, a super admin gets all.
+    // Null when this account manages no Shivir, or not the one it asked for. A Shivir manager gets their own Shivirs, super and central get all.
     overview: (accountId: string, wanted: { shivirId?: string; period?: Period }) => snapshot(async (client) => {
       const { rows: [{ at, today, platform }] } = await client.query<{ at: Date; today: string; platform: boolean }>(
-        `SELECT now() AS at, ${day("now()")}::text AS today, EXISTS (SELECT 1 FROM platform_super_admins WHERE account_id = $1) AS platform`, [accountId]);
+        `SELECT now() AS at, ${day("now()")}::text AS today, ${runsTheApp("$1")} AS platform`, [accountId]);
       const { rows: scopes } = await client.query<Scope>(`
-        SELECT s.id, s.name, s.starts_on::text AS "startsOn", s.ends_on::text AS "endsOn",
-          COALESCE(bool_or(m.role = 'organizer'), false) AS organizer, $2 OR COALESCE(bool_or(m.role = 'shivir_admin'), false) AS publishes
-        FROM shivirs s LEFT JOIN memberships m ON m.shivir_id = s.id AND m.account_id = $1 AND m.role IN ('organizer', 'shivir_admin')
-        WHERE s.archived_at IS NULL AND ($2 OR m.role IS NOT NULL)
-        GROUP BY s.id ORDER BY s.starts_on DESC NULLS LAST, s.name, s.id
-      `, [accountId, platform]);
+        SELECT s.id, s.name, s.starts_on::text AS "startsOn", s.ends_on::text AS "endsOn"
+        FROM shivirs s
+        WHERE s.archived_at IS NULL AND ${managesShivir("$1", "s.id")}
+        ORDER BY s.starts_on DESC NULLS LAST, s.name, s.id
+      `, [accountId]);
       const chosen = wanted.shivirId ? scopes.filter(({ id }) => id === wanted.shivirId) : scopes;
       if ((!platform && !scopes.length) || (wanted.shivirId && !chosen.length)) return null;
 
@@ -105,7 +105,7 @@ export function createDashboard(database: Pool, { logSchema = "logs" }: { logSch
         WHERE c.shivir_id = ANY($1) AND NOT EXISTS (SELECT 1 FROM child_parent_phone_access WHERE shivir_id = c.shivir_id AND child_id = c.id)
           AND NOT EXISTS (SELECT 1 FROM effective_parent_child_links WHERE shivir_id = c.shivir_id AND child_id = c.id)
         ORDER BY c.display_name, c.id LIMIT ${mostNames}
-      `, [current.filter(({ organizer }) => organizer).map(({ id }) => id)]);
+      `, [current.map(({ id }) => id)]);
 
       const { rows: added } = await client.query<{ date: string; count: number }>(`
         SELECT ${day("created_at")}::text AS date, count(*)::int AS count FROM children
@@ -123,8 +123,10 @@ export function createDashboard(database: Pool, { logSchema = "logs" }: { logSch
       `, [ids, today]);
 
       // A newer quiz has no Shivir. It counts for the Shivirs its maker does quizzes for, as its results do, and all of them count for the whole app.
-      const ours = `(q.shivir_id = ANY($1) OR (q.shivir_id IS NULL AND ($3 OR EXISTS (SELECT 1 FROM memberships m
-        WHERE m.account_id = q.created_by AND m.shivir_id = ANY($1) AND m.role = CASE q.mode WHEN 'live' THEN 'live_host' ELSE 'quiz_admin' END))))`;
+      const ours = `(q.shivir_id = ANY($1) OR (q.shivir_id IS NULL AND ($3
+        OR EXISTS (SELECT 1 FROM platform_quiz_admins qa WHERE qa.account_id = q.created_by)
+        OR EXISTS (SELECT 1 FROM platform_super_admins sa WHERE sa.account_id = q.created_by)
+        OR EXISTS (SELECT 1 FROM platform_central_admins ca WHERE ca.account_id = q.created_by))))`;
       // A question of an open quiz stays secret. People are counted, and never named.
       const { rows: [quizzes] } = await client.query<{ quizzes: number; people: number; answers: number; right: number; hard: ({ quiz: string; quizTexts: Record<string, { title?: string }> | null; prompt: string; answer: string; texts: Record<string, { prompt?: string; options?: string[] }> | null; option: number; answers: number; wrong: number })[] }>(`
         WITH taken AS (
@@ -157,7 +159,7 @@ export function createDashboard(database: Pool, { logSchema = "logs" }: { logSch
           (SELECT count(*)::int FROM library_documents WHERE shivir_id = ANY($1) AND published_at IS NULL) AS books,
           (SELECT COALESCE(json_object_agg(event, total), '{}'::json) FROM (SELECT event, sum(count)::int AS total FROM ${log("usage_daily")}
             WHERE $3 AND event = ANY($4) AND ${inPeriod("day")} GROUP BY event) u) AS usage
-      `, [chosen.filter(({ publishes }) => publishes).map(({ id }) => id), today, platform, usageShown]);
+      `, [ids, today, platform, usageShown]);
 
       const total = sum(children, (row) => row.children);
       const joined = sum(children, (row) => row.joined);
@@ -169,11 +171,11 @@ export function createDashboard(database: Pool, { logSchema = "logs" }: { logSch
         const found = marks.find((row) => !row.date && row.groupId === groupId);
         return { names: [groupName], children: size, present: found?.present ?? 0, marked: found?.marked ?? 0 };
       }) : [];
-      const named = absent.filter(({ shivirId }) => chosen.some(({ id, organizer }) => id === shivirId && organizer));
 
       return {
         at, today, period, platform,
-        shivirs: scopes.map((scope) => ({ id: scope.id, name: scope.name, startsOn: scope.startsOn, endsOn: scope.endsOn, phase: phaseOf(scope), organizer: scope.organizer })),
+        // Everyone who sees a Shivir here manages it, so they may open its tools and see its children's names.
+        shivirs: scopes.map((scope) => ({ id: scope.id, name: scope.name, startsOn: scope.startsOn, endsOn: scope.endsOn, phase: phaseOf(scope), organizer: true })),
         chosen: single?.id ?? null,
         now: {
           children: total, present: sum(children, (row) => row.present), marked: sum(children, (row) => row.marked),
@@ -189,8 +191,7 @@ export function createDashboard(database: Pool, { logSchema = "logs" }: { logSch
           noGroup: sum(toDo.filter((row) => !row.groupId && usesGroups(row.shivirId)), (row) => row.children),
           books: app.books,
         },
-        // Children's names stay with organizers, as in the rest of the app. Everyone else gets the number.
-        absent: { count: absent.length, unnamed: absent.length - named.length, children: named.slice(0, mostNames) },
+        absent: { count: absent.length, unnamed: 0, children: absent.slice(0, mostNames) },
         attendance: { ...everyMark, dayCount: days.length, days: days.slice(-longestChart), groups: mergeSmall(groups, fewest) },
         registrations: { added: sum(added, ({ count }) => count), ...registrationSteps(added, period, today) },
         parents: { joined, waiting, noNumber: total - joined - waiting },

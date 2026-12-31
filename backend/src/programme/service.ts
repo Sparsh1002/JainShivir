@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from "pg";
+import { managesShivir } from "../platform-access.js";
 import { transaction } from "../transaction.js";
 
 export type ProgrammeDraft = { date: string; startsAt: string; endsAt: string | null; title: string; note: string };
@@ -16,9 +17,7 @@ const open = (shivir: string) => `EXISTS (SELECT 1 FROM shivirs WHERE id = ${shi
 // Someone belongs to a Shivir through a role or through a linked child.
 const belongs = (shivir: string) => `(EXISTS (SELECT 1 FROM memberships WHERE shivir_id = ${shivir} AND account_id = $1)
   OR EXISTS (SELECT 1 FROM effective_parent_child_links WHERE shivir_id = ${shivir} AND parent_account_id = $1))`;
-// Shivir admins and organizers of this Shivir, and super admins.
-const edits = (shivir: string) => `(EXISTS (SELECT 1 FROM platform_super_admins WHERE account_id = $1)
-  OR EXISTS (SELECT 1 FROM memberships WHERE shivir_id = ${shivir} AND account_id = $1 AND role IN ('shivir_admin', 'organizer')))`;
+const edits = (shivir: string) => managesShivir("$1", shivir);
 
 class Refused extends Error {
   constructor(readonly reason: Refusal) { super(reason); }

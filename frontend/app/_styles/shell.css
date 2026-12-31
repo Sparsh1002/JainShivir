@@ -242,14 +242,14 @@ button.jaap-anywhere::after { display: none; }
   .swatches input:checked + span { outline: 3px solid Highlight; }
 }
 
-/* Shravak or Shravika */
+/* The person types */
 .face-picker { display: grid; min-width: 0; gap: 0.9rem; }
-.kind-choice { display: grid; min-width: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; margin: 0; padding: 0; border: 0; }
+.kind-choice { display: grid; min-width: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem 0.5rem; margin: 0; padding: 0; border: 0; }
 .kind-choice legend { margin-block-end: 0.5rem; padding: 0; font-size: var(--text-small); font-weight: 500; }
 .kind-choice label { position: relative; cursor: pointer; }
 .kind-choice input { position: absolute; width: 1px; height: 1px; min-height: 0; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
-.kind-choice label > span { display: grid; justify-items: center; gap: 0.4rem; padding: 0.8rem 0.5rem; border-radius: var(--radius-md); background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--button-line); font-weight: 600; }
-.kind-choice .avatar { width: 5.75rem; height: 5.75rem; }
+.kind-choice label > span { display: grid; justify-items: center; gap: 0.4rem; padding: 0.8rem 0.25rem; overflow-wrap: anywhere; border-radius: var(--radius-md); background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--button-line); font-weight: 600; }
+.kind-choice .avatar { width: 4.5rem; height: 4.5rem; max-width: 100%; }
 .avatar-builder .kind-choice .avatar { width: 4rem; height: 4rem; }
 .avatar-builder .kind-choice label > span { padding-block: 0.6rem; }
 .kind-choice input:checked + span { box-shadow: inset 0 0 0 3px var(--accent); background: var(--accent-soft); }

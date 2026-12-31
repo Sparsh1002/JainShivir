@@ -145,9 +145,11 @@ test("deleting an account removes the person everywhere and keeps what the Shivi
   await add("child_parent_phone_access", { shivir_id: shivirId, child_id: childId, phone: "+12025550115", recorded_by: organizer, parent_account_id: parent });
   await add("staff_role_changes", { shivir_id: shivirId, assigned_to: parent, changed_by: organizer, role: "quiz_admin", action: "grant" });
   await add("staff_role_changes", { shivir_id: shivirId, assigned_to: organizer, changed_by: parent, role: "quiz_admin", action: "grant" });
+  await add("child_changes", { shivir_id: shivirId, child_id: childId, changed_by: parent, changed_as: "parent", changes: '{"city": {"old": null, "new": "Pune"}}' });
   await add("shivir_changes", { shivir_id: shivirId, changed_by: organizer, action: "edit", details: "{}" });
   for (const account_id of [organizer, parent]) {
     const mine = { account_id };
+    for (const table of ["platform_central_admins", "platform_quiz_admins", "platform_library_admins"]) await add(table, mine);
     await add("quiz_attempts", { ...mine, quiz_id: quiz });
     await add("quiz_answers", { ...mine, quiz_id: quiz, question_id: asked, option: 0, correct: true, points: 100 });
     await add("quiz_registrations", { ...mine, quiz_id: quiz });
@@ -162,6 +164,8 @@ test("deleting an account removes the person everywhere and keeps what the Shivi
     await add("companion_memory", { ...mine, topics: ["karma"], last_topic: "karma", call_name: "Remembered name" });
     await add("account_signup_acknowledgements", { ...mine, notice_version: "test" });
     await add("account_profiles", { ...mine, about: "Loves stavan" });
+    await add("account_practice", { ...mine, sadhana_days: 0, jaap_days: 0 });
+    await add("account_preferences", { ...mine, preferences: "{}", language: "en", theme: "light" });
     await add("account_photos", { ...mine, content_type: "image/jpeg", content: jpeg });
     await add("audit_events", { ...mine, shivir_id: shivirId, action: "quiz_add" });
     await add("usage_events", { ...mine, at: day, event: "page_opened", props: {} });

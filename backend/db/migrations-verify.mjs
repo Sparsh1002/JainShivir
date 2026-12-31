@@ -70,6 +70,8 @@ test("a database full of the sample content goes through every later migration a
   const held = await count();
   assert.ok(Object.values(held).every((n) => n > 0), JSON.stringify(held));
   await finish();
-  assert.deepEqual(await count(), held);
+  // The sample quiz_admin and live_host rows become one platform quiz admin. Everything else stays.
+  assert.deepEqual(await count(), { ...held, memberships: held.memberships - 2 });
+  assert.deepEqual((await client.query("SELECT account_id FROM platform_quiz_admins")).rows, [{ account_id: organizer }]);
   await checkCodes(client);
 }));

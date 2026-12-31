@@ -7,39 +7,59 @@ export const faces = {
 export type Kind = keyof typeof faces;
 export const people = [...faces.shravak, ...faces.shravika] as const;
 export const skins = ["1", "2", "3", "4"] as const;
-export const muhpattis = ["white", "edge", "swastik", "none"] as const;
 export type Person = typeof people[number];
 export const kindOf = (person: Person): Kind => faces.shravak.some((value) => value === person) ? "shravak" : "shravika";
-export type Look = { person: Person; skin?: typeof skins[number]; muhpatti?: typeof muhpattis[number]; glasses?: boolean };
-// "face" is the head and shoulders for a round avatar. The others sit cross-legged on an asan.
+export type Look = { person: Person; skin?: typeof skins[number]; glasses?: boolean };
+// "face" is the head and shoulders for a round avatar. The others sit cross-legged.
 type Pose = "face" | "vandan" | "samayik" | "mala";
 
-const covered = (person: Person) => person === "woman" || person === "young" || person === "aunt" || person === "granny";
-const small = (person: Person) => person === "boy" || person === "girl" || person === "tot" || person === "bob";
+// The two types a person picks from, each with the face it starts with. Every age is among the faces of its type.
+export const types = { shravak: "man", shravika: "woman" } as const;
 
-// The end of the sari over the head.
-const veil = <path className="sadhak-cloth" d="M100 23c36 0 49 27 47 58-1 21 5 35 15 47H38c10-12 16-26 15-47-2-31 11-58 47-58Z" />;
+const small = (person: Person) => person === "boy" || person === "tot" || person === "girl" || person === "bob";
+
+// Everyday clothes by age: simple and decent. Colours live in sadhak.css.
+type Top = "polo" | "shirt" | "tee" | "hoodie" | "kurta" | "kurti" | "top" | "dungaree" | "suit" | "saree";
+type Bottom = "jeans" | "trousers" | "shorts" | "skirt" | "saree";
+const wardrobe: Record<Person, [Top, Bottom]> = {
+  man: ["polo", "jeans"], teen: ["tee", "jeans"], beard: ["shirt", "trousers"], uncle: ["shirt", "trousers"],
+  boy: ["tee", "shorts"], tot: ["tee", "shorts"], curly: ["hoodie", "trousers"], elder: ["kurta", "trousers"],
+  woman: ["kurti", "trousers"], braid: ["kurti", "jeans"], bun: ["top", "skirt"], young: ["hoodie", "jeans"],
+  girl: ["tee", "trousers"], bob: ["dungaree", "jeans"], aunt: ["suit", "trousers"], granny: ["saree", "saree"],
+};
+const shortSleeves = (top: Top) => top === "polo" || top === "tee" || top === "dungaree";
+
+// Only Dadiji keeps the head covered.
+const veil = (
+  <path className="sadhak-veil" d="M100 27c28 0 44 21 43 50-.5 17 3 29 11 40-11 7-25 4-32-5H78c-7 9-21 12-32 5 8-11 11.5-23 11-40-1-29 15-50 43-50Z" />
+);
+// The edge of the veil frames the face and ends at the shoulders.
+const veilEdge = <path className="sadhak-border" d="M67 108c-6-12-8-24-7-38 2-25 17-38 40-38s38 13 40 38c1 14-1 26-7 38" />;
+
 const backs: Partial<Record<Person, ReactNode>> = {
-  woman: veil, aunt: veil, granny: veil,
-  // One long braid over the shoulder.
+  woman: <path className="sadhak-hair" d="M65 58c-9 16-11 40-6 58 11 7 24 5 31-3h20c7 8 20 10 31 3 5-18 3-42-6-58Z" />,
+  aunt: <g className="sadhak-hair"><path d="M63 62c-5 14-5 28-1 40h76c4-12 4-26-1-40Z" /><circle cx="134" cy="99" r="13" /><circle className="sadhak-ribbon" cx="141" cy="90" r="4" /></g>,
+  bob: <path className="sadhak-hair" d="M61 62c-7 18-8 34-3 46 8 3 16 2 22-3h40c6 5 14 6 22 3 5-12 4-28-3-46Z" />,
+  bun: <g className="sadhak-hair"><circle cx="100" cy="27" r="15" /><path d="M63 62c-4 13-4 25 0 34h74c4-9 4-21 0-34Z" /><path className="sadhak-shine" d="M92 20c4-4 11-4 15-1" /><circle className="sadhak-ribbon" cx="113" cy="35" r="4" /></g>,
+  braid: <path className="sadhak-hair" d="M63 60c-5 14-5 28-1 40h76c4-12 4-26-1-40Z" />,
+  young: <path className="sadhak-hair" d="M64 62c-6 20-8 38-2 50 10 4 20 2 26-4h24c6 6 16 8 26 4 6-12 4-30-2-50Z" />,
+  girl: <path className="sadhak-hair" d="M64 58c-5 14-6 28-2 40h76c4-12 3-26-2-40Z" />,
+};
+
+// Braids that rest in front of the shoulders.
+const fronts: Partial<Record<Person, ReactNode>> = {
   braid: (
     <g className="sadhak-hair">
-      <path d="M63 60c-5 14-5 28-1 40h76c4-12 4-26-1-40Z" />
-      <path d="M132 88c9 2 13 10 11 18s-9 9-13 5ZM143 104c7 5 8 13 4 20s-10 6-13 1ZM145 121c5 6 5 13 1 18s-9 3-10-2Z" />
-      <path className="sadhak-ribbon" d="M135 138h12l3 9-8-3-7 4Z" />
+      <path d="M129 86c10 4 14 14 12 24l-9 5c-4-8-6-17-7-26Z" />
+      <ellipse cx="136" cy="118" rx="8" ry="9" /><ellipse cx="135" cy="132" rx="7" ry="8.5" /><ellipse cx="133" cy="145" rx="6" ry="7.5" />
+      <path className="sadhak-ribbon" d="M126 152h13l3 10-8-4-8 4Z" />
     </g>
   ),
-  // A short cut down to the chin.
-  bob: <path className="sadhak-hair" d="M61 62c-7 18-8 34-3 46 8 3 16 2 22-3h40c6 5 14 6 22 3 5-12 4-28-3-46Z" />,
-  // The sari sits further back on the head.
-  young: <path className="sadhak-cloth" d="M100 20c34 0 48 25 47 57-1 22 6 38 17 51H36c11-13 18-29 17-51-1-32 13-57 47-57Z" />,
-  bun: <g className="sadhak-hair"><circle cx="100" cy="27" r="15" /><path d="M63 62c-4 13-4 25 0 34h74c4-9 4-21 0-34Z" /><path className="sadhak-shine" d="M92 20c4-4 11-4 15-1" /><circle className="sadhak-ribbon" cx="113" cy="35" r="4" /></g>,
   girl: (
     <g className="sadhak-hair">
-      <path d="M64 58c-5 14-6 28-2 40h76c4-12 3-26-2-40Z" />
-      <ellipse cx="61" cy="103" rx="8" ry="9" /><ellipse cx="59" cy="117" rx="7.500" ry="8.500" /><ellipse cx="58" cy="130" rx="6.500" ry="8" />
-      <ellipse cx="139" cy="103" rx="8" ry="9" /><ellipse cx="141" cy="117" rx="7.500" ry="8.500" /><ellipse cx="142" cy="130" rx="6.500" ry="8" />
-      <path className="sadhak-ribbon" d="M50 136h16l-3 8-5-4-5 4ZM134 136h16l-3 8-5-4-5 4Z" />
+      <ellipse cx="65" cy="103" rx="8" ry="9" /><ellipse cx="63" cy="117" rx="7.5" ry="8.5" /><ellipse cx="62" cy="130" rx="6.5" ry="8" />
+      <ellipse cx="135" cy="103" rx="8" ry="9" /><ellipse cx="137" cy="117" rx="7.5" ry="8.5" /><ellipse cx="138" cy="130" rx="6.5" ry="8" />
+      <path className="sadhak-ribbon" d="M54 136h16l-3 8-5-4-5 4ZM130 136h16l-3 8-5-4-5 4Z" />
     </g>
   ),
 };
@@ -82,7 +102,6 @@ const hair: Record<Person, ReactNode> = {
     <>
       <path className="sadhak-hair" d="M66 82c-3-28 12-44 34-44s37 16 34 44c-3-15-12-27-30-36-20 7-34 19-38 36Z" />
       <path className="sadhak-shine" d="M104 47c10 4 18 11 23 20M98 48c-9 4-17 10-23 18" />
-      <path className="sadhak-border" d="M65 128c-6-14-5-28-4-44 2-30 17-49 39-49s37 19 39 49c1 16 2 30-4 44" />
       <circle className="sadhak-bindi" cx="100" cy="61" r="3" />
     </>
   ),
@@ -107,7 +126,6 @@ const hair: Record<Person, ReactNode> = {
   woman: (
     <>
       <path className="sadhak-hair" d="M66 80c-2-28 12-42 34-42s36 14 34 42c-3-16-15-27-34-34-19 7-31 18-34 34Z" />
-      <path className="sadhak-border" d="M65 128c-6-14-5-28-4-44 2-30 17-49 39-49s37 19 39 49c1 16 2 30-4 44" />
       <circle className="sadhak-bindi" cx="100" cy="61" r="2.600" />
     </>
   ),
@@ -132,10 +150,10 @@ const hair: Record<Person, ReactNode> = {
     </>
   ),
   young: (
-    <>
-      <path className="sadhak-hair" d="M65 84c-5-32 9-50 35-50s40 18 35 50c-2-16-9-27-22-35-7 8-27 9-37 16-6 4-9 10-11 19Z" />
-      <path className="sadhak-border" d="M63 128c-7-15-7-29-6-45 1-34 18-54 43-54s42 20 43 54c1 16 1 30-6 45" />
-    </>
+    <g className="sadhak-hair">
+      <path d="M65 84c-5-32 9-50 35-50s40 18 35 50c-2-16-9-27-22-35-7 8-27 9-37 16-6 4-9 10-11 19Z" />
+      <path className="sadhak-shine" d="M78 42c8-5 18-7 28-5" />
+    </g>
   ),
   elder: (
     <g className="sadhak-hair">
@@ -145,7 +163,6 @@ const hair: Record<Person, ReactNode> = {
   granny: (
     <>
       <path className="sadhak-hair" d="M66 80c-2-28 12-42 34-42s36 14 34 42c-3-16-15-27-34-34-19 7-31 18-34 34Z" />
-      <path className="sadhak-border" d="M65 128c-6-14-5-28-4-44 2-30 17-49 39-49s37 19 39 49c1 16 2 30-4 44" />
     </>
   ),
 };
@@ -171,110 +188,214 @@ function Eyes({ child = false, lashes = false }: { child?: boolean; lashes?: boo
   );
 }
 
-// The right-facing swastik, a sign of the four states of life. The four dots stand between its arms.
-const swastik = "M100 101v-6h6M100 101h6v6M100 101v6h-6M100 101h-6v-6";
-
-// Tied over the mouth with a thread around the ears, as in the Sthanakvasi tradition.
-function Muhpatti({ design, thread }: { design: typeof muhpattis[number]; thread: string }) {
-  return (
-    <g className="sadhak-muhpatti">
-      <path className="sadhak-thread" d={thread} />
-      <path className="sadhak-cloth" d="M82 88.500h36l1 23.500H81Z" />
-      <path className="sadhak-fold" d={design === "swastik" ? "M82 91.500h36" : "M82 93h36M112.500 93l.8 19"} />
-      {design === "edge" && <path className="sadhak-trim" d="M82.500 109.500h35" />}
-      {design === "swastik" && <><path className="sadhak-swastik" d={swastik} />{[[-3, -3], [3, -3], [3, 3], [-3, 3]].map(([x, y]) => <circle className="sadhak-dot" key={`${x} ${y}`} cx={100 + x} cy={101 + y} r="0.900" />)}</>}
-    </g>
-  );
-}
-
-function Head({ person, muhpatti = "white", glasses, resting }: Look & { resting: boolean }) {
+function Head({ person, glasses, resting }: Look & { resting: boolean }) {
+  const veiled = person === "granny";
   return (
     <g className="sadhak-head">
       <path className="sadhak-skin" d="M100 38c22 0 34 15 33 36-1 21-16 33-33 33S68 95 67 74c-1-21 11-36 33-36Z" />
-      {!covered(person) && <><ellipse className="sadhak-skin" cx="66" cy="78" rx="6" ry="8" /><ellipse className="sadhak-skin" cx="134" cy="78" rx="6" ry="8" />
+      {!veiled && <><ellipse className="sadhak-skin" cx="66" cy="78" rx="6" ry="8" /><ellipse className="sadhak-skin" cx="134" cy="78" rx="6" ry="8" />
         <path className="sadhak-crease" d="M64 75c3 1 3 5 1 7M136 75c-3 1-3 5-1 7" /></>}
+      {!veiled && !small(person) && kindOf(person) === "shravika" && <><circle className="sadhak-ribbon" cx="65" cy="87" r="2.600" /><circle className="sadhak-ribbon" cx="135" cy="87" r="2.600" /></>}
       <ellipse className="sadhak-cheek" cx="78" cy="86" rx="6.500" ry="4" /><ellipse className="sadhak-cheek" cx="122" cy="86" rx="6.500" ry="4" />
       {hair[person]}
+      {veiled && veilEdge}
       <path className="sadhak-brow" d={brows[person] ?? "M79 65c4-3 9-3 13-1M108 64c4-2 9-2 13 1"} />
       {resting ? <path className="sadhak-lids" d="M80 75c3 4 9 4 12 0M108 75c3 4 9 4 12 0" /> : (
         <Eyes child={small(person)} lashes={kindOf(person) === "shravika"} />
       )}
       <path className="sadhak-crease" d="M100 78c3 3 3 5-1 6" />
-      {muhpatti === "none" ? <path className="sadhak-mouth" d="M89 92c5 7 17 7 22 0" /> : (
-        <Muhpatti design={muhpatti} thread={covered(person) ? "M83 90 65 80M117 90l18-10" : "M83 90 61 74M117 90l22-16"} />
-      )}
+      <path className="sadhak-mouth" d="M89 92c5 7 17 7 22 0" />
       {glasses && <path className="sadhak-glasses" d="M76 76a10 9 0 1 0 20 0 10 9 0 1 0-20 0ZM104 76a10 9 0 1 0 20 0 10 9 0 1 0-20 0ZM96 75c2-2 6-2 8 0M76 74l-9-2M124 74l9-2" />}
     </g>
   );
 }
 
-const beads = Array.from({ length: 15 }, (_, index) => {
-  const turn = (index / 15) * Math.PI * 2;
-  return [100 + Math.sin(turn) * 9.500, 193 - Math.cos(turn) * 15] as const;
-});
+const mirror = "matrix(-1 0 0 1 200 0)";
 
-function Body({ person, pose }: { person: Person; pose: Exclude<Pose, "face"> }) {
-  const joined = pose === "vandan";
+// A small mat to sit on.
+function Mat() {
+  return (
+    <g>
+      <path className="sadhak-mat" d="M36 198h128l18 17c3 3 1 6-3 6H21c-4 0-6-3-3-6Z" />
+      <path className="sadhak-mat-stripe" d="M29 215.500h142" />
+    </g>
+  );
+}
+
+const lap = "M72 164c-12 7-30 13-40 23-11 11-6 23 10 24 19 1 40-1 58-4 18 3 39 5 58 4 16-1 21-13 10-24-10-10-28-16-40-23-18-4-38-4-56 0Z";
+
+// Seated cross-legged: knees out to the sides, one shin resting over the other.
+function Legs({ person }: { person: Person }) {
+  const bottom = wardrobe[person][1];
+  return (
+    <g>
+      <path className={bottom === "shorts" ? "sadhak-skin sadhak-hand" : "sadhak-lower"} d={lap} />
+      {bottom === "shorts" && <path className="sadhak-lower" d="M72 164c-12 7-27 12-38 22-6 7-2 13 8 12l26-7c10 5 22 6 32 2 10 4 22 3 32-2l26 7c10 1 14-5 8-12-11-10-26-15-38-22-18-4-38-4-56 0Z" />}
+      {bottom === "skirt" || bottom === "saree"
+        ? <path className="sadhak-lower-fold" d="M78 176c-10 9-20 18-28 30M122 176c10 9 20 18 28 30M90 186c-3 8-6 14-10 20M110 186c3 8 6 14 10 20" />
+        : <path className="sadhak-lower-fold" d="M38 205c22-4 44-13 80-17M162 205c-14-4-26-6-40-5M60 180c-7 5-12 10-13 16M140 180c7 5 12 10 13 16" />}
+      {bottom === "jeans" && <path className="sadhak-stitch" d="M40 202c22-5 44-13 76-17M160 202c-13-4-24-5-37-5" />}
+      {bottom === "saree" && <path className="sadhak-border" d="M36 208c20 3 44 0 64-2 20 2 44 5 64 2" />}
+      {bottom !== "skirt" && bottom !== "saree" && <>
+        <path className="sadhak-skin sadhak-hand" d="M78 207c1-6 9-9 18-8 7 1 11 4 9 7-3 4-13 5-20 4-4-.5-7-1.500-7-3Z" />
+        <path className="sadhak-crease" d="M98 203.500l4 1M97 206.500l5 .5" />
+      </>}
+    </g>
+  );
+}
+
+function Neck() {
   return (
     <>
-      <path className="sadhak-cloth" d="M100 150c-40 2-76 16-83 35-5 13 10 20 34 19 20-1 36-4 49-9 13 5 29 8 49 9 24 1 39-6 34-19-7-19-43-33-83-35Z" />
-      <path className="sadhak-shade" d="M38 201c24-14 50-14 73-6l-11 4c-16 4-40 6-62 2Z" />
-      <path className="sadhak-fold" d="M31 184c25-10 54-6 80 11M169 184c-20-8-42-7-62 3M58 163c-9 4-16 8-20 13M142 163c9 4 16 8 20 13" />
-      <path className="sadhak-skin" d="M58 203c-1-6 6-9 15-8 7 1 12 4 11 8-6 3-20 3-26 0ZM142 203c1-6-6-9-15-8-7 1-12 4-11 8 6 3 20 3 26 0Z" />
-      <g className="sadhak-breath">
-        <path className="sadhak-cloth" d="M72 117c-12 5-15 20-14 38l3 21c22 8 56 8 78 0l3-21c1-18-2-33-14-38-16-6-40-6-56 0Z" />
-        <path className="sadhak-skin" d="M90 98h20v14c0 5-4 10-10 11-6-1-10-6-10-11Z" />
-        <path className="sadhak-skin-shade" d="M90 104c6 5 14 5 20 0v6c-6 4-14 4-20 0Z" />
-        {/* The dupatta, or the sari, crosses the chest and covers it. */}
-        <path className="sadhak-cloth" d="M76 115c-12 4-17 14-17 30 26 2 52 13 70 31l10-2c3-10 4-24 3-34-14-14-42-24-66-25Z" />
-        <path className="sadhak-fold" d="M68 126c26 4 50 15 71 33M63 137c27 3 51 14 70 33M80 118c22 3 43 11 61 24" />
-        {covered(person) && <path className="sadhak-border" d="M59 147c26 2 52 13 69 30" />}
-        <path className="sadhak-arm" d={joined ? "M64 133c-13 14-14 29-3 30 10 1 23-9 33-20" : "M64 133c-14 14-19 30-9 38 9 6 24 7 38 6"} />
-        <path className="sadhak-arm" d={joined ? "M136 133c13 14 14 29 3 30-10 1-23-9-33-20" : "M136 133c14 14 19 30 9 38-9 6-24 7-38 6"} />
-        <path className="sadhak-sleeve-line" d={joined ? "M64 131c-9 10-13 19-12 26" : "M64 131c-10 10-15 21-14 30"} />
-        <path className="sadhak-sleeve-line" d={joined ? "M136 131c9 10 13 19 12 26" : "M136 131c10 10 15 21 14 30"} />
-        <path className="sadhak-sleeve" d={joined ? "M64 131c-9 10-13 19-12 26" : "M64 131c-10 10-15 21-14 30"} />
-        <path className="sadhak-sleeve" d={joined ? "M136 131c9 10 13 19 12 26" : "M136 131c10 10 15 21 14 30"} />
-        {joined ? (
-          <g className="sadhak-hands"><path className="sadhak-skin" d="M100 116c7 7 10 17 9 30-5 5-13 5-18 0-1-13 2-23 9-30Z" /><path className="sadhak-crease" d="M100 118v30" /></g>
-        ) : (
-          <g className="sadhak-hands"><path className="sadhak-skin" d="M82 176c5-5 31-5 36 0 2 7-6 11-18 11s-20-4-18-11Z" /><path className="sadhak-crease" d="M86 180c9 3 19 3 28 0" /></g>
-        )}
-      </g>
-      {pose === "mala" && <g className="sadhak-mala">{beads.map(([x, y], index) => <circle key={index} cx={x} cy={y} r={index === 0 ? 3 : 2.300} />)}<path d="M100 208v5m-2-5-1 5m4-5 1 5" /></g>}
+      <path className="sadhak-skin" d="M91 96h18v13c0 5-4 9-9 9s-9-4-9-9Z" />
+      <path className="sadhak-skin-shade" d="M91 102c5 5 13 5 18 0v5c-5 4-13 4-18 0Z" />
     </>
   );
 }
 
-// An original drawing of a lay person in white samayik clothes. With "kit", a poonjni and a scripture lie beside the asan.
-export function Sadhak({ look, pose = "face", kit = false, className = "" }: { look: Look; pose?: Pose; kit?: boolean; className?: string }) {
+const collar = "M90 105l10 11-8 7-9-14ZM110 105l-10 11 8 7 9-14Z";
+// A round neck, a collar, or a hood: the part that also shows in the small round picture.
+function Neckline({ top }: { top: Top }) {
+  if (top === "polo" || top === "shirt") return <><path className="sadhak-collar" d={collar} /><circle className="sadhak-button" cx="100" cy="124" r="1.700" /></>;
+  if (top === "hoodie") return <><path className="sadhak-hood" d="M88 106c-9 2-14 8-13 13 7 7 16 9 25 3 9 6 18 4 25-3 1-5-4-11-13-13 0 8-5 12-12 12s-12-4-12-12Z" /><path className="sadhak-string" d="M93 122v17M107 122v17" /></>;
+  if (top === "kurta" || top === "kurti") return <><path className="sadhak-neckline" d="M89 107c2 8 6 11 11 11s9-3 11-11" /><path className="sadhak-neckline" d="M100 119v17" /></>;
+  return <path className="sadhak-neckline" d="M89 108c2 6 6 9 11 9s9-3 11-9" />;
+}
+
+const torso = "M89 107c-13 1-24 5-27 16-2 10 4 20 8 28l-3 27c17 8 49 8 66 0l-3-27c4-8 10-18 8-28-3-11-14-15-27-16-4 6-18 6-22 0Z";
+
+function Dress({ person }: { person: Person }) {
+  const top = wardrobe[person][0];
+  return (
+    <>
+      <path className="sadhak-cloth" d={torso} />
+      <Neck />
+      {/* Longer tops fall over the lap. */}
+      {(top === "kurta" || top === "kurti" || top === "suit") && <>
+        <path className="sadhak-cloth" d="M69 160c-3 11-7 20-12 28 24 10 62 10 86 0-5-8-9-17-12-28-18 5-44 5-62 0Z" />
+        {top !== "kurta" && <path className="sadhak-border" d="M59 185c23 9 59 9 82 0" />}
+      </>}
+      {top === "saree" && <>
+        <path className="sadhak-fold" d="M92 159l-3 24M100 160v24M108 159l3 24" />
+        <path className="sadhak-cloth" d="M66 165c22-14 41-35 51-58 10 1 20 6 22 15-10 26-27 47-47 60-11 0-20-6-26-17Z" />
+        <path className="sadhak-border" d="M66 165c22-14 41-35 51-58M92 182c20-13 37-34 47-60" />
+      </>}
+      {top === "dungaree" && <>
+        <path className="sadhak-lower" d="M82 136h36l3 17 11 1 1 24c-17 8-49 8-66 0l1-24 11-1Z" />
+        <path className="sadhak-strap" d="M84 137l-6-27M116 137l6-27" />
+        <circle className="sadhak-button" cx="86" cy="141" r="2.200" /><circle className="sadhak-button" cx="114" cy="141" r="2.200" />
+      </>}
+      {top === "hoodie" && <path className="sadhak-fold" d="M80 160h40l7 17M80 160l-7 17" />}
+      {(top === "polo" || top === "shirt" || top === "tee") && <path className="sadhak-fold" d="M74 172c17 6 35 6 52 0" />}
+      {top === "shirt" && <><path className="sadhak-fold" d="M100 126v50" /><circle className="sadhak-button" cx="100" cy="138" r="1.700" /><circle className="sadhak-button" cx="100" cy="152" r="1.700" /><circle className="sadhak-button" cx="100" cy="166" r="1.700" /></>}
+      <Neckline top={top} />
+      {top === "suit" && <>
+        <path className="sadhak-drape" d="M82 109c1 20 7 31 18 34 11-3 17-14 18-34l14 5c-1 26-13 43-32 47-19-4-31-21-32-47Z" />
+        <path className="sadhak-drape" d="M118 109c9 1 15 5 17 11-3 20-2 42 1 63l-17 3c2-27 1-52-1-77Z" />
+      </>}
+    </>
+  );
+}
+
+const armDown = "M71 113c-10 4-16 20-18 38-2 14 3 23 14 24 8 1 16 2 24 3l2-12c-8-2-15-4-21-7 0-13 3-25 11-35 0-8-5-13-12-11Z";
+const armUp = "M71 113c-10 4-16 18-18 33-2 12 3 19 12 18 10-2 21-10 31-18l-6-13c-6 3-11 5-15 6-3 1-4-1-3-3 2-4 5-8 10-12 0-7-4-13-11-11Z";
+const shortSleeve = "M72 112c-10 3-16 13-17 29 6 4 13 5 19 4 1-8 3-15 8-22 0-8-3-13-10-11Z";
+
+function Arms({ person, pose }: { person: Person; pose: Exclude<Pose, "face"> }) {
+  const short = shortSleeves(wardrobe[person][0]);
+  const arm = (raised: boolean) => <>
+    <path className={short ? "sadhak-skin sadhak-hand" : "sadhak-sleeve"} d={raised ? armUp : armDown} />
+    {short && <path className="sadhak-sleeve" d={shortSleeve} />}
+  </>;
+  return (
+    <>
+      {arm(pose === "vandan")}
+      <g className="sadhak-fit" transform={mirror}>{arm(pose === "vandan" || pose === "mala")}</g>
+      {pose === "vandan" && (
+        <g className="sadhak-hands">
+          <path className="sadhak-skin sadhak-hand" d="M100 114c4 3 7 11 8 19 1 8 0 13-3 16l-5 3-5-3c-3-3-4-8-3-16 1-8 4-16 8-19Z" />
+          <path className="sadhak-crease" d="M100 117v32M94 136c0 6 2 9 6 10 4-1 6-4 6-10" />
+        </g>
+      )}
+      {pose === "samayik" && (
+        <g className="sadhak-hands">
+          <path className="sadhak-skin sadhak-hand" d="M87 167c6-4 20-4 26 0 4 5-2 13-13 13s-17-8-13-13Z" />
+          <path className="sadhak-crease" d="M90 172c6 3 14 3 20 0M93 168c4 2 10 2 14 0" />
+        </g>
+      )}
+      {pose === "mala" && (
+        <>
+          <g className="sadhak-hands"><path className="sadhak-skin sadhak-hand" d="M85 168c5-4 17-3 20 1 1 5-4 9-11 9s-12-6-9-10Z" /></g>
+          <g className="sadhak-mala">
+            {beads.map(([x, y], index) => <circle key={index} cx={x} cy={y} r={index === 0 ? 3 : 2.400} />)}
+            <path d="M112 178v7m-2-7-2 7m6-7 2 7" />
+          </g>
+          <path className="sadhak-skin sadhak-hand" d="M104 134c6-4 14-2 15 4 1 7-4 12-11 11-6-1-9-10-4-15Z" />
+          <path className="sadhak-crease" d="M108 139c3 1 6 1 9 0M108 143c3 1 5 1 8 0" />
+        </>
+      )}
+    </>
+  );
+}
+
+const beads = Array.from({ length: 16 }, (_, index) => {
+  const turn = (index / 16) * Math.PI * 2;
+  return [112 + Math.sin(turn) * 8.500, 160 - Math.cos(turn) * 17] as const;
+});
+
+// Head and shoulders for the round avatar.
+function Bust({ person }: { person: Person }) {
+  const top = wardrobe[person][0];
+  return (
+    <>
+      <path className="sadhak-cloth" d="M88 107c-20 2-40 10-46 33h116c-6-23-26-31-46-33-5 6-19 6-24 0Z" />
+      <Neck />
+      <Neckline top={top} />
+      {top === "saree" && <>
+        <path className="sadhak-cloth" d="M58 140c24-6 45-18 58-33 20 3 36 12 42 33Z" />
+        <path className="sadhak-border" d="M58 140c24-6 45-18 58-33" />
+      </>}
+      {top === "suit" && <path className="sadhak-drape" d="M84 108c2 15 7 23 16 26 9-3 14-11 16-26l17 5c-4 17-15 29-33 32-18-3-29-15-33-32Z" />}
+      {top === "dungaree" && <>
+        <path className="sadhak-lower" d="M80 130h40l4 12H76Z" />
+        <path className="sadhak-strap" d="M82 131l-8-21M118 131l8-21" />
+      </>}
+      {top === "shirt" && <path className="sadhak-fold" d="M100 126v14" />}
+    </>
+  );
+}
+
+// An original drawing of a lay person in everyday clothes.
+export function Sadhak({ look, pose = "face", className = "" }: { look: Look; pose?: Pose; className?: string }) {
   const { person, skin = "2" } = look;
+  const behind = person === "granny" ? veil : backs[person];
   const shared = { "data-person": person, "data-skin": skin, "data-pose": pose, "aria-hidden": true, focusable: false } as const;
   if (pose === "face") {
     return (
       <svg className={`sadhak ${className}`} viewBox="38 16 124 124" {...shared}>
-        {backs[person]}
-        <path className="sadhak-cloth" d="M100 112c-34 0-56 10-62 34h124c-6-24-28-34-62-34Z" />
-        <path className="sadhak-skin" d="M88 98h24v14c-2 8-6 12-12 13-6-1-10-5-12-13Z" /><path className="sadhak-skin-shade" d="M88 105c7 5 17 5 24 0v5c-7 5-17 5-24 0Z" />
-        <path className="sadhak-cloth" d="M84 113c22 6 44 18 56 33H38c5-19 20-30 46-33Z" /><path className="sadhak-fold" d="M70 118c25 5 44 14 57 28M57 126c22 3 39 10 52 20" />
+        {behind}
+        <Bust person={person} />
         <Head {...look} resting={false} />
+        {fronts[person]}
       </svg>
     );
   }
+  // Grown-ups have a smaller head for their height than children do.
+  const fit = small(person) ? "translate(8 8.640) scale(0.92)" : "translate(15 16.200) scale(0.85)";
   return (
-    <svg className={`sadhak ${className}`} viewBox={kit ? "-44 20 288 202" : "0 20 200 202"} {...shared}>
-      <path className="sadhak-asan" d="M22 193h156c9 0 15 7 17 14l2 7c0 3-2 4-5 4H8c-3 0-5-1-5-4l2-7c2-7 8-14 17-14Z" />
-      <path className="sadhak-asan-trim" d="M10 211h180" />
-      {kit && (
-        <>
-          <path className="sadhak-book" d="M-40 206l7-11h27l5 11v9h-39Z" /><path className="sadhak-pages" d="M-38 208h35v4.500h-35Z" />
-          <g className="sadhak-poonjni" transform="translate(17 0)"><path d="M194 214 214 176" /><path className="sadhak-cloth" d="M190 205c5-2 10 0 13 4-1 6-8 11-20 11 0-7 2-12 7-15Z" /><path className="sadhak-fold" d="m192 208-5 10m9-9-3 9" /></g>
-        </>
-      )}
+    <svg className={`sadhak ${className}`} viewBox="0 20 200 202" {...shared}>
       <g className={small(person) ? "sadhak-small" : undefined}>
-        <g className="sadhak-lift">{backs[person]}</g>
-        <Body person={person} pose={pose} />
-        <Head {...look} resting={pose !== "vandan"} />
+        <Mat />
+        <g className="sadhak-fit" transform={fit}><g className="sadhak-lift">{behind}</g></g>
+        <Legs person={person} />
+        <g className="sadhak-breath">
+          <Dress person={person} />
+          <Arms person={person} pose={pose} />
+        </g>
+        <g className="sadhak-fit" transform={fit}>
+          <Head {...look} resting={pose !== "vandan"} />
+          <g className="sadhak-lift">{fronts[person]}</g>
+        </g>
       </g>
     </svg>
   );

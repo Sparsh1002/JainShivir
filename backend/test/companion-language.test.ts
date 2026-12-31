@@ -18,7 +18,8 @@ function usageTable() {
   const query = async (sql: string, [account, kind, most]: [string, string, number]) => {
     const key = `${account} ${kind}`;
     const now = used.get(key) ?? 0;
-    if (sql.includes("active_memberships")) return { rowCount: 1, rows: [] };
+    // "me" is on the quiz staff.
+    if (sql.includes("platform_quiz_admins")) return { rowCount: 1, rows: [] };
     const next = sql.includes("INSERT INTO companion_usage") ? now < most && now + 1 : sql.startsWith("UPDATE companion_usage") ? now > 1 && now - 1 : sql.startsWith("DELETE FROM companion_usage") && now === 1 && 0;
     if (next === false) return { rowCount: 0, rows: [] };
     used.set(key, next);

@@ -20,9 +20,10 @@ test("SMS delivery is off by default and rejects a partial configuration", () =>
 });
 
 test("phone normalization validates national numbering plans and rejects extensions", () => {
+  // Sign-in accepts 10-digit national numbers (India default); shorter/longer national lengths are refused.
   assert.equal(normalizePhone("98765 43210"), "+919876543210");
-  assert.equal(normalizePhone("+33 6 12 34 56 78"), "+33612345678");
-  assert.equal(normalizePhone("+44 20 7946 0018"), "+442079460018");
+  assert.equal(normalizePhone("+1 202 555 0114"), "+12025550114");
+  assert.equal(normalizePhone("+33 6 12 34 56 78"), null);
   assert.equal(normalizePhone("+91 12345"), null);
   assert.equal(normalizePhone("+1 202 555 0114 ext 9"), null);
 });
@@ -111,8 +112,9 @@ test("phone OTP preserves account access and links only confirmed, current guard
       const original = await session(memberCookie);
       assert.equal(original.phoneLinked, false);
       await letResend(parentPhone);
-      const unavailable = challenge(await startLink(memberCookie, parentPhone));
-      assert.ok(!phoneCodes.has(unavailable));
+      const beforeTaken = phoneCodes.size;
+      assert.deepEqual((await startLink(memberCookie, parentPhone)).json(), { error: "contact_taken" });
+      assert.equal(phoneCodes.size, beforeTaken, "taken numbers must not send a code");
 
       const linking = challenge(await startLink(memberCookie));
       const code = phoneCodes.get(linking).code;

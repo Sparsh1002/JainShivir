@@ -7,7 +7,7 @@ import { loadRecorded, speak, stopSpeaking, unlockSpeech, whenVoicesLoad } from 
 
 type Music = Exclude<MusicChoice, "off">;
 const played = "shivir-music-played";
-const lengths: Record<Music, number> = { tune: 34, navkar: 110 };
+const lengths: Record<Music, number> = { tune: 34, navkar: 73 };
 // Seconds for the four plucked notes of the drone, and how often they come in one Navkar drone.
 const droneRound = 4.4;
 const droneRounds = Math.ceil((lengths.navkar - 5) / droneRound);
@@ -148,7 +148,7 @@ export function playMusic(kind: MusicChoice = getPreferences().music) {
     // Rejected when the music is stopped before it could start.
     context.resume().catch(() => {});
     // Phones only allow speech that starts straight after a touch, so the voice does not wait for the drone.
-    if (kind === "navkar") speak(navkar, { locale: "hi", rate: 0.95, onEnd: () => stopMusic() });
+    if (kind === "navkar") speak(navkar, { locale: "hi", rate: 1.5, onEnd: () => stopMusic() });
     const timer = window.setTimeout(() => stopMusic(), (length + 1) * 1_000);
     setPlaying({
       kind,

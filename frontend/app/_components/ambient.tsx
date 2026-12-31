@@ -75,6 +75,8 @@ const scenes: Record<Scene, { draw: Draw; fall: number; sway: number; turn: numb
   guide: { draw: sparkle, fall: -14, sway: 24, turn: 0.6, twinkle: true },
   dashboard: { draw: bubble, fall: -18, sway: 16, turn: 0 },
   staff: { draw: dot, fall: -6, sway: 40, turn: 0, linked: true },
+  activity: { draw: page, fall: -10, sway: 14, turn: 0.12 },
+  feedback: { draw: bubble, fall: -12, sway: 18, turn: 0 },
   help: { draw: petal, fall: 12, sway: 22, turn: 0.4 },
   profile: { draw: sparkle, fall: -5, sway: 8, turn: 0.2, twinkle: true },
 };

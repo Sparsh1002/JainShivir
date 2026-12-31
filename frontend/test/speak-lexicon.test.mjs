@@ -27,10 +27,16 @@ test("Hindi path turns Latin Jain terms into Devanagari", () => {
   assert.match(out, /जय जिनेन्द्र/);
 });
 
-test("Hinglish UI uses the Hindi lexicon path", () => {
+test("Hinglish Roman UI uses the English lexicon path", () => {
   const out = prepareSpeakText("Navkar jaap aur upvas", "hinglish");
-  assert.match(out, /नवकार/);
-  assert.match(out, /उपवास/);
+  assert.match(out, /nav-kaar/i);
+  assert.match(out, /u-pa-vaas/i);
+});
+
+test("Devanagari answers keep the Hindi lexicon path", () => {
+  const out = prepareSpeakText("आज samayik और ahimsa महत्वपूर्ण हैं", "hinglish");
+  assert.match(out, /सामायिक/);
+  assert.match(out, /अहिंसा/);
 });
 
 test("ordinary English words are left alone", () => {

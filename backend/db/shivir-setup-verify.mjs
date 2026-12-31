@@ -56,7 +56,8 @@ async function withSetup(run) {
       await client.query("INSERT INTO accounts (id, display_name) SELECT id, 'Person ' || n FROM unnest($1::uuid[]) WITH ORDINALITY AS t(id, n)",
         [[superAdmin, shivirAdmin, quizAdmin, phoneParent, otherParent, outsider]]);
       await client.query("INSERT INTO platform_super_admins (account_id) VALUES ($1)", [superAdmin]);
-      await client.query("INSERT INTO memberships (shivir_id, account_id, role) VALUES ($1, $2, 'shivir_admin'), ($1, $3, 'quiz_admin')", [shivirId, shivirAdmin, quizAdmin]);
+      await client.query("INSERT INTO memberships (shivir_id, account_id, role) VALUES ($1, $2, 'shivir_admin')", [shivirId, shivirAdmin]);
+      await client.query("INSERT INTO platform_quiz_admins (account_id) VALUES ($1)", [quizAdmin]);
       const { rows: [{ id: second }] } = await client.query("INSERT INTO children (shivir_id, display_name) VALUES ($1, 'Second Child') RETURNING id", [shivirId]);
       await client.query("INSERT INTO auth_phone_identities (phone, account_id) VALUES ('+919800004321', $1), ('+919800004322', $2)", [phoneParent, otherParent]);
       await client.query(`INSERT INTO child_parent_phone_access (shivir_id, child_id, phone, recorded_by, parent_account_id)
@@ -78,14 +79,14 @@ async function withSetup(run) {
   });
 }
 
-test("groups: admins make them, organizers fill them, and removing one keeps every child and record", () => withSetup(async ({ call, client, audit, routes, second }) => {
+test("groups: admins make and fill them, and removing one keeps every child and record", () => withSetup(async ({ call, client, audit, routes, second }) => {
   const names = async (url, who = organizer) => (await call(who, "GET", url, undefined, 200)).data.children.map(({ displayName }) => displayName).sort();
   await call(null, "GET", `${base}/setup`, undefined, 401);
   for (const [name, who] of Object.entries(everyone)) {
-    const allowed = ["superAdmin", "shivirAdmin"].includes(name);
+    const allowed = ["superAdmin", "shivirAdmin", "organizer"].includes(name);
     assert.equal((await call(who, "GET", `${base}/setup`)).status, allowed ? 200 : 404, name);
     assert.equal((await call(who, "POST", `${base}/groups`, { name: `By ${name}` })).status, allowed ? 201 : 404, name);
-    assert.equal((await call(who, "POST", `${base}/child-groups`, { groupId: null, childIds: [childId] })).status, name === "organizer" ? 204 : 404, name);
+    assert.equal((await call(who, "POST", `${base}/child-groups`, { groupId: null, childIds: [childId] })).status, allowed ? 204 : 404, name);
     assert.equal((await call(who, "POST", `${base}/absence-notices`, { on: false })).status, allowed ? 204 : 404, name);
   }
   await call(shivirAdmin, "GET", `/shivirs/${otherShivirId}/setup`, undefined, 404);
@@ -106,8 +107,8 @@ test("groups: admins make them, organizers fill them, and removing one keeps eve
   }
   await call(shivirAdmin, "PATCH", `${base}/groups/${bal}`, { name: "Bal" }, 204);
   assert.equal((await call(shivirAdmin, "PATCH", `${base}/groups/${bal}`, { name: "किशोर" }, 409)).data.error, "exists");
-  await call(organizer, "PATCH", `${base}/groups/${bal}`, { name: "Mine" }, 404);
-  await call(organizer, "POST", `${base}/groups/${bal}/remove`, undefined, 404);
+  await call(quizAdmin, "PATCH", `${base}/groups/${bal}`, { name: "Mine" }, 404);
+  await call(quizAdmin, "POST", `${base}/groups/${bal}/remove`, undefined, 404);
   await call(shivirAdmin, "PATCH", `${base}/groups/${foreign}`, { name: "Mine" }, 404);
   await call(shivirAdmin, "POST", `${base}/groups/${foreign}/remove`, undefined, 404);
 
@@ -130,7 +131,8 @@ test("groups: admins make them, organizers fill them, and removing one keeps eve
     assert.deepEqual(await names(`${path}?group=none`), ["Second Child"], path);
     assert.deepEqual(await names(`${path}?group=${randomUUID()}`), [], path);
     for (const wrong of ["", "all", `${bal}x`, `none${bal}`]) await call(organizer, "GET", `${path}?group=${wrong}`, undefined, 400);
-    await call(shivirAdmin, "GET", `${path}?group=${bal}`, undefined, 404);
+    await call(superAdmin, "GET", `${path}?group=${bal}`, undefined, 200);
+    await call(quizAdmin, "GET", `${path}?group=${bal}`, undefined, 404);
   }
   const [{ sameName }] = (await call(organizer, "GET", `${base}/attendance/${today}?group=${kishor}`, undefined, 200)).data.children;
   assert.equal(sameName.total, 2, "two children with one name stay numbered inside a group");
@@ -173,7 +175,7 @@ test("own Tap entries: chosen only in their Shivir, hidden without touching reco
   const types = `${base}/tap-types`, day = `${base}/tap/${today}`;
   const draft = (changes = {}) => ({ nameEn: "Navkarsi", nameHi: "नवकारसी", position: null, ...changes });
   for (const [name, who] of Object.entries(everyone)) {
-    const allowed = ["superAdmin", "shivirAdmin"].includes(name);
+    const allowed = ["superAdmin", "shivirAdmin", "organizer"].includes(name);
     assert.equal((await call(who, "POST", types, draft({ nameEn: `By ${name}` }))).status, allowed ? 201 : 404, name);
     assert.equal((await call(who, "POST", `${types}/upvas/hidden`, { hidden: false })).status, allowed ? 204 : 404, name);
   }

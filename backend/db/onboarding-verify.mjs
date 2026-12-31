@@ -155,10 +155,11 @@ test("open sign-up, parent access, and scoped staff permissions work across API 
       assert.equal((await call(first, "/auth/session", "GET", undefined, staffCookie)).json().user.displayName, "Pilot Organizer");
       assert.equal((await call(rotated, "/auth/session", "GET", undefined, staffCookie)).json().user, null);
       const [scope] = (await call(first, "/shivirs", "GET", undefined, staffCookie)).json().shivirs;
-      assert.deepEqual(scope.roles, ["organizer"]);
+      assert.deepEqual(scope.roles, ["shivir_admin"]);
 
       const requestRole = (cookie, shivirId, email, role, action = "grant") =>
         call(first, `/admin/shivirs/${shivirId}/staff-roles`, "POST", { email, role, action }, cookie);
+      // A Shivir manager does not choose who manages, not even themselves.
       assert.equal((await requestRole(staffCookie, shivirId, staffEmail, "shivir_admin")).statusCode, 404);
       const missingConsent = await call(first, "/auth/registration/start", "POST", { email: memberEmail, displayName: "Pilot Member" });
       assert.equal(missingConsent.statusCode, 400);
@@ -175,7 +176,7 @@ test("open sign-up, parent access, and scoped staff permissions work across API 
       assert.deepEqual((await call(first, "/shivirs", "GET", undefined, memberCookie)).json(), { shivirs: [] });
       assert.deepEqual(await childrenOf(memberCookie), []);
       assert.equal((await call(first, `/parent${child}/summary`, "GET", undefined, memberCookie)).statusCode, 404);
-      assert.equal((await requestRole(memberCookie, shivirId, memberEmail, "organizer")).statusCode, 404);
+      assert.equal((await requestRole(memberCookie, shivirId, memberEmail, "shivir_admin")).statusCode, 404);
       const { rows: [acknowledgement] } = await client.query(`
         SELECT e.verified_at, a.notice_version FROM auth_email_identities e
         JOIN account_signup_acknowledgements a ON a.account_id = e.account_id WHERE e.email = $1
@@ -183,7 +184,7 @@ test("open sign-up, parent access, and scoped staff permissions work across API 
       assert.ok(acknowledgement.verified_at instanceof Date);
       assert.equal(acknowledgement.notice_version, signupNoticeVersion);
 
-      const registration = { displayName: "  Pilot   Parent ", role: "organizer" };
+      const registration = { displayName: "  Pilot   Parent ", role: "shivir_admin" };
       assert.equal((await call(first, "/auth/registration/start", "POST", {
         email: parentEmail, birthDate: "1990-01-01", adultConfirmed: true, noticeVersion: signupNoticeVersion, ...registration,
       },
@@ -228,37 +229,36 @@ test("open sign-up, parent access, and scoped staff permissions work across API 
       assert.equal((await call(first, "/auth/session", "GET", undefined, staffCookie)).json().canManageStaff, true);
       const allScopes = (await call(first, "/admin/shivirs", "GET", undefined, staffCookie)).json().shivirs;
       assert.equal(allScopes.length, 2);
-      assert.ok(allScopes.every(({ roles }) => roles.length === 4));
-      const superSelf = await requestRole(staffCookie, otherShivirId, staffEmail, "organizer");
+      assert.ok(allScopes.every(({ roles }) => roles.length === 1 && roles[0] === "shivir_admin"));
+      const superSelf = await requestRole(staffCookie, otherShivirId, staffEmail, "shivir_admin");
       assert.equal(superSelf.statusCode, 403);
       assert.deepEqual(superSelf.json(), { error: "self_change" });
-      assert.equal((await requestRole(staffCookie, shivirId, "parent@example.test", "organizer")).json().error, "account_not_found");
+      assert.equal((await requestRole(staffCookie, shivirId, "parent@example.test", "shivir_admin")).json().error, "account_not_found");
       assert.equal((await requestRole(staffCookie, shivirId, memberEmail, "super_admin")).statusCode, 400);
       const delegated = await requestRole(staffCookie, shivirId, memberEmail, "shivir_admin");
       assert.equal(delegated.statusCode, 200);
       assert.deepEqual(delegated.json(), { changed: true });
       assert.equal((await call(first, "/auth/session", "GET", undefined, memberCookie)).json().canManageStaff, true);
       const ownScopes = (await call(first, "/admin/shivirs", "GET", undefined, memberCookie)).json().shivirs;
-      assert.deepEqual(ownScopes.map(({ id, roles }) => ({ id, roles })), [{ id: shivirId, roles: ["organizer", "quiz_admin", "live_host"] }]);
-      assert.equal((await call(first, `${shivir}/children`, "GET", undefined, memberCookie)).statusCode, 404);
-      assert.equal((await requestRole(memberCookie, otherShivirId, parentEmail, "organizer")).statusCode, 404);
+      assert.deepEqual(ownScopes.map(({ id, roles }) => ({ id, roles })), [{ id: shivirId, roles: [] }], "their own Shivir, with no role to give there");
+      assert.equal((await call(first, `${shivir}/children`, "GET", undefined, memberCookie)).statusCode, 200);
+      assert.equal((await requestRole(memberCookie, otherShivirId, parentEmail, "shivir_admin")).statusCode, 404);
+      // The new manager runs the Shivir but chooses no managers.
+      assert.equal((await requestRole(memberCookie, shivirId, memberEmail, "shivir_admin")).statusCode, 404);
       assert.equal((await requestRole(memberCookie, shivirId, parentEmail, "shivir_admin")).statusCode, 404);
-      const adminSelf = await requestRole(memberCookie, shivirId, memberEmail, "organizer");
-      assert.equal(adminSelf.statusCode, 403);
-      assert.deepEqual(adminSelf.json(), { error: "self_change" });
 
-      assert.deepEqual((await requestRole(memberCookie, shivirId, parentEmail, "organizer")).json(), { changed: true });
-      assert.deepEqual((await requestRole(memberCookie, shivirId, parentEmail, "organizer")).json(), { changed: false });
+      assert.deepEqual((await requestRole(staffCookie, shivirId, parentEmail, "shivir_admin")).json(), { changed: true });
+      assert.deepEqual((await requestRole(staffCookie, shivirId, parentEmail, "shivir_admin")).json(), { changed: false });
       assert.equal((await call(first, `${shivir}/children`, "GET", undefined, returningCookie)).statusCode, 200);
-      assert.deepEqual((await requestRole(memberCookie, shivirId, parentEmail, "organizer", "revoke")).json(), { changed: true });
+      assert.deepEqual((await requestRole(staffCookie, shivirId, parentEmail, "shivir_admin", "revoke")).json(), { changed: true });
       assert.equal((await call(first, `${shivir}/children`, "GET", undefined, returningCookie)).statusCode, 404);
       assert.deepEqual(await childrenOf(returningCookie), [childId]);
       assert.deepEqual((await requestRole(staffCookie, shivirId, memberEmail, "shivir_admin", "revoke")).json(), { changed: true });
-      assert.equal((await requestRole(memberCookie, shivirId, parentEmail, "organizer")).statusCode, 404);
+      assert.equal((await call(first, `${shivir}/children`, "GET", undefined, memberCookie)).statusCode, 404);
       assert.equal((await call(first, "/auth/session", "GET", undefined, memberCookie)).json().user.id, memberSession.user.id);
       assert.deepEqual((await client.query("SELECT role, action FROM staff_role_changes ORDER BY id")).rows, [
-        { role: "shivir_admin", action: "grant" }, { role: "organizer", action: "grant" },
-        { role: "organizer", action: "revoke" }, { role: "shivir_admin", action: "revoke" },
+        { role: "shivir_admin", action: "grant" }, { role: "shivir_admin", action: "grant" },
+        { role: "shivir_admin", action: "revoke" }, { role: "shivir_admin", action: "revoke" },
       ]);
 
       await client.query("UPDATE auth_request_limits SET request_count = 120");

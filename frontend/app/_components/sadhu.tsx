@@ -14,29 +14,26 @@ const palm = [
 ];
 const forearm = "M-7.2 2C-7.6 12-7 24-4 36L15 33C10.5 23 8 12 7.5 2Z";
 
-// The AI teachers of the "Ask" page: an elderly Sthanakvasi Sadhu ji, and with who="sadhvi" a Sadhvi ji whose white cloth covers her head.
-// Both wear plain white, with a plain white muhpatti, and have an ogha. The open right hand gives ashirwad.
+// The AI teachers of the "Ask" page, drawn as two warm lay elders: a dadaji in a kurta, and with who="sadhvi" a dadiji
+// in a sari over her head. The open right hand gives ashirwad.
 // The head and hands never move: the body breathes, and the eyes blink, or close to think. The page always says that it is AI.
 // "close" crops the face to the head and shoulders, for small round buttons.
 export function SadhuJi({ who = "sadhu", pose = "face", mood = "calm", close = false, className = "" }: { who?: Teacher; pose?: "face" | "sit"; mood?: SadhuMood; close?: boolean; className?: string }) {
   const id = useId();
   const paint = (name: string) => `url(#${id}${name})`;
+  const woman = who === "sadhvi";
+  // A plum sari for her, a teal kurta and brown trousers for him.
+  const [light, middle, dark] = woman ? ["#c4679f", "#a84a85", "#87356a"] : ["#7cbcb2", "#5d9f96", "#457a73"];
   const colors = (
     <defs>
       <radialGradient id={`${id}skin`} cx="0.42" cy="0.3" r="0.8"><stop offset="0" stopColor="#f6cfa8" /><stop offset="0.6" stopColor="#e6b083" /><stop offset="1" stopColor="#cf9366" /></radialGradient>
-      <linearGradient id={`${id}cloth`} x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stopColor="#ffffff" /><stop offset="0.6" stopColor="#fbf8ff" /><stop offset="1" stopColor="#e4dbf2" /></linearGradient>
+      <linearGradient id={`${id}cloth`} x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stopColor={light} /><stop offset="0.6" stopColor={middle} /><stop offset="1" stopColor={dark} /></linearGradient>
+      <linearGradient id={`${id}lower`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#9a8670" /><stop offset="1" stopColor="#6f5e4c" /></linearGradient>
       <linearGradient id={`${id}hair`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ffffff" /><stop offset="0.55" stopColor="#eeeaf0" /><stop offset="1" stopColor="#d8d1da" /></linearGradient>
       <linearGradient id={`${id}neck`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#bd7f52" /><stop offset="1" stopColor="#dfa578" /></linearGradient>
-      <linearGradient id={`${id}veil`} x1="0" y1="0" x2="0.15" y2="1"><stop offset="0" stopColor="#ffffff" /><stop offset="0.5" stopColor="#f6f1fc" /><stop offset="1" stopColor="#d9cdec" /></linearGradient>
+      <linearGradient id={`${id}veil`} x1="0" y1="0" x2="0.15" y2="1"><stop offset="0" stopColor="#d27cae" /><stop offset="0.5" stopColor="#b0528c" /><stop offset="1" stopColor="#87356a" /></linearGradient>
       <linearGradient id={`${id}arm`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ecba8e" /><stop offset="1" stopColor="#d69a6c" /></linearGradient>
     </defs>
-  );
-  const strings = <path className="sadhu-thread" d="M80 89.5 65.5 74.5M120 89.5l14.5-15" />;
-  const muhpatti = (
-    <g className="sadhu-muhpatti">
-      <path fill="#9c6039" opacity="0.32" d="M79.5 89.5h41l.6 27.2H78.9Z" />
-      <path fill="#ffffff" d="M79.5 88h41c.7 0 1.2.5 1.2 1.2l1.3 25c0 .8-.5 1.3-1.2 1.3H78.2c-.7 0-1.2-.5-1.2-1.3l1.3-25c0-.7.5-1.2 1.2-1.2Z" />
-    </g>
   );
   const sadhu = (
     <g className="sadhu-head">
@@ -57,29 +54,33 @@ export function SadhuJi({ who = "sadhu", pose = "face", mood = "calm", close = f
           <path className="sadhu-lids" d="M78.3 76.3c2.6-6.2 11.7-6.2 14.7-.3M121.7 76.3c-2.6-6.2-11.7-6.2-14.7-.3" />
         </g>
       )}
-      {/* The lines beside and under the eyes show his age and a smile, because the cloth covers the mouth. */}
+      {/* The lines beside and under the eyes show his age and a smile. */}
       <path className="sadhu-line" opacity="0.55" d="M80 81.5c3.3 2.2 8 2.2 11 .4M120 81.5c-3.3 2.2-8 2.2-11 .4M75 77.3l-4.2-2.6M74.6 79.8l-4.6.2M75.2 82.2l-3.9 2.5M125 77.3l4.2-2.6M125.4 79.8l4.6.2M124.8 82.2l3.9 2.5" />
       <path className="sadhu-line" opacity="0.4" d="M82.5 84.8c2.3.9 5 .9 7 .2M117.5 84.8c-2.3.9-5 .9-7 .2" />
       <path className="sadhu-line" d="M97.3 74c-.6 4-2.6 6.6-2.8 9.4 1.2 2 3.6 1.7 5.5 2.1 1.9-.4 4.3-.1 5.5-2.1" />
-      {strings}
-      {muhpatti}
+      <path className="sadhu-mouth" d="M92 98.5c4.5 4 11.5 4 16 0" />
+      <path className="sadhu-moustache" fill={paint("hair")} d="M100 90.5c-3-3-9.5-3-13.5.5-2 1.8-4 2-6 1 2 5 9 6.5 13.5 4 2.5-1.4 4-2.2 6-2.2s3.5.8 6 2.2c4.5 2.5 11.5 1 13.5-4-2 1-4 .8-6-1-4-3.5-10.5-3.5-13.5-.5Z" />
     </g>
   );
-  // The head cloth is gathered at the neck, under a shawl that covers both shoulders and crosses to the waist.
-  const shawl = (
+  // The end of the sari covers both shoulders and crosses to the waist, with a gold border.
+  const pallu = (
     <>
-      <path fill={paint("veil")} d="M73 100h54c0 9 2 14 5 19l-32 28-32-28c3-5 5-10 5-19Z" />
-      <path className="sadhu-fold" d="M83 113c1 8 5 15 12 21M92 117c1 5 3 9 6 13M117 113c-1 7-5 13-11 18" />
-      <path fill={paint("cloth")} d="M75 105c-13 4-22 12-26 26-1 7 0 14 2 20 18 5 37 2 50-9-12-9-21-21-26-37Z" />
+      <path fill={paint("veil")} d="M75 105c-13 4-22 12-26 26-1 7 0 14 2 20 18 5 37 2 50-9-12-9-21-21-26-37Z" />
       <path className="sadhu-fold" d="M75 105c5 16 14 28 26 37M67.5 109.5c5 16 13.5 28.5 26 37.5M59.5 115c4.5 15 13 27 25 35" />
-      <path className="sadhvi-under" d="M124 106c-5 21-19 36-40 46-14 7-24 18-30 32" />
-      <path fill={paint("cloth")} d="M125 105c13 4 22 12 26 26 3 13 3 32-1 52-30 8-66 8-96 2 6-14 16-25 30-32 21-11 36-26 41-48Z" />
-      <path className="sadhu-fold" d="M125 105c-5 22-20 37-41 48-14 7-24 18-30 32M132.5 109.5c-6 22-21 38.5-43 50M140.5 115c-7 20.5-22 37-45 49.5" />
+      <path fill={paint("veil")} d="M125 105c13 4 22 12 26 26 3 13 3 32-1 52-30 8-66 8-96 2 6-14 16-25 30-32 21-11 36-26 41-48Z" />
+      <path className="sadhu-fold" d="M132.5 109.5c-6 22-21 38.5-43 50M140.5 115c-7 20.5-22 37-45 49.5" />
+      <path className="sadhu-gold" d="M125 105c-5 22-20 37-41 48-14 7-24 18-30 32" />
+    </>
+  );
+  // A round neckline with a gold chain.
+  const roundNeck = (
+    <>
+      <path fill={paint("neck")} d="M86 98h28v15c-3 7-8 11-14 11s-11-4-14-11Z" />
+      <path className="sadhu-gold" d="M89 116c3 6 7 9 11 9s8-3 11-9" />
     </>
   );
   const sadhvi = (
     <g className="sadhu-head">
-      <path className="sadhvi-inside" d="M100 36c20 0 33.5 14 34 34 .3 19-7 35-18 44H84c-11-9-18.3-25-18-44C66.5 50 80 36 100 36Z" />
       <path fill={paint("skin")} d="M100 36c19 0 30.5 13 30.5 31.5 0 13-4 24-11.5 32-5.5 6-12 9.5-19 9.5s-13.5-3.5-19-9.5c-7.5-8-11.5-19-11.5-32C69.5 49 81 36 100 36Z" />
       <path className="sadhu-line" opacity="0.4" d="M89 54.5c7-1.5 15-1.5 22 0M86.5 59c8.5-1.7 18.5-1.7 27 0" />
       <g className="sadhu-cheeks"><ellipse cx="78.5" cy="85.5" rx="6" ry="4" /><ellipse cx="121.5" cy="85.5" rx="6" ry="4" /></g>
@@ -95,14 +96,17 @@ export function SadhuJi({ who = "sadhu", pose = "face", mood = "calm", close = f
       {/* Fewer and softer lines than his: she is a mature woman, and smiles with her eyes. */}
       <path className="sadhu-line" opacity="0.5" d="M81 82.2c3 1.9 7.3 1.9 10 .2M119 82.2c-3 1.9-7.3 1.9-10 .2M76 78.5l-3.2.4M76.3 81l-2.8 1.7M124 78.5l3.2.4M123.7 81l2.8 1.7" />
       <path className="sadhu-line" d="M97.8 75.5c-.5 3.3-1.9 5.5-2.1 7.8 1 1.7 2.9 1.5 4.3 1.9 1.4-.4 3.3-.2 4.3-1.9" />
-      {strings}
-      {/* The cloth lies close around the face and is gathered under the chin. */}
-      <path fill={paint("veil")} fillRule="evenodd" className="sadhvi-veil" d="M100 26.5c-20.5 0-34.5 14.5-35.3 36C64 82 68.5 98 75.5 108c8 8 41 8 49 0 7-10 11.5-26 10.8-45.5-.8-21.5-14.8-36-35.3-36Zm0 16c15.5 0 26.7 9.5 28.2 25 1.2 15-4.2 32-11.7 41-8 5-25 5-33 0-7.5-9-12.9-26-11.7-41 1.5-15.5 12.7-25 28.2-25Z" />
-      <path className="sadhu-fold" d="M87 33.5c-9.5 3.5-16 12-17.5 23.5M113 33.5c9.5 3.5 16 12 17.5 23.5M68.5 76c.8 11 4 20 9 28M131.5 76c-.8 11-4 20-9 28" />
-      {muhpatti}
+      <path className="sadhu-mouth" d="M90 92.5c5 6.5 15 6.5 20 0" />
+      <circle className="sadhu-bindi" cx="100" cy="62" r="2.4" />
+      {/* Grey hair parted in the middle, and the sari drawn loosely over it. */}
+      <path fill={paint("hair")} d="M69.7 72C66 49 80 35.5 100 35.5S134 49 130.3 72c-3-15-13-24-30.3-27-17.3 3-27.3 12-30.3 27Z" />
+      <path className="sadhu-hair" d="M100 36v9M93 39c-9 3-16 10-19 19M107 39c9 3 16 10 19 19" />
+      <path fill={paint("veil")} d="M100 24c-24 0-40 18-41 42-.5 20-4 36-14 48l24 4c6-14 4-30 1.5-46-1-20 11-31 29.5-31s30.5 11 29.5 31c-2.5 16-4.5 32 1.5 46l24-4c-10-12-13.5-28-14-48-1-24-17-42-41-42Z" />
+      <path className="sadhu-gold" d="M69 118c6-14 4-30 1.5-46-1-20 11-31 29.5-31s30.5 11 29.5 31c-2.5 16-4.5 32 1.5 46" />
+      <g fill="#f2c14e"><circle cx="73" cy="89" r="2.6" /><circle cx="127" cy="89" r="2.6" /></g>
     </g>
   );
-  const woman = who === "sadhvi", head = woman ? sadhvi : sadhu;
+  const head = woman ? sadhvi : sadhu;
   const neck = <path fill={paint("neck")} d="M86 98h28v18c4 4 9 6 14 8-8 10-18 15-28 15s-20-5-28-15c5-2 10-4 14-8Z" />;
   const shared = { "data-who": who, "data-pose": pose, "data-mood": mood, "aria-hidden": true, focusable: false } as const;
   if (pose === "face") return (
@@ -110,10 +114,13 @@ export function SadhuJi({ who = "sadhu", pose = "face", mood = "calm", close = f
       {colors}{!woman && neck}
       {woman ? <>
         <path fill={paint("cloth")} d="M78 110c-20 6-39 17-45 40h134c-6-23-25-34-45-40-10 5-34 5-44 0Z" />
-        {shawl}
+        {pallu}
+        {roundNeck}
       </> : <>
         <path fill={paint("cloth")} d="M84 112c-22 5-44 14-50 38h132c-6-24-28-33-50-38 1 10-6 18-16 25-10-7-17-15-16-25Z" />
         <path className="sadhu-shade" d="M116 112c1 11-7 20-18 27-13 7-28 10-42 11h8c24-2 48-13 58-36Z" />
+        <path className="sadhu-gold" d="M84 112c-1 10 6 18 16 25 10-7 17-15 16-25M100 137v15" />
+        <circle className="sadhu-button" cx="100" cy="144" r="1.8" />
       </>}
       {head}
     </svg>
@@ -121,19 +128,21 @@ export function SadhuJi({ who = "sadhu", pose = "face", mood = "calm", close = f
   return (
     <svg className={`sadhak sadhu ${className}`} viewBox="-8 14 220 208" {...shared}>
       {colors}
-      <path className="sadhu-asan" d="M14 196h172c9 0 15 6 17 13l1 6c0 3-2 5-5 5H1c-3 0-5-2-5-5l1-6c2-7 8-13 17-13Z" />
-      {/* Crossed legs under the cloth */}
-      <path fill={paint("cloth")} d="M100 152c-34 2-64 12-82 28-10 9-11 22 1 27 15 5 42 3 62-3 7-2 13-4 19-6 6 2 12 4 19 6 20 6 47 8 62 3 12-5 11-18 1-27-18-16-48-26-82-28Z" />
+      {/* Crossed legs */}
+      <path fill={paint(woman ? "cloth" : "lower")} d="M100 152c-34 2-64 12-82 28-10 9-11 22 1 27 15 5 42 3 62-3 7-2 13-4 19-6 6 2 12 4 19 6 20 6 47 8 62 3 12-5 11-18 1-27-18-16-48-26-82-28Z" />
       <path className="sadhu-shade" d="M13 200c26 2 58-2 87-14 29 12 61 16 87 14-3 4-8 7-14 8-18 2-41-1-58-6-5-1.5-10-3-15-5-5 2-10 3.5-15 5-17 5-40 8-58 6-6-1-11-4-14-8Z" />
       <path className="sadhu-fold" d="M30 180c18 10 42 12 66 4M170 180c-18 10-42 12-66 4M176 190c-14 6-34 7-52 3" />
       {!woman && neck}
       <g className="sadhu-body">
         {woman ? <>
           <path fill={paint("cloth")} d="M78 110c-15 6-24 17-26 35-3 17-3 34 2 46 26 10 66 10 92 0 5-12 5-29 2-46-2-18-11-29-26-35-10 5-34 5-44 0Z" />
-          {shawl}
+          {pallu}
+          {roundNeck}
         </> : <>
           <path fill={paint("cloth")} d="M84 113c-18 4-29 14-32 32-3 17-3 34 2 46 26 10 66 10 92 0 5-12 5-29 2-46-3-18-14-28-32-32 1 10-6 18-16 25-10-7-17-15-16-25Z" />
           <path className="sadhu-shade" d="M116 113c2 14-9 24-24 32-14 8-28 14-39 26 0 8 0 14 2 20 8-22 26-32 42-42 14-9 26-19 24-35Z" />
+          <path className="sadhu-gold" d="M84 113c-1 10 6 18 16 25 10-7 17-15 16-25M100 138v26" />
+          <circle className="sadhu-button" cx="100" cy="145" r="1.8" /><circle className="sadhu-button" cx="100" cy="156" r="1.8" />
         </>}
       </g>
       {/* The left hand rests in the lap, with the thumb on top. */}
@@ -152,9 +161,6 @@ export function SadhuJi({ who = "sadhu", pose = "face", mood = "calm", close = f
       </g>
       <path fill={paint("cloth")} d="M17.5 171c7 6 21 5 32.5-4 5 9 2 20-8 25-9 4-20 2-24-6-2-5-2-10-.5-15Z" />
       <path className="sadhu-fold" d="M17.5 171c7 6 21 5 32.5-4M46 178c-3 5-8 9-15 10" />
-      {/* The ogha, a soft brush of white wool, rests beside him. */}
-      <path fill="none" stroke="#c98a5b" strokeWidth="5" strokeLinecap="round" d="M200 150 183 192" />
-      <path fill={paint("cloth")} stroke="#d9cdec" strokeWidth="1" d="M176 189c5-2 10 0 12 3 4 9 2 19-4 27-8 0-17-3-22-8 6-7 10-14 14-22Z" /><path className="sadhu-fold" d="m179 194-9 18m13-17-5 21m9-20-3 19" />
       {head}
     </svg>
   );

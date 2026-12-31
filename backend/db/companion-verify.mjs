@@ -197,7 +197,7 @@ test("the companion streams, limits, falls back, and keeps streaks private", asy
         const words = { from: "en", to: "hi", texts: ["One", "Two"] };
         await call(smart, member, "POST", "/quiz-admin/suggest", suggestion, 404);
         await call(smart, member, "POST", "/quiz-admin/translate", words, 404);
-        await pool.query("INSERT INTO memberships (shivir_id, account_id, role) SELECT id, $1, 'quiz_admin' FROM shivirs LIMIT 1", [member]);
+        await pool.query("INSERT INTO platform_quiz_admins (account_id) VALUES ($1)", [member]);
         const { questions: [suggested] } = (await call(offline, member, "POST", "/quiz-admin/suggest", suggestion, 200)).json();
         assert.deepEqual([Object.keys(suggested.translations), suggested.translations.hi.options.length], [["hi", "hinglish"], 4]);
         answer = () => ['{"texts":["एक","दो"]}'];

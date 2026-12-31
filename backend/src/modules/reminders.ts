@@ -96,16 +96,21 @@ export function createReminders(database: Pool, publicKey: string, send: SendPus
   return {
     publicKey,
 
+    // Both answer whether anything changed. The app saves the same subscription again each time it opens.
     async subscribe(accountId: string, { endpoint, p256dh, auth, locale }: Subscription) {
-      await database.query(`
+      const { rows: [{ added }] } = await database.query<{ added: boolean }>(`
+        WITH before AS (SELECT 1 FROM push_subscriptions WHERE endpoint = $1 AND account_id = $2)
         INSERT INTO push_subscriptions (endpoint, account_id, p256dh, auth, locale) VALUES ($1, $2, $3, $4, $5)
         ON CONFLICT (endpoint) DO UPDATE SET account_id = excluded.account_id, p256dh = excluded.p256dh,
           auth = excluded.auth, locale = excluded.locale
+        RETURNING NOT EXISTS (SELECT 1 FROM before) AS added
       `, [endpoint, accountId, p256dh, auth, locale]);
+      return added;
     },
 
     async unsubscribe(accountId: string, endpoint: string) {
-      await database.query("DELETE FROM push_subscriptions WHERE endpoint = $1 AND account_id = $2", [endpoint, accountId]);
+      const { rowCount } = await database.query("DELETE FROM push_subscriptions WHERE endpoint = $1 AND account_id = $2", [endpoint, accountId]);
+      return Boolean(rowCount);
     },
 
     // Claiming before sending means a reminder can be missed after a crash, but never repeated.

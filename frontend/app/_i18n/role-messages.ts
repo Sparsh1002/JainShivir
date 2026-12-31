@@ -1,0 +1,126 @@
+import type { Locale } from "./messages";
+
+const en = {
+  search: "Search people", hint: "Type at least 3 letters of the name, or the full email or phone number.",
+  none: "Nobody found. They need to sign up first.", many: "These are the first {count}. Type more of the name to narrow it down.",
+  noRoles: "No roles yet", superAdmin: "Super admin",
+  grant: "Grant", revoke: "Revoke", granted: "{role} granted to {name}.", revoked: "{role} removed from {name}.",
+  hints: {
+    central_admin: "Runs the whole app, except the activity log and feedback.",
+    quiz_admin: "Creates and runs quizzes.",
+    library_admin: "Adds and approves books and videos.",
+  },
+  feature: {
+    quiz_admin: { heading: "Quiz admins", intro: "People who can build and host quizzes for every Shivir." },
+    library_admin: { heading: "Library admins", intro: "People who can upload, approve, and remove library items." },
+  },
+  takeOut: "Remove {name}",
+  superNote: "A super admin already has every other role.", gone: "This account no longer exists. Search again.",
+  manager: "Shivir manager (optional)", managerHint: "They can run this Shivir as soon as it is created. More people can be added later.",
+  choose: "Choose", chooseFor: "Choose {name}", managerGone: "This person can’t be made Shivir manager. Choose someone else.",
+  // The page with every account in the app.
+  users: {
+    heading: "Users and roles", intro: "Everyone with an account. Find a person and choose what they may do.",
+    countsLabel: "Users by role",
+    counts: { total: "Total users", super: "Super admins", central: "Central managers", shivirAdmins: "Shivir managers", quizAdmins: "Quiz admins", libraryAdmins: "Library admins", normal: "Normal users" },
+    search: "Search users", searchHint: "Name, phone, or email", role: "Role", perPage: "Per page",
+    rolesOf: "Roles of {name}", normal: "Normal user", archived: "archived",
+    addRole: "Add role", chooseRole: "Choose a role", whichShivir: "Which Shivir?", chooseShivir: "Choose a Shivir", apply: "Apply",
+    ownNote: "You can’t change your own roles.", superNote: "Super admins can’t be changed in the app.",
+    nobody: "No users match.", clear: "Clear search and filter", failed: "Could not load the users.",
+    showing: "Showing {from}-{to} of {total}", pages: "Pages", previous: "Previous", next: "Next", pageNumber: "Page {page}",
+    guideHeading: "What each role can do",
+    guide: {
+      super: "Everything in the app. Only a super admin appoints Central managers, reads the activity log, and reads feedback.",
+      central: "Everything else a super admin can do: creates and archives Shivirs, manages every Shivir, gives the other roles, and makes quizzes and library items.",
+      shivir: "Manages only the Shivirs they are given: children, attendance, Tap, downloads, groups, programme, notices, and library items. Cannot create Shivirs or quizzes, or choose managers.",
+      quiz: "Creates, publishes, and hosts quizzes, and sees all results.",
+      library: "Approves, unpublishes, and removes any book or video. Adding one needs a Shivir they manage.",
+      normal: "Learns, plays quizzes, reads the library, and sees their own linked children.",
+    },
+  },
+};
+
+type RoleMessages = typeof en;
+
+export const roleMessages: Record<Locale, RoleMessages> = {
+  en,
+  hi: {
+    search: "लोग खोजें", hint: "नाम के कम से कम 3 अक्षर, या पूरा ईमेल या फ़ोन नंबर लिखें।",
+    none: "कोई नहीं मिला। पहले उन्हें खाता बनाना होगा।", many: "ये पहले {count} लोग हैं। सूची छोटी करने के लिए नाम आगे लिखें।",
+    noRoles: "अभी कोई ज़िम्मेदारी नहीं", superAdmin: "मुख्य व्यवस्थापक",
+    grant: "दें", revoke: "हटाएँ", granted: "{name} को {role} की ज़िम्मेदारी दी गई।", revoked: "{name} से {role} की ज़िम्मेदारी हटाई गई।",
+    hints: {
+      central_admin: "गतिविधि लॉग और सुझाव छोड़कर पूरा ऐप सँभालते हैं।",
+      quiz_admin: "प्रश्नोत्तरी बनाते और चलाते हैं।",
+      library_admin: "पुस्तकें और वीडियो जोड़ते और स्वीकृत करते हैं।",
+    },
+    feature: {
+      quiz_admin: { heading: "प्रश्नोत्तरी व्यवस्थापक", intro: "वे सभी शिविरों के लिए प्रश्नोत्तरी बना और चला सकते हैं।" },
+      library_admin: { heading: "पुस्तकालय व्यवस्थापक", intro: "वे पुस्तकालय की सामग्री जोड़, स्वीकृत और हटा सकते हैं।" },
+    },
+    takeOut: "{name} हटाएँ",
+    superNote: "मुख्य व्यवस्थापक के पास बाकी सभी ज़िम्मेदारियाँ पहले से हैं।", gone: "यह खाता अब नहीं है। फिर से खोजें।",
+    manager: "शिविर प्रबंधक (वैकल्पिक)", managerHint: "शिविर बनते ही वे इसे सँभाल सकेंगे। बाद में और लोग भी जोड़े जा सकते हैं।",
+    choose: "चुनें", chooseFor: "{name} को चुनें", managerGone: "इन्हें शिविर प्रबंधक नहीं बनाया जा सकता। किसी और को चुनें।",
+    users: {
+      heading: "लोग और ज़िम्मेदारियाँ", intro: "खाते वाले सभी लोग। किसी को खोजें और तय करें कि वे क्या कर सकते हैं।",
+      countsLabel: "ज़िम्मेदारी के अनुसार लोग",
+      counts: { total: "कुल लोग", super: "मुख्य व्यवस्थापक", central: "केंद्रीय प्रबंधक", shivirAdmins: "शिविर प्रबंधक", quizAdmins: "प्रश्नोत्तरी व्यवस्थापक", libraryAdmins: "पुस्तकालय व्यवस्थापक", normal: "सामान्य सदस्य" },
+      search: "लोग खोजें", searchHint: "नाम, फ़ोन या ईमेल", role: "ज़िम्मेदारी", perPage: "हर पृष्ठ पर",
+      rolesOf: "{name} की ज़िम्मेदारियाँ", normal: "सामान्य सदस्य", archived: "संग्रह में",
+      addRole: "ज़िम्मेदारी जोड़ें", chooseRole: "ज़िम्मेदारी चुनें", whichShivir: "कौन सा शिविर?", chooseShivir: "शिविर चुनें", apply: "लागू करें",
+      ownNote: "आप अपनी ज़िम्मेदारी खुद नहीं बदल सकते।", superNote: "मुख्य व्यवस्थापक को ऐप में नहीं बदला जा सकता।",
+      nobody: "कोई व्यक्ति नहीं मिला।", clear: "खोज और छँटाई हटाएँ", failed: "लोगों की सूची नहीं खुली।",
+      showing: "{total} में से {from}-{to}", pages: "पृष्ठ", previous: "पिछला", next: "अगला", pageNumber: "पृष्ठ {page}",
+      guideHeading: "कौन क्या कर सकता है",
+      guide: {
+        super: "ऐप में सब कुछ। केंद्रीय प्रबंधक केवल मुख्य व्यवस्थापक बनाते हैं, और गतिविधि लॉग और सुझाव केवल वही पढ़ते हैं।",
+        central: "बाकी सब कुछ जो मुख्य व्यवस्थापक कर सकते हैं: शिविर बनाना और संग्रह में रखना, हर शिविर सँभालना, बाकी ज़िम्मेदारियाँ देना, और प्रश्नोत्तरी और पुस्तकालय की सामग्री बनाना।",
+        shivir: "केवल अपने शिविर सँभालते हैं: बच्चे, उपस्थिति, तप, डाउनलोड, समूह, कार्यक्रम, सूचनाएँ और पुस्तकालय की सामग्री। शिविर या प्रश्नोत्तरी नहीं बना सकते और प्रबंधक नहीं चुन सकते।",
+        quiz: "प्रश्नोत्तरी बनाते, प्रकाशित करते और चलाते हैं, और सभी परिणाम देखते हैं।",
+        library: "किसी भी पुस्तक या वीडियो को स्वीकृत, अप्रकाशित या हटा सकते हैं। नया जोड़ने के लिए किसी शिविर का प्रबंधक होना ज़रूरी है।",
+        normal: "सीखते हैं, प्रश्नोत्तरी खेलते हैं, पुस्तकालय पढ़ते हैं और अपने जुड़े बच्चों की जानकारी देखते हैं।",
+      },
+    },
+  },
+  hinglish: {
+    search: "Log khojein", hint: "Naam ke kam se kam 3 akshar, ya poora email ya phone number likhein.",
+    none: "Koi nahi mila. Pehle unhe account banana hoga.", many: "Yeh pehle {count} log hain. List chhoti karne ke liye naam aage likhein.",
+    noRoles: "Abhi koi role nahi", superAdmin: "Super admin",
+    grant: "Grant karein", revoke: "Hatayein", granted: "{name} ko {role} role diya gaya.", revoked: "{name} se {role} role hataya gaya.",
+    hints: {
+      central_admin: "Activity log aur feedback chhodkar poora app sambhalte hain.",
+      quiz_admin: "Quiz banate aur chalate hain.",
+      library_admin: "Books aur videos jodte aur approve karte hain.",
+    },
+    feature: {
+      quiz_admin: { heading: "Quiz admins", intro: "Jo har Shivir ke liye quiz bana aur chala sakte hain." },
+      library_admin: { heading: "Library admins", intro: "Jo library items upload, approve aur hata sakte hain." },
+    },
+    takeOut: "{name} hatayein",
+    superNote: "Super admin ke paas baaki sabhi roles pehle se hain.", gone: "Yeh account ab nahi hai. Phir se khojein.",
+    manager: "Shivir manager (optional)", managerHint: "Shivir bante hi woh ise sambhal sakenge. Baad mein aur log bhi jode ja sakte hain.",
+    choose: "Chunein", chooseFor: "{name} ko chunein", managerGone: "Inhe Shivir manager nahi banaya ja sakta. Kisi aur ko chunein.",
+    users: {
+      heading: "Users aur roles", intro: "Account wale sabhi log. Kisi ko khojein aur tay karein ki woh kya kar sakte hain.",
+      countsLabel: "Role ke hisaab se users",
+      counts: { total: "Total users", super: "Super admin", central: "Central manager", shivirAdmins: "Shivir manager", quizAdmins: "Quiz admin", libraryAdmins: "Library admin", normal: "Normal users" },
+      search: "Users khojein", searchHint: "Naam, phone ya email", role: "Role", perPage: "Har page par",
+      rolesOf: "{name} ke roles", normal: "Normal user", archived: "archived",
+      addRole: "Role jodein", chooseRole: "Role chunein", whichShivir: "Kaunsa Shivir?", chooseShivir: "Shivir chunein", apply: "Lagu karein",
+      ownNote: "Aap apna role khud nahi badal sakte.", superNote: "Super admin ko app mein badla nahi ja sakta.",
+      nobody: "Koi user nahi mila.", clear: "Search aur filter hatayein", failed: "Users load nahi hue.",
+      showing: "{total} mein se {from}-{to}", pages: "Pages", previous: "Pichhla", next: "Agla", pageNumber: "Page {page}",
+      guideHeading: "Kaun kya kar sakta hai",
+      guide: {
+        super: "App mein sab kuch. Central manager sirf super admin banate hain, aur activity log aur feedback sirf wahi padhte hain.",
+        central: "Baaki sab kuch jo super admin kar sakte hain: Shivir banana aur archive karna, har Shivir sambhalna, baaki roles dena, aur quiz aur library items banana.",
+        shivir: "Sirf apne Shivir sambhalte hain: bachche, attendance, Tap, downloads, groups, programme, notices aur library items. Shivir ya quiz nahi bana sakte, aur manager nahi chun sakte.",
+        quiz: "Quiz banate, publish karte aur chalate hain, aur sabhi results dekhte hain.",
+        library: "Kisi bhi book ya video ko approve, unpublish ya remove kar sakte hain. Nayi jodne ke liye kisi Shivir ka manager hona zaroori hai.",
+        normal: "Seekhte hain, quiz khelte hain, library padhte hain aur apne linked bachchon ki jaankari dekhte hain.",
+      },
+    },
+  },
+};

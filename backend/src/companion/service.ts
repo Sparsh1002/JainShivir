@@ -1,6 +1,7 @@
 import type { Pool } from "pg";
 import { createHistory, isAboutDharma, privateMarker, refusals, withoutLeaks, type PastTurn } from "./guard.js";
 import { createLibrary } from "../modules/library.js";
+import { staffScope } from "../modules/quizzes.js";
 import { createMemory, topicsIn, type MemoryChange } from "./memory.js";
 import { isWelcomeTopic, notes, sources, type Locale, type Note } from "./notes.js";
 import type { AiProvider, ChatMessage } from "./provider.js";
@@ -15,7 +16,7 @@ type SuggestedQuestion = PracticeQuestion & { translations: Partial<Record<Local
 export type Mode = "ai" | "notes" | "guard";
 type Event = { mode: Mode } | { text: string } | { done: true; proof?: string; references?: Reference[] } | { blocked: string };
 type Kind = "chat" | "staff";
-type Options = { onError?: (error?: unknown) => void; secret?: string };
+type Options = { onError?: (error?: unknown) => void; secret?: string; redis?: import("ioredis").Redis };
 
 const today = "(now() AT TIME ZONE 'Asia/Kolkata')::date";
 const staffLimit = 60;
@@ -133,13 +134,14 @@ export function readTranslation(reply: string, count: number): string[] | null {
   return texts.every(Boolean) ? texts : null;
 }
 
-export function createCompanion(database: Pool, ai?: AiProvider, { onError = () => {}, secret }: Options = {}) {
+export function createCompanion(database: Pool, ai?: AiProvider, { onError = () => {}, secret, redis }: Options = {}) {
   const history = createHistory(secret);
   const memory = createMemory(database);
   const library = createLibrary(database);
   const limitOf = (kind: Kind) => kind === "chat" ? ai?.messageLimit ?? 0 : staffLimit;
   let givenBack = new Map<string, number>();
   let givenSince = Date.now();
+  const refundTtl = () => Math.max(3_600, (ai?.resetHours ?? 8) * 3_600);
 
   // Counts the use before it happens, so parallel requests cannot pass the limit.
   async function takeUse(accountId: string, kind: Kind) {
@@ -158,6 +160,27 @@ export function createCompanion(database: Pool, ai?: AiProvider, { onError = () 
   // replies. After that, off-topic questions count like any other.
   async function giveBack(accountId: string, kind: Kind) {
     if (!ai) return;
+    const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format();
+    const redisKey = `ai:refund:${day}:${kind}:${accountId}`;
+    if (redis) {
+      try {
+        const times = await redis.incr(redisKey);
+        if (times === 1) await redis.expire(redisKey, refundTtl());
+        if (times > limitOf(kind)) {
+          await redis.decr(redisKey);
+          return;
+        }
+      } catch {
+        // Fall through to process-local counters.
+      }
+      try {
+        const { rowCount } = await database.query("UPDATE companion_usage SET used = used - 1 WHERE account_id = $1 AND kind = $2 AND used > 1", [accountId, kind]);
+        if (!rowCount) await database.query("DELETE FROM companion_usage WHERE account_id = $1 AND kind = $2 AND used = 1", [accountId, kind]);
+      } catch {
+        // The person still gets the reply, and only the count is one too high.
+      }
+      return;
+    }
     if (Date.now() - givenSince > ai.resetHours * 3_600_000) {
       givenBack = new Map();
       givenSince = Date.now();
@@ -180,8 +203,7 @@ export function createCompanion(database: Pool, ai?: AiProvider, { onError = () 
     chooseReferences(question, await shelfFor(library, accountId, topics, question), sourcesFor(topics, locale));
 
   async function runsQuizzes(accountId: string) {
-    const { rowCount } = await database.query(
-      "SELECT 1 FROM active_memberships WHERE account_id = $1 AND role IN ('quiz_admin', 'live_host') LIMIT 1", [accountId]);
+    const { rowCount } = await database.query(`SELECT 1 WHERE ${staffScope}`, [accountId]);
     return Boolean(rowCount);
   }
 

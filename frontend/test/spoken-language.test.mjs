@@ -18,6 +18,7 @@ test("scriptSuggestsLanguage catches pack mismatch", () => {
   assert.equal(scriptSuggestsLanguage("hello friends today"), "en");
   assert.equal(scriptSuggestsLanguage("नमस्ते जी आज का विषय"), "hi");
   assert.equal(scriptSuggestsLanguage("ok"), null);
+  assert.equal(scriptSuggestsLanguage("ahimsa please"), "en");
 });
 
 test("LID scores only compare English vs Hindi-family", () => {

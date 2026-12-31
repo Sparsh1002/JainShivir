@@ -124,4 +124,23 @@ const scenes = {
       </g>
     </>
   ),
+  activity: (
+    <>
+      <rect x="28" y="22" width="124" height="108" rx="16" fill="#ffffff" />
+      <path fill="none" stroke="#c7b6ef" strokeWidth="4" strokeLinecap="round" d="M48 48h84M48 72h68M48 96h76" />
+      <circle cx="42" cy="48" r="5" fill="#12b981" />
+      <circle cx="42" cy="72" r="5" fill="#7c5cf5" />
+      <circle cx="42" cy="96" r="5" fill="#ff5fa8" />
+      <path className="scene-star" d={`M150 10${star}`} />
+      <path className="scene-star" d={`M20 14${star}`} />
+    </>
+  ),
+  feedback: (
+    <>
+      <path fill="#ffffff" d="M40 30h100a16 16 0 0 1 16 16v48a16 16 0 0 1-16 16H86l-30 24v-24H40a16 16 0 0 1-16-16V46a16 16 0 0 1 16-16Z" />
+      <path fill="none" stroke="#c7b6ef" strokeWidth="4" strokeLinecap="round" d="M48 56h84M48 74h68M48 92h44" />
+      <circle cx="142" cy="34" r="10" fill="#ff5fa8" />
+      <path className="scene-star" d={`M20 14${star}`} />
+    </>
+  ),
 };

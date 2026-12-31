@@ -2,6 +2,7 @@ import type { Pool } from "pg";
 import { removeOlder } from "../logs/service.js";
 import type { Locale } from "../modules/languages.js";
 import { csvCell } from "../modules/standings.js";
+import { isSuperAdmin } from "../platform-access.js";
 import { transaction } from "../transaction.js";
 
 export const categories = ["broken", "idea", "content", "sound", "account", "other"] as const;
@@ -14,10 +15,15 @@ export type Status = typeof statuses[number];
 export type FeedbackDraft = {
   id: string; category: Category; message: string; version: string; page: string; device: typeof devices[number]; locale: Locale; theme: typeof themes[number]; requestId: string | null;
 };
-export type FeedbackFilter = { category?: Category; status?: Status };
+export type FeedbackFilter = {
+  q?: string; category?: Category; status?: Status; device?: typeof devices[number]; language?: Locale; screen?: string; from?: string; to?: string;
+};
+// `until` keeps the pages still while new messages arrive.
+export type FeedbackQuery = FeedbackFilter & { page?: number; pageSize?: number; until?: string };
 type FeedbackRow = Omit<FeedbackDraft, "id"> & { id: string; at: Date; name: string; status: Status };
 
-export const feedbackLimits = { perHour: 5, page: 30, export: 5_000, days: 365 };
+export const feedbackLimits = { perHour: 5, export: 5_000, days: 365 };
+export const feedbackPageSizes = [10, 25, 50, 100];
 
 const words = {
   en: {
@@ -40,19 +46,34 @@ const words = {
 const indiaTime = (at: Date) => new Date(at.getTime() + 5.5 * 3_600_000).toISOString().slice(0, 16).replace("T", " ");
 
 export function createFeedback(database: Pool) {
-  // Messages belong to no Shivir, so nobody who looks after a single Shivir may read them.
-  async function canRead(accountId: string) {
-    return Boolean((await database.query("SELECT 1 FROM platform_super_admins WHERE account_id = $1", [accountId])).rowCount);
+  // Super admins only. Central managers and everyone who looks after a Shivir are refused.
+  const canRead = (accountId: string) => isSuperAdmin(database, accountId);
+
+  function matching({ q, category, status, device, language, screen, from, to }: FeedbackFilter, until?: string) {
+    const values: unknown[] = [];
+    const use = (value: unknown) => `$${values.push(value)}`;
+    const where = ["true"];
+    if (until) where.push(`f.at <= ${use(until)}::timestamptz`);
+    for (const [column, value] of [["category", category], ["status", status], ["device", device], ["locale", language], ["page", screen]]) {
+      if (value) where.push(`f.${column} = ${use(value)}`);
+    }
+    // Days as they are in India.
+    if (from) where.push(`f.at >= ${use(from)}::date::timestamp AT TIME ZONE 'Asia/Kolkata'`);
+    if (to) where.push(`f.at < (${use(to)}::date + 1)::timestamp AT TIME ZONE 'Asia/Kolkata'`);
+    // Tidied like a stored message.
+    const search = q?.normalize("NFC").replace(/\s+/gu, " ").trim();
+    if (search) {
+      const like = use(`%${search.replace(/[\\%_]/g, "\\$&")}%`);
+      where.push(`(f.message ILIKE ${like} OR a.display_name ILIKE ${like} OR f.version ILIKE ${like} OR f.request_id::text ILIKE ${like})`);
+    }
+    return { values, use, sql: `FROM feedback f JOIN accounts a ON a.id = f.account_id WHERE ${where.join(" AND ")}` };
   }
 
-  async function read({ category, status }: FeedbackFilter, before: string | null, count: number) {
+  async function read({ values, use, sql }: ReturnType<typeof matching>, count: number, skip = 0) {
     const { rows } = await database.query<FeedbackRow>(`
       SELECT f.id, f.at, a.display_name AS name, f.category, f.message, f.status, f.version, f.page, f.device, f.locale, f.theme, f.request_id AS "requestId"
-      FROM feedback f JOIN accounts a ON a.id = f.account_id
-      WHERE ($1::text IS NULL OR f.category = $1) AND ($2::text IS NULL OR f.status = $2)
-        AND ($3::uuid IS NULL OR (f.at, f.id) < (SELECT at, id FROM feedback WHERE id = $3))
-      ORDER BY f.at DESC, f.id DESC LIMIT $4
-    `, [category ?? null, status ?? null, before, count]);
+      ${sql} ORDER BY f.at DESC, f.id DESC LIMIT ${use(count)} OFFSET ${use(skip)}
+    `, values);
     return rows;
   }
 
@@ -87,11 +108,18 @@ export function createFeedback(database: Pool) {
     },
 
     // Null for everyone who may not read.
-    async list(accountId: string, filter: FeedbackFilter, before: string | null) {
+    async list(accountId: string, { page = 1, pageSize = 25, until, ...filter }: FeedbackQuery = {}) {
       if (!await canRead(accountId)) return null;
-      const rows = await read(filter, before, feedbackLimits.page + 1);
-      const messages = rows.slice(0, feedbackLimits.page);
-      return { messages, next: rows.length > messages.length ? messages[messages.length - 1].id : null };
+      // The time is kept as text, because a Date would lose the microseconds and with them the newest message.
+      const { rows: [stored] } = await database.query<{ newest: string; screens: string[] }>(`
+        SELECT to_char(COALESCE(max(at), now()) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS newest,
+          COALESCE(array_agg(DISTINCT page), '{}') AS screens FROM feedback
+      `);
+      const match = matching(filter, until ?? stored.newest);
+      const { rows: [{ total }] } = await database.query<{ total: number }>(`SELECT count(*)::int AS total ${match.sql}`, [...match.values]);
+      const shown = Math.min(page, Math.max(1, Math.ceil(total / pageSize)));
+      const messages = await read(match, pageSize, (shown - 1) * pageSize);
+      return { messages, total, page: shown, pageSize, until: until ?? stored.newest, screens: stored.screens };
     },
 
     async setStatus(accountId: string, id: string, status: Status) {
@@ -102,7 +130,7 @@ export function createFeedback(database: Pool) {
     async csv(accountId: string, filter: FeedbackFilter, locale: Locale) {
       if (!await canRead(accountId)) return null;
       const text = words[locale];
-      const rows = (await read(filter, null, feedbackLimits.export)).map((row) => [
+      const rows = (await read(matching(filter), feedbackLimits.export)).map((row) => [
         indiaTime(row.at), text.category[row.category], text.status[row.status], row.name, row.message, row.version, row.page, row.device, row.locale, row.theme, row.requestId,
       ]);
       // The mark at the start tells Excel that this is UTF-8, so Hindi is readable.

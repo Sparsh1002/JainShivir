@@ -13,9 +13,9 @@ export type PolicyName = "privacy" | "terms" | "delete-account";
 export const policyTexts = { privacy: privacyText, terms: termsText, "delete-account": deletionText } as const;
 
 const looks: Record<PolicyName, { tone: string; people: Look[] }> = {
-  privacy: { tone: "shivir", people: [{ person: "woman", muhpatti: "edge" }, { person: "elder", muhpatti: "white", glasses: true }] },
-  terms: { tone: "guide", people: [{ person: "man", muhpatti: "white" }, { person: "granny", muhpatti: "edge", glasses: true }] },
-  "delete-account": { tone: "home", people: [{ person: "uncle", muhpatti: "white" }, { person: "young", muhpatti: "white" }] },
+  privacy: { tone: "shivir", people: [{ person: "woman" }, { person: "elder", glasses: true }] },
+  terms: { tone: "guide", people: [{ person: "man" }, { person: "granny", glasses: true }] },
+  "delete-account": { tone: "home", people: [{ person: "uncle" }, { person: "young" }] },
 };
 
 export function HelpFigures({ people }: { people: Look[] }) {

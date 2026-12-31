@@ -39,3 +39,26 @@ export function readCacheSeconds(env: NodeJS.ProcessEnv) {
   if (!Number.isInteger(seconds) || seconds < 0 || seconds > 3_600) throw new Error("LEADERBOARD_CACHE_SECONDS must be a whole number from 0 to 3600.");
   return seconds;
 }
+
+/** Per-process PostgreSQL pool size. Budget as (db_max - listeners - admin) / api_replicas. */
+export function readPoolMax(env: NodeJS.ProcessEnv = process.env) {
+  const max = Number(env.PG_POOL_MAX ?? 10);
+  if (!Number.isInteger(max) || max < 2 || max > 100) throw new Error("PG_POOL_MAX must be a whole number from 2 to 100.");
+  return max;
+}
+
+/**
+ * Shared HMAC material for companion chat history proofs across API processes.
+ * Prefer COMPANION_HISTORY_SECRET (base64url 32 bytes); fall back to AI_API_KEY for older deploys.
+ */
+export function readCompanionHistorySecret(env: NodeJS.ProcessEnv = process.env) {
+  const raw = env.COMPANION_HISTORY_SECRET?.trim();
+  if (raw) {
+    const key = Buffer.from(raw, "base64url");
+    if (key.length !== 32 || key.toString("base64url") !== raw) {
+      throw new Error("COMPANION_HISTORY_SECRET must be a base64url-encoded 32-byte key.");
+    }
+    return raw;
+  }
+  return env.AI_API_KEY || undefined;
+}

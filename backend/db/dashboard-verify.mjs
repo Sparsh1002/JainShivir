@@ -10,7 +10,7 @@ import { createLive } from "../dist/modules/live.js";
 import { migrate, seed, withDatabase } from "./operations.mjs";
 
 const origin = "http://127.0.0.1:3000";
-const names = ["superAdmin", "shivirAdmin", "organizer", "both", "quizAdmin", "liveHost", "parent", "nobody", "elsewhere", "formerly"];
+const names = ["superAdmin", "shivirAdmin", "organizer", "both", "quizAdmin", "liveHost", "parent", "nobody", "elsewhere", "formerly", "central"];
 const people = Object.fromEntries(names.map((name) => [name, randomUUID()]));
 const [camp, second, later, past, archived] = Array.from({ length: 5 }, () => randomUUID());
 const dayFrom = (days) => new Date(Date.now() + 5.5 * 3_600_000 + days * 86_400_000).toISOString().slice(0, 10);
@@ -35,22 +35,22 @@ async function withDashboard(run) {
       await client.query("SELECT set_config('search_path', $1, false)", [schema]);
       await client.query("INSERT INTO accounts (id, display_name) SELECT id, 'Person ' || n FROM unnest($1::uuid[]) WITH ORDINALITY AS t(id, n)", [Object.values(people)]);
       await client.query("INSERT INTO platform_super_admins (account_id) VALUES ($1)", [people.superAdmin]);
+      await client.query("INSERT INTO platform_central_admins (account_id) VALUES ($1)", [people.central]);
       await client.query(`INSERT INTO shivirs (id, slug, name, starts_on, ends_on, archived_at) VALUES
         ($1, 'camp', 'Camp', $6::date - 3, $6::date + 3, NULL), ($2, 'second', 'Second', $6::date - 1, $6::date + 1, NULL),
         ($3, 'later', 'Later', $6::date + 5, $6::date + 9, NULL), ($4, 'past', 'Past', $6::date - 20, $6::date - 10, NULL),
         ($5, 'archived', 'Archived', $6::date - 3, $6::date + 3, now())`, [camp, second, later, past, archived, today]);
       const role = (account, shivir, name) => client.query("INSERT INTO memberships (shivir_id, account_id, role) VALUES ($1, $2, $3)", [shivir, people[account], name]);
       await role("shivirAdmin", camp, "shivir_admin");
-      await role("organizer", camp, "organizer");
-      await role("both", camp, "organizer");
+      await role("organizer", camp, "shivir_admin");
+      await role("both", camp, "shivir_admin");
       await role("both", second, "shivir_admin");
-      await role("quizAdmin", camp, "quiz_admin");
-      await role("liveHost", camp, "live_host");
+      await client.query("INSERT INTO platform_quiz_admins (account_id) VALUES ($1), ($2)", [people.quizAdmin, people.liveHost]);
       await role("parent", camp, "parent");
-      await role("elsewhere", second, "organizer");
-      await role("elsewhere", later, "organizer");
-      await role("elsewhere", past, "organizer");
-      await role("formerly", archived, "organizer");
+      await role("elsewhere", second, "shivir_admin");
+      await role("elsewhere", later, "shivir_admin");
+      await role("elsewhere", past, "shivir_admin");
+      await role("formerly", archived, "shivir_admin");
       const look = async (who, query = "", status = 200) => {
         const response = await app.inject({ url: `/dashboard${query}`, headers: { origin, ...(who && { cookie: `shivir_session=${people[who]}` }) } });
         assert.equal(response.statusCode, status, `${who} ${query} -> ${response.statusCode} ${response.body.slice(0, 300)}`);
@@ -97,16 +97,16 @@ test("only the people who run a Shivir open its dashboard, and only for their ow
   await look("superAdmin", "?shivirId=x", 400);
   assert.equal((await look("both")).now.children, 6, "the overview adds up only the person's own Shivirs");
 
-  // Names follow the rule of the rest of the app: organizers see them, and other admins see how many.
+  // Names are for the people who manage the Shivir, and super admins and Central managers manage all of them.
   const names = async (who, query) => { const { absent } = await look(who, query); return [absent.count, absent.unnamed, absent.children.map(({ name }) => name)]; };
-  assert.deepEqual(await names("organizer"), [1, 0, ["Alone 1"]]);
-  for (const who of ["shivirAdmin", "superAdmin"]) assert.deepEqual(await names(who, `?shivirId=${camp}`), [1, 1, []]);
-  for (const who of ["shivirAdmin", "superAdmin"]) assert.ok(!(await look(who)).text.includes("Alone 1"));
+  for (const who of ["organizer", "shivirAdmin"]) assert.deepEqual(await names(who), [1, 0, ["Alone 1"]]);
+  for (const who of ["superAdmin", "central"]) assert.deepEqual(await names(who, `?shivirId=${camp}`), [1, 0, ["Alone 1"]]);
+  assert.deepEqual(await seen("central"), await seen("superAdmin"));
 
-  // What the whole app does is only for the person who runs it.
+  // What the whole app does is only for the people who run it.
   assert.equal((await look("organizer")).app.usage, null);
   assert.equal((await look("shivirAdmin")).app.usage, null);
-  assert.equal((await look("superAdmin")).app.usage.length, 6);
+  for (const who of ["superAdmin", "central"]) assert.equal((await look(who)).app.usage.length, 6);
 
   await client.query("DELETE FROM memberships WHERE account_id = $1", [people.organizer]);
   await look("organizer", "", 404);
@@ -114,8 +114,8 @@ test("only the people who run a Shivir open its dashboard, and only for their ow
   await audit.flush();
   const { rows } = await client.query("SELECT shivir_id FROM audit_events WHERE action = 'dashboard_open' AND account_id = $1", [people.both]);
   assert.deepEqual(rows, [{ shivir_id: null }], "looking again within ten minutes is one entry");
-  const { events } = await audit.list(people.superAdmin, null, null);
-  assert.ok(!events.some(({ action }) => action === "dashboard_open"), "a look at a page is not shown in the app");
+  const { events } = await audit.list(people.superAdmin, { action: "dashboard_open" });
+  assert.ok(events.some(({ outcome }) => outcome === "success") && events.some(({ outcome }) => outcome === "denied"), "looks and refused looks are both in the log");
 }));
 
 test("today's numbers, the days, the groups, and the caring list are counted from the saved marks", () => withDashboard(async ({ look, client, register, mark }) => {
@@ -180,7 +180,7 @@ test("parents, registrations, and Tap are totals, on India's days", () => withDa
   assert.deepEqual(one.parents, { joined: 3, waiting: 1, noNumber: 4 });
   assert.equal(one.tasks.noNumber, 4);
   assert.deepEqual(one.tasks.unnumbered.map(({ name }) => name), ["Alone 5", "Alone 6", "Alone 7", "Alone 8"]);
-  assert.deepEqual((await look("shivirAdmin")).tasks.unnumbered, [], "names are for organizers");
+  assert.equal((await look("superAdmin", `?shivirId=${camp}`)).tasks.unnumbered.length, 4, "a super admin manages every Shivir");
   const both = await look("both");
   assert.deepEqual(both.parents, { joined: 4, waiting: 1, noNumber: 5 });
   assert.equal(both.chosen, null);
@@ -237,15 +237,15 @@ test("quizzes show what was hard, never who answered, and nothing from a quiz th
   assert.ok(!later.text.includes("Open hard"));
   for (const taker of takers) assert.ok(!later.text.includes(taker));
 
-  // A quiz without a Shivir counts where its maker does quizzes, and nowhere else.
+  // A quiz without a Shivir counts where its maker does quizzes. A quiz admin does them everywhere.
   const before = (await look("superAdmin")).quizzes.quizzes;
   const free = await quiz("Free", "-1 minute");
-  await client.query("UPDATE quizzes SET shivir_id = NULL, audience = 'everyone', created_by = (SELECT account_id FROM memberships WHERE shivir_id = $2 AND role = 'quiz_admin') WHERE id = $1", [free.id, camp]);
+  await client.query("UPDATE quizzes SET shivir_id = NULL, audience = 'everyone', created_by = $2 WHERE id = $1", [free.id, people.quizAdmin]);
   for (const taker of takers) await take(free, taker, [true, false]);
   assert.equal((await look("organizer")).quizzes.quizzes, 3);
-  assert.equal((await look("elsewhere")).quizzes.quizzes, 0);
+  assert.equal((await look("elsewhere")).quizzes.quizzes, 1);
   assert.equal((await look("superAdmin")).quizzes.quizzes, before + 1);
-  assert.equal((await look("superAdmin", `?shivirId=${second}`)).quizzes.quizzes, 0);
+  assert.equal((await look("superAdmin", `?shivirId=${second}`)).quizzes.quizzes, 1);
   await client.query("UPDATE quizzes SET created_by = NULL WHERE id = $1", [free.id]);
   assert.equal((await look("organizer")).quizzes.quizzes, 2);
   assert.equal((await look("superAdmin")).quizzes.quizzes, before + 1);

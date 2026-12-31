@@ -43,11 +43,11 @@ test("attendance and daily Tap are scoped, atomic, versioned, and auditable", as
         "INSERT INTO accounts (display_name) VALUES ('Second Organizer') RETURNING id",
       );
       await client.query("INSERT INTO auth_email_identities (email, account_id) VALUES ('second-organizer@example.test', $1)", [otherOrganizer]);
-      await client.query("INSERT INTO memberships (shivir_id, account_id, role) VALUES ($1, $2, 'organizer')", [shivir, otherOrganizer]);
+      await client.query("INSERT INTO memberships (shivir_id, account_id, role) VALUES ($1, $2, 'shivir_admin')", [shivir, otherOrganizer]);
       const { rows: [{ id: emptyShivir }] } = await client.query(
         "INSERT INTO shivirs (slug, name) VALUES ('empty', 'Empty Shivir') RETURNING id",
       );
-      await client.query("INSERT INTO memberships (shivir_id, account_id, role) VALUES ($1, $2, 'organizer')", [emptyShivir, organizer]);
+      await client.query("INSERT INTO memberships (shivir_id, account_id, role) VALUES ($1, $2, 'shivir_admin')", [emptyShivir, organizer]);
 
       const signIn = async (email) => {
         const { challengeId: id } = await auth.start(email);
@@ -228,7 +228,7 @@ test("attendance and daily Tap are scoped, atomic, versioned, and auditable", as
       assert.equal(page3.nextOffset, null);
       assert.equal(new Set([...page1.children, ...page2.children, ...page3.children].map(({ childId }) => childId)).size, 103);
 
-      await client.query("DELETE FROM memberships WHERE account_id = $1 AND shivir_id = $2 AND role = 'organizer'", [organizer, shivir]);
+      await client.query("DELETE FROM memberships WHERE account_id = $1 AND shivir_id = $2 AND role = 'shivir_admin'", [organizer, shivir]);
       assert.equal((await roster()).statusCode, 404);
       assert.equal((await save([mark(firstChild, "present", 3)])).statusCode, 404);
       assert.equal((await tapRoster()).statusCode, 404);

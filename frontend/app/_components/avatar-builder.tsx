@@ -5,25 +5,25 @@ import type { AccountMessages } from "../_i18n/account-messages";
 import { Avatar, avatarTones, readLook, toneOf, writeLook } from "./avatar";
 import { FacePicker } from "./face-picker";
 import { fill } from "./resource";
-import { faces, kindOf, muhpattis, skins, type Look, type Person } from "./sadhak";
+import { faces, kindOf, skins, type Look, type Person } from "./sadhak";
 import { SwitchRow } from "./switch-row";
 import { Unsaved } from "./trouble";
 
-export type AvatarDraft = { person: Person | null; letter: boolean; tone: string; skin: NonNullable<Look["skin"]>; muhpatti: NonNullable<Look["muhpatti"]>; glasses: boolean };
+export type AvatarDraft = { person: Person | null; letter: boolean; tone: string; skin: NonNullable<Look["skin"]>; glasses: boolean };
 
 export function avatarDraft(name: string, avatar: string | null): AvatarDraft {
   const look = readLook(avatar);
-  return { person: look?.person ?? null, letter: !look, tone: toneOf(name, avatar), skin: look?.skin ?? "2", muhpatti: look?.muhpatti ?? "white", glasses: Boolean(look?.glasses) };
+  return { person: look?.person ?? null, letter: !look, tone: toneOf(name, avatar), skin: look?.skin ?? "2", glasses: Boolean(look?.glasses) };
 }
 export const avatarCode = ({ person, letter, tone, ...look }: AvatarDraft) => letter || !person ? `letter-${tone}` : writeLook({ ...look, person }, tone);
 
-// Shravak or Shravika comes first, and then only the faces of that group, from children to elders. After signup this is the one place for that choice.
+// The person type comes first, and then the faces of its group, Shravak or Shravika. After signup this is the one place for that choice.
 // Every change shows at once on the large picture, and nothing is saved until Save is pressed.
 export function AvatarBuilder({ name, draft, text, copy, photo, ready, working, problem, onDraft, onBack, onSave }: {
   name: string; draft: AvatarDraft; text: AvatarMessages; copy: AccountMessages; photo: boolean; ready: boolean; working: boolean; problem: boolean;
   onDraft: (draft: AvatarDraft) => void; onBack: () => void; onSave: () => void;
 }) {
-  const { person, letter, tone, skin, muhpatti, glasses } = draft;
+  const { person, letter, tone, skin, glasses } = draft;
   const kind = person && kindOf(person);
   const change = (part: Partial<AvatarDraft>) => onDraft({ ...draft, ...part });
   const drawn = (value: Person) => ({ person: value, letter: false });
@@ -54,9 +54,6 @@ export function AvatarBuilder({ name, draft, text, copy, photo, ready, working, 
             <ul className="link-list"><SwitchRow icon="glasses" tone="library" label={text.glasses} hint={text.glassesHint} checked={glasses} onToggle={() => change({ glasses: !glasses })} /></ul>
             <fieldset className="swatches"><legend>{text.skin}</legend>
               {skins.map((value) => <label key={value}><input type="radio" name="avatar-skin" aria-label={text.skins[value]} checked={skin === value} onChange={() => change({ skin: value })} /><span data-skin={value} /></label>)}
-            </fieldset>
-            <fieldset className="choice-chips"><legend>{text.muhpatti}</legend>
-              {muhpattis.map((value) => <label key={value}><input type="radio" name="avatar-muhpatti" checked={muhpatti === value} onChange={() => change({ muhpatti: value })} /><span>{text.muhpattis[value]}</span></label>)}
             </fieldset>
           </>
         )}

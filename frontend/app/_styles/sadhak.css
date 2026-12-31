@@ -1,5 +1,5 @@
-/* People in white samayik clothes, for avatars and scenes. The clothes stay white in the dark theme. */
-.sadhak { --skin: #e8b184; --skin-shade: #cf9264; --hair: #2c1b3f; --hair-shine: #6a4b8c; --cloth: #ffffff; --cloth-shade: #e6dcf5; --cloth-line: #bfaedb; --trim: #d6256a; display: block; width: 100%; height: auto; overflow: visible; }
+/* People in everyday clothes, for avatars and scenes. The colours stay the same in the dark theme. */
+.sadhak { --skin: #e8b184; --skin-shade: #cf9264; --hair: #2c1b3f; --hair-shine: #6a4b8c; --cloth: #3f6fb5; --lower: #3b5075; --drape: #e9c46a; --trim: #b4532a; display: block; width: 100%; height: auto; overflow: visible; }
 .sadhak[data-skin="1"] { --skin: #f8d2b0; --skin-shade: #e3ac83; }
 .sadhak[data-skin="3"] { --skin: #c68655; --skin-shade: #a86b3f; }
 .sadhak[data-skin="4"] { --skin: #96603a; --skin-shade: #774828; }
@@ -7,26 +7,59 @@
 
 .sadhak[data-person="uncle"] { --hair: #4a4358; --hair-shine: #b9b2c8; }
 .sadhak[data-person="curly"] { --hair: #3a2118; --hair-shine: #7d5540; }
-.sadhak[data-person="young"] { --hair: #43251c; --hair-shine: #865b49; --trim: #0f8f7a; }
-.sadhak[data-person="bun"] { --hair: #241a33; --trim: #e8713a; }
+.sadhak[data-person="young"] { --hair: #43251c; --hair-shine: #865b49; }
+.sadhak[data-person="woman"] { --hair: #2a1a22; --hair-shine: #6f4c5e; }
+.sadhak[data-person="bun"] { --hair: #241a33; }
 .sadhak[data-person="beard"] { --hair: #231a26; --hair-shine: #655369; }
 .sadhak[data-person="teen"] { --hair: #35201c; --hair-shine: #80594a; }
-.sadhak[data-person="braid"] { --hair: #2b1a1c; --hair-shine: #714a4d; --trim: #8a35c9; }
-.sadhak[data-person="bob"] { --hair: #38221c; --hair-shine: #7d5540; --trim: #e0439a; }
-.sadhak[data-person="aunt"] { --hair: #4a4050; --hair-shine: #cfc6da; --trim: #7a3fd0; }
+.sadhak[data-person="braid"] { --hair: #2b1a1c; --hair-shine: #714a4d; }
+.sadhak[data-person="bob"] { --hair: #38221c; --hair-shine: #7d5540; }
+.sadhak[data-person="aunt"] { --hair: #4a4050; --hair-shine: #cfc6da; }
+
+/* Top, bottom and accent for each person. */
+.sadhak[data-person="man"] { --cloth: #3f6fb5; --lower: #34496e; --trim: #2a4f88; }
+.sadhak[data-person="teen"] { --cloth: #2f8f83; --lower: #2e4166; --trim: #f2c14e; }
+.sadhak[data-person="beard"] { --cloth: #7d8f5c; --lower: #4d433a; --trim: #56663a; }
+.sadhak[data-person="uncle"] { --cloth: #a8bfdc; --lower: #474d5b; --trim: #5f7aa3; }
+.sadhak[data-person="curly"] { --cloth: #c4563f; --lower: #3a4252; --trim: #f4dcc0; }
+.sadhak[data-person="boy"] { --cloth: #e8913a; --lower: #3f5f93; --trim: #8a3d1d; }
+.sadhak[data-person="tot"] { --cloth: #5aa7d6; --lower: #5d6b7c; --trim: #f8f4ea; }
+.sadhak[data-person="elder"] { --cloth: #d9c9a6; --lower: #f1ebdd; --trim: #7c5a32; }
+.sadhak[data-person="woman"] { --cloth: #ad4a6b; --lower: #efe5d8; --trim: #f0c26a; }
+.sadhak[data-person="braid"] { --cloth: #d9992f; --lower: #3b5784; --trim: #8c2f3c; }
+.sadhak[data-person="bun"] { --cloth: #8a72b8; --lower: #3f3b62; --trim: #e8b64c; }
+.sadhak[data-person="young"] { --cloth: #d5778b; --lower: #41577d; --trim: #fbe9e0; }
+.sadhak[data-person="girl"] { --cloth: #9b80d0; --lower: #3f4764; --trim: #f2c14e; }
+.sadhak[data-person="bob"] { --cloth: #f2c45c; --lower: #4e79a8; --trim: #a4572a; }
+.sadhak[data-person="aunt"] { --cloth: #2f7d73; --lower: #ece3d2; --drape: #e9c46a; --trim: #f3d58a; }
+.sadhak[data-person="granny"] { --cloth: #b7a3c6; --lower: #b7a3c6; --trim: #6f4573; }
 
 .sadhak * { transform-box: fill-box; }
-.sadhak-cloth { fill: var(--cloth); stroke: var(--cloth-line); stroke-width: 1.4; stroke-linejoin: round; }
-.sadhak-shade { fill: var(--cloth-shade); }
-.sadhak-fold { fill: none; stroke: var(--cloth-line); stroke-width: 1.5; stroke-linecap: round; opacity: 0.75; }
-.sadhak-border { fill: none; stroke: var(--trim); stroke-width: 3; stroke-linecap: round; }
+.sadhak .sadhak-fit { transform-box: view-box; transform-origin: 0 0; }
+.sadhak :is(.sadhak-cloth, .sadhak-drape, .sadhak-sleeve, .sadhak-lower, .sadhak-veil, .sadhak-hood, .sadhak-collar) { stroke-width: 1.3; stroke-linejoin: round; }
+.sadhak :is(.sadhak-cloth, .sadhak-veil) { fill: var(--cloth); stroke: color-mix(in srgb, var(--cloth) 70%, #2a1d14); }
+.sadhak-sleeve { fill: var(--cloth); stroke: color-mix(in srgb, var(--cloth) 62%, #2a1d14); }
+.sadhak-drape { fill: var(--drape); stroke: color-mix(in srgb, var(--drape) 70%, #2a1d14); }
+.sadhak-lower { fill: var(--lower); stroke: color-mix(in srgb, var(--lower) 68%, #2a1d14); }
+.sadhak :is(.sadhak-hood, .sadhak-collar) { fill: color-mix(in srgb, var(--cloth) 82%, #2a1d14); stroke: color-mix(in srgb, var(--cloth) 62%, #2a1d14); }
+.sadhak-strap { fill: none; stroke: var(--lower); stroke-width: 5; stroke-linecap: round; }
+.sadhak-string { fill: none; stroke: var(--trim); stroke-width: 2.2; stroke-linecap: round; }
+.sadhak-stitch { fill: none; stroke: #ffffff66; stroke-width: 1.1; stroke-linecap: round; stroke-dasharray: 3 3; }
+.sadhak-lower-fold { fill: none; stroke: #2a1d1445; stroke-width: 1.5; stroke-linecap: round; }
+.sadhak-fold { fill: none; stroke: #2a1d1445; stroke-width: 1.3; stroke-linecap: round; }
+.sadhak-neckline { fill: none; stroke: var(--trim); stroke-width: 2.4; stroke-linecap: round; }
+.sadhak-button { fill: var(--trim); }
+.sadhak-border { fill: none; stroke: var(--trim); stroke-width: 2.4; stroke-linecap: round; }
+.sadhak-mat { fill: #efe3c8; stroke: #c9b388; stroke-width: 1.2; stroke-linejoin: round; }
+.sadhak-mat-stripe { fill: none; stroke: #b4532a; stroke-width: 2.2; stroke-linecap: round; }
 .sadhak-skin { fill: var(--skin); }
+.sadhak-hand { stroke: var(--skin-shade); stroke-width: 1; stroke-linejoin: round; }
 .sadhak-skin-shade { fill: var(--skin-shade); }
-.sadhak-crease { fill: none; stroke: var(--skin-shade); stroke-width: 2; stroke-linecap: round; }
+.sadhak-crease { fill: none; stroke: var(--skin-shade); stroke-width: 1.6; stroke-linecap: round; }
 .sadhak-hair { fill: var(--hair); }
 .sadhak-shine { fill: none; stroke: var(--hair-shine); stroke-width: 3; stroke-linecap: round; opacity: 0.8; }
 .sadhak-ribbon { fill: var(--trim); }
-.sadhak-bindi { fill: var(--trim); }
+.sadhak-bindi { fill: #c2185b; }
 .sadhak-cheek { fill: #ff7d8c; opacity: 0.38; }
 .sadhak-brow { fill: none; stroke: var(--hair); stroke-width: 2.6; stroke-linecap: round; animation: sadhak-brow 7.4s ease-in-out infinite; }
 .sadhak[data-person="uncle"] .sadhak-brow { stroke-width: 3.6; }
@@ -36,22 +69,10 @@
 .sadhak-eyes { fill: #2c1b3f; transform-origin: 50% 50%; animation: sadhak-blink 5.2s ease-in-out infinite; }
 .sadhak-glint { fill: #ffffff; }
 .sadhak-mouth { fill: none; stroke: #a8324a; stroke-width: 3; stroke-linecap: round; }
-.sadhak-thread { fill: none; stroke: #ffffff; stroke-width: 2; stroke-linecap: round; }
-.sadhak-swastik { fill: none; stroke: #c2185b; stroke-width: 2.1; stroke-linecap: square; stroke-linejoin: miter; }
-.sadhak-dot { fill: #c2185b; }
 .sadhak-band { fill: none; stroke: var(--trim); stroke-width: 5; stroke-linecap: round; }
-.sadhak-trim { fill: none; stroke: var(--trim); stroke-width: 3; stroke-linecap: round; }
 .sadhak-glasses { fill: #ffffff2e; stroke: #4a2a6e; stroke-width: 2.4; stroke-linecap: round; }
-.sadhak-arm { fill: none; stroke: var(--skin); stroke-width: 12; stroke-linecap: round; }
-.sadhak-sleeve { fill: none; stroke: var(--cloth); stroke-width: 17; stroke-linecap: round; }
-.sadhak-sleeve-line { fill: none; stroke: var(--cloth-line); stroke-width: 19.5; stroke-linecap: round; }
-.sadhak-asan { fill: #fff6fb; stroke: #e7b3d4; stroke-width: 1.4; }
-.sadhak-asan-trim { fill: none; stroke: #e0439a; stroke-width: 3; stroke-dasharray: 5 4; }
-.sadhak-book { fill: #7a2bd0; }
-.sadhak-pages { fill: #fff3d6; }
-.sadhak-poonjni > path:first-child { fill: none; stroke: #e8a13a; stroke-width: 4.5; stroke-linecap: round; }
-.sadhak-mala circle { fill: #e0439a; }
-.sadhak-mala path { fill: none; stroke: #ffc53d; stroke-width: 1.6; stroke-linecap: round; }
+.sadhak-mala circle { fill: #9a5b2e; }
+.sadhak-mala path { fill: none; stroke: #c2410c; stroke-width: 1.6; stroke-linecap: round; }
 
 /* Children sit lower, with the same size of head. */
 .sadhak-small { transform-box: view-box; transform-origin: 100px 214px; transform: scale(0.86); }
@@ -79,21 +100,21 @@
 @keyframes sadhak-bow { 0%, 46%, 76%, 100% { transform: none; } 56%, 66% { transform: translateY(4px) scaleY(0.965); } }
 @keyframes sadhak-join { 0%, 46%, 76%, 100% { transform: none; } 56%, 66% { transform: translateY(-2.5px) scale(1.04); } }
 
-/* Sadhu ji. His muhpatti is plain white cloth, with a soft shadow in place of an outline. */
+/* The two elder teachers. */
 .sadhu-line { fill: none; stroke: #b5764a; stroke-width: 1.3; stroke-linecap: round; }
-.sadhu-fold { fill: none; stroke: #cfc2e4; stroke-width: 1.2; stroke-linecap: round; }
-.sadhu-shade { fill: #d9cdec; opacity: 0.5; }
+.sadhu-fold { fill: none; stroke: #00000040; stroke-width: 1.2; stroke-linecap: round; }
+.sadhu-shade { fill: #00000024; }
 .sadhu-hair { fill: none; stroke: #c3bac7; stroke-width: 1.1; stroke-linecap: round; opacity: 0.8; }
 .sadhu-brows { fill: #f7f4f8; stroke: #bba9ad; stroke-width: 0.7; }
 .sadhvi-brows { fill: #a39290; }
 .sadhu .sadhvi-lids { stroke-width: 1.5; }
-.sadhvi-inside { fill: #c3b4dc; }
-.sadhvi-under { fill: none; stroke: #d9cdec; stroke-width: 6; opacity: 0.6; }
-.sadhvi-veil { stroke: #cfc2e4; stroke-width: 0.8; }
+.sadhu-gold { fill: none; stroke: #f2c14e; stroke-width: 3; stroke-linecap: round; }
+.sadhu-button { fill: #f6e7c8; }
+.sadhu-moustache { stroke: #c3bac7; stroke-width: 0.8; stroke-linejoin: round; }
+.sadhu-mouth { fill: none; stroke: #a8455a; stroke-width: 2.4; stroke-linecap: round; }
+.sadhu-bindi { fill: #c2185b; }
 .sadhu-cheeks { fill: #f08a7a; opacity: 0.26; }
 .sadhu-lids { fill: none; stroke: #3a2826; stroke-width: 1.9; stroke-linecap: round; }
-.sadhu-thread { fill: none; stroke: #ffffff; stroke-width: 1.7; stroke-linecap: round; }
-.sadhu-asan { fill: #fff3fa; stroke: #f0c4e0; stroke-width: 1.2; }
 .sadhu-hand-edge { fill: #c98c5f; stroke: #c98c5f; stroke-width: 1.7; stroke-linejoin: round; }
 .sadhu-palm > * { fill: #ecba8e; }
 .sadhu-palm > :nth-child(-n + 4) { stroke: #cf9366; stroke-width: 0.75; }

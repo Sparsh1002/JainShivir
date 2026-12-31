@@ -1,0 +1,71 @@
+/* The audit log: filters, one table, and page turning. */
+.staff-registration.audit { justify-items: stretch; }
+.audit .staff-header .secondary { flex: none; }
+.audit .staff-header .secondary svg { width: 1.1rem; height: 1.1rem; }
+
+.audit-toolbar { display: grid; min-width: 0; gap: 0.75rem; padding-block: 0.25rem; }
+.audit-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); gap: 0.75rem; }
+.audit-search { grid-column: 1 / -1; }
+.audit-search .search-field input { width: 100%; }
+.audit-dates { display: flex; min-width: 0; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem; }
+.audit-ranges { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.audit-ranges > .secondary[aria-pressed="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--accent); font-weight: 600; }
+.audit-dates > .picker-field { width: auto; flex: 1 1 8rem; max-width: 16rem; }
+.audit-clear { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; min-height: 48px; }
+.audit-clear svg { width: 1rem; height: 1rem; }
+.audit-clear .card-badge { background: var(--accent-soft); }
+
+/* The table scrolls in its own box, so its column names stay in sight. */
+.audit-scroll { min-width: 0; max-height: max(22rem, calc(100dvh - var(--bar, 4rem) - 9rem)); overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); overscroll-behavior-x: contain; }
+.audit-scroll[aria-busy="true"] tbody { opacity: 0.55; }
+.audit-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--text-small); line-height: 1.4; }
+.audit-table th { position: sticky; z-index: 1; top: 0; padding: 0.65rem 0.75rem; border-bottom: 1px solid var(--line); background: var(--surface-subtle); color: var(--muted); font-weight: 600; text-align: start; white-space: nowrap; }
+.audit-table td { padding: 0.55rem 0.75rem; border-bottom: 1px solid var(--line); text-align: start; vertical-align: middle; overflow-wrap: anywhere; }
+.audit-table small { display: block; color: var(--muted); font-size: var(--text-small); }
+.audit-row { cursor: pointer; }
+.audit-row:hover > td { background: var(--surface-hover); }
+.audit-row[data-open] > td { background: var(--surface-subtle); border-bottom-color: transparent; }
+.audit-table button.audit-when { min-height: 44px; font-size: var(--text-small); font-variant-numeric: tabular-nums; text-align: start; white-space: nowrap; }
+.audit-person { display: flex; min-width: 8rem; align-items: center; gap: 0.5rem; }
+.audit-person .avatar { width: 2rem; height: 2rem; flex: none; font-size: var(--text-small); }
+.audit-result { display: inline-block; white-space: nowrap; }
+.audit-result[data-outcome="success"] { background: var(--success-bg); color: var(--success-text); }
+.audit-result[data-outcome="denied"] { background: var(--notice-bg); color: var(--notice-text); }
+.audit-result[data-outcome="failed"] { background: var(--surface-hover); box-shadow: inset 0 0 0 1.5px var(--notice-text); color: var(--notice-text); }
+.audit-detail > td { background: var(--surface-subtle); }
+.audit-detail dl { display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; margin: 0; }
+.audit-detail dt { color: var(--muted); font-weight: 500; }
+.audit-detail dd { margin: 0; font-variant-numeric: tabular-nums; }
+.audit-detail code { overflow-wrap: anywhere; }
+
+.audit-footer { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.audit-footer > p { margin: 0; color: var(--muted); font-size: var(--text-small); font-variant-numeric: tabular-nums; }
+.audit-size { display: flex; align-items: center; gap: 0.5rem; white-space: nowrap; }
+.audit-size select { width: auto; }
+.audit-pages { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin: 0; padding: 0; list-style: none; }
+.audit-pages .secondary { min-width: 44px; min-height: 44px; padding: 0.3rem 0.6rem; font-variant-numeric: tabular-nums; }
+.audit-pages .secondary[aria-current="page"] { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--accent); font-weight: 700; }
+.audit-gap { min-width: 1.5rem; color: var(--muted); text-align: center; }
+
+/* On a wide screen the filters stay below the app bar while the page moves. */
+@media (width >= 64rem) {
+  .audit-toolbar { position: sticky; z-index: 3; top: var(--bar, 4.5rem); background: var(--surface); }
+  :root[data-net] .audit-toolbar { top: calc(var(--strip) + var(--bar, 4.5rem)); }
+  .audit-search { grid-column: auto; }
+  .audit-filters { grid-template-columns: minmax(16rem, 2fr) repeat(3, minmax(9rem, 1fr)); }
+}
+
+/* On a narrow screen each entry is a small card, and every value says what it is. */
+@media (width < 48rem) {
+  .audit-scroll { max-height: none; overflow: visible; border: 0; background: none; }
+  .audit-table, .audit-table tbody, .audit-table tr, .audit-table td { display: block; }
+  .audit-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .audit-row, .audit-detail { overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
+  .audit-row { margin-block-end: 0.6rem; }
+  .audit-row[data-open] { margin-block-end: 0; border-end-start-radius: 0; border-end-end-radius: 0; }
+  .audit-detail { margin-block-end: 0.6rem; border-block-start: 0; border-start-start-radius: 0; border-start-end-radius: 0; }
+  .audit-table .audit-row > td { display: grid; grid-template-columns: minmax(5.5rem, 30%) minmax(0, 1fr); align-items: center; gap: 0.5rem; padding: 0.3rem 0.75rem; border: 0; }
+  .audit-row > td::before { color: var(--muted); font-weight: 500; content: attr(data-label); }
+  .audit-row > td > * { grid-column: 2; justify-self: start; }
+  .audit-detail > td { border: 0; }
+}

@@ -9,7 +9,7 @@ import { createAiProvider, readAiConfig } from "./companion/provider.js";
 import { createCompanion } from "./companion/service.js";
 import { createEar, readListenConfig } from "./companion/listen.js";
 import { createSpeech, readSpeechConfig } from "./companion/speech.js";
-import { readCacheSeconds, readConfig } from "./config.js";
+import { readCacheSeconds, readCompanionHistorySecret, readConfig } from "./config.js";
 import { openDatabase } from "./database.js";
 import { createAudit } from "./audit/service.js";
 import { describeError } from "./logs/scrub.js";
@@ -29,12 +29,22 @@ import { createProgramme } from "./programme/service.js";
 import { createRosterExport } from "./daily-roster/export.js";
 import { createDashboard } from "./dashboard/service.js";
 import { createFeedback } from "./feedback/service.js";
+import { closeRedis, connectRedis, openRedis } from "./redis.js";
 import { createShivirSetup } from "./shivir-setup/service.js";
 import { createStaffAccess } from "./staff-roles/service.js";
 import { createTap } from "./tap/service.js";
 
 const config = readConfig();
 const database = openDatabase();
+const redis = openRedis();
+if (redis) {
+  try {
+    await connectRedis(redis);
+  } catch (error) {
+    await closeRedis(redis);
+    throw new Error(`REDIS_URL is set but Redis is unreachable: ${error instanceof Error ? error.message : error}`);
+  }
+}
 
 // Warned about once a minute at most, because a database that is away would fill the server's own log.
 let warned = 0;
@@ -82,13 +92,15 @@ const voice = readSpeechConfig(process.env);
 const listening = readListenConfig(process.env);
 const audit = auth && database ? createAudit(database, failed("activity_log", "The activity log could not be saved and will be retried.")) : undefined;
 const feedback = auth && database ? createFeedback(database) : undefined;
-const live = auth && database ? createLive(database, failed("live_quiz", "A live quiz update failed and will be retried.")) : undefined;
+const live = auth && database ? createLive(database, failed("live_quiz", "A live quiz update failed and will be retried."), undefined, redis) : undefined;
+const historySecret = readCompanionHistorySecret(process.env);
 const app = buildApp({
   feedback,
   webOrigins: config.webOrigins,
   trustedProxies: config.trustedProxies,
   logger: true,
   logs,
+  redis,
   auth,
   childAccess: auth && database ? createChildAccess(database) : undefined,
   parentLinks: auth && database ? createParentLinks(database) : undefined,
@@ -97,7 +109,7 @@ const app = buildApp({
   tap: auth && database ? createTap(database) : undefined,
   modules: auth && database && live ? {
     shivirAdmin: createShivirAdmin(database), library: createLibrary(database), quizzes: createQuizzes(database), quizExport: createQuizExport(database),
-    standings: createStandings(database, readCacheSeconds(process.env)), notices: createNotices(database), audit,
+    standings: createStandings(database, readCacheSeconds(process.env), redis), notices: createNotices(database), audit,
     live, reminders,
     dashboard: createDashboard(database),
   } : undefined,
@@ -107,39 +119,46 @@ const app = buildApp({
   rosterExport: auth && database ? createRosterExport(database) : undefined,
   setup: auth && database ? createShivirSetup(database) : undefined,
   companion: auth && database ? createCompanion(database, ai && createAiProvider(ai), {
-    secret: ai?.apiKey, onError: failed("ai", "The AI service failed. The study notes were used."),
+    secret: historySecret, redis, onError: failed("ai", "The AI service failed. The study notes were used."),
   }) : undefined,
-  speech: voice && createSpeech(voice, failed("voice", "The voice service failed. The phone's own voice was used.")),
+  speech: voice && createSpeech(voice, failed("voice", "The voice service failed. The phone's own voice was used."), undefined, redis),
   ear: listening ? createEar(listening, failed("listening", "The listening service failed. The browser listens instead.")) : undefined,
-  checkDatabase: database && (async () => {
-    await database.query("SELECT id FROM public.shivirs LIMIT 0");
-    if (auth) {
-      await database.query("SELECT token_hash, email_verified_at FROM public.auth_sessions LIMIT 0");
-      await database.query("SELECT destination, channel, signup_notice_version, resend_after, registration_birth_date, profile_token_hash FROM public.auth_otp_challenges LIMIT 0");
-      await database.query("SELECT account_id, about FROM public.account_profiles LIMIT 0");
-      await database.query("SELECT account_id, sadhana_days, jaap_days FROM public.account_practice LIMIT 0");
-      await database.query("SELECT account_id, preferences, language, theme FROM public.account_preferences LIMIT 0");
-      await database.query("SELECT version FROM public.account_photos LIMIT 0");
-      await database.query("SELECT day, practice_ids FROM public.companion_days LIMIT 0");
-      await database.query("SELECT used FROM public.companion_usage LIMIT 0");
-      await database.query("SELECT topics FROM public.companion_memory LIMIT 0");
-      await database.query("SELECT registered_at FROM public.quiz_registrations LIMIT 0");
-      await database.query("SELECT request_id FROM public.audit_events LIMIT 0");
-      await database.query("SELECT fault FROM logs.technical_records LIMIT 0");
-      if (auth.phoneEnabled) await database.query("SELECT phone FROM public.auth_phone_identities LIMIT 0");
-      await database.query("SELECT account_id FROM public.platform_super_admins LIMIT 0");
-      if (auth.mode === "email") await database.query("SELECT source_hash FROM public.auth_request_limits LIMIT 0");
-      await database.query("SELECT checked_at FROM public.refused_child_links LIMIT 0");
-      await database.query("SELECT child_id FROM public.effective_parent_child_links LIMIT 0");
-      await database.query("SELECT revision FROM public.attendance_marks LIMIT 0");
-      await database.query("SELECT revision FROM public.tap_marks LIMIT 0");
-      await database.query("SELECT starts_at FROM public.live_sessions LIMIT 0");
-      await database.query("SELECT starts_at FROM public.programme_items LIMIT 0");
-      await database.query("SELECT code FROM public.hidden_tap_types LIMIT 0");
-      await database.query("SELECT client_id FROM public.feedback LIMIT 0");
-    }
-  }),
+  checkRedis: redis && (async () => { await redis.ping(); }),
+  // Cheap probe only — schema columns are checked once at boot below so Caddy/Docker health checks stay light.
+  checkDatabase: database && (async () => { await database.query("SELECT 1"); }),
 });
+
+if (database) {
+  await database.query("SELECT id FROM public.shivirs LIMIT 0");
+  if (auth) {
+    await database.query("SELECT token_hash, email_verified_at FROM public.auth_sessions LIMIT 0");
+    await database.query("SELECT destination, channel, signup_notice_version, resend_after, registration_birth_date, profile_token_hash FROM public.auth_otp_challenges LIMIT 0");
+    await database.query("SELECT account_id, about FROM public.account_profiles LIMIT 0");
+    await database.query("SELECT account_id, sadhana_days, jaap_days FROM public.account_practice LIMIT 0");
+    await database.query("SELECT account_id, preferences, language, theme FROM public.account_preferences LIMIT 0");
+    await database.query("SELECT version FROM public.account_photos LIMIT 0");
+    await database.query("SELECT day, practice_ids FROM public.companion_days LIMIT 0");
+    await database.query("SELECT used FROM public.companion_usage LIMIT 0");
+    await database.query("SELECT topics FROM public.companion_memory LIMIT 0");
+    await database.query("SELECT registered_at FROM public.quiz_registrations LIMIT 0");
+    await database.query("SELECT request_id, outcome, detail FROM public.audit_events LIMIT 0");
+    await database.query("SELECT fault FROM logs.technical_records LIMIT 0");
+    if (auth.phoneEnabled) await database.query("SELECT phone FROM public.auth_phone_identities LIMIT 0");
+    await database.query("SELECT account_id FROM public.platform_super_admins LIMIT 0");
+    if (auth.mode === "email") await database.query("SELECT source_hash FROM public.auth_request_limits LIMIT 0");
+    await database.query("SELECT checked_at FROM public.refused_child_links LIMIT 0");
+    await database.query("SELECT guardian_name, school_class FROM public.children LIMIT 0");
+    await database.query("SELECT version FROM public.child_photos LIMIT 0");
+    await database.query("SELECT changes FROM public.child_changes LIMIT 0");
+    await database.query("SELECT child_id FROM public.effective_parent_child_links LIMIT 0");
+    await database.query("SELECT revision FROM public.attendance_marks LIMIT 0");
+    await database.query("SELECT revision FROM public.tap_marks LIMIT 0");
+    await database.query("SELECT starts_at FROM public.live_sessions LIMIT 0");
+    await database.query("SELECT starts_at FROM public.programme_items LIMIT 0");
+    await database.query("SELECT code FROM public.hidden_tap_types LIMIT 0");
+    await database.query("SELECT client_id FROM public.feedback LIMIT 0");
+  }
+}
 
 // Opens the lobby of a live quiz before its time, starts it, and carries on when nobody is connected.
 if (live) {
@@ -157,10 +176,16 @@ if (database) {
   app.addHook("onClose", () => database.end());
 }
 
+if (redis) {
+  app.addHook("onClose", () => closeRedis(redis));
+}
+
 // Closing runs in reverse order, so the last events are saved before the database above goes away.
 if (logs) {
   const save = () => Promise.all([audit?.flush(), logs.flush()]);
-  const removeOld = () => void Promise.all([audit?.removeOld(), feedback?.removeOld(), logs.removeOld()]).catch(failed("cleaning", "Old records could not be removed."));
+  const removeOld = () => void Promise.all([
+    audit?.removeOld(), feedback?.removeOld(), logs.removeOld(), auth?.removeExpired(),
+  ]).catch(failed("cleaning", "Old records could not be removed."));
   const flush = setInterval(() => void save(), 1_000);
   // Also soon after a start, because a server that restarts every day would never reach six hours.
   const first = setTimeout(removeOld, 60_000);
@@ -170,6 +195,14 @@ if (logs) {
     clearTimeout(first);
     clearInterval(clean);
     await save();
+  });
+} else if (auth) {
+  const removeOld = () => void auth.removeExpired().catch(failed("cleaning", "Old auth rows could not be removed."));
+  const first = setTimeout(removeOld, 60_000);
+  const clean = setInterval(removeOld, 6 * 3_600_000);
+  app.addHook("onClose", async () => {
+    clearTimeout(first);
+    clearInterval(clean);
   });
 }
 

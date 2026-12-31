@@ -13,11 +13,11 @@ export function preferSpokenLanguage(locale: string, draft = ""): SpokenLanguage
 
 /** Script of live text can disagree with the active pack (English heard on Hindi pack, etc.). */
 export function scriptSuggestsLanguage(text: string): SpokenLanguage | null {
-  const sample = text.slice(-80);
+  const sample = text.slice(-96);
   const indic = (sample.match(/[\u0900-\u097F]/g) || []).length;
   const latin = (sample.match(/[A-Za-z]/g) || []).length;
-  if (indic >= 4 && indic > latin * 1.2) return "hi";
-  if (latin >= 6 && latin > indic * 1.5) return "en";
+  if (indic >= 3 && indic > latin * 1.1) return "hi";
+  if (latin >= 5 && latin > indic * 1.3) return "en";
   return null;
 }
 

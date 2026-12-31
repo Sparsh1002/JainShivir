@@ -1,19 +1,27 @@
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import type { SessionUser } from "../auth/service.js";
+import { calendarDateSchema, isCalendarDate } from "../calendar-date.js";
 import { uuidSchema } from "../children/params.js";
 import { perMinute } from "../limits.js";
 import { pages } from "../logs/events.js";
 import type { Locale } from "../modules/languages.js";
 import { cleanText } from "../modules/routes.js";
-import { categories, devices, statuses, themes, type Feedback, type FeedbackDraft, type FeedbackFilter, type Status } from "./service.js";
+import { categories, devices, feedbackPageSizes, statuses, themes, type Feedback, type FeedbackDraft, type FeedbackFilter, type FeedbackQuery, type Status } from "./service.js";
 
 const accountId = (request: FastifyRequest) => request.getDecorator<SessionUser>("viewer").id;
 const oneOf = (values: readonly string[]) => ({ type: "string", enum: values });
 const locale = oneOf(["en", "hi", "hinglish"]);
-const filter = { category: oneOf(categories), status: oneOf(statuses) };
+// The super admin's own tabs are screens too, or what they send after visiting one would be refused.
+const screens = [...new Set([...pages, "activity", "feedback"])];
+const filter = {
+  q: { type: "string", maxLength: 100 }, category: oneOf(categories), status: oneOf(statuses), device: oneOf(devices), language: locale, screen: oneOf(screens),
+  from: calendarDateSchema, to: calendarDateSchema,
+};
+const badFilter = ({ q, from, to }: FeedbackFilter) =>
+  q?.includes("\0") || [from, to].some((day) => day !== undefined && !isCalendarDate(day)) || Boolean(from && to && from > to);
 const fields = {
   id: uuidSchema, category: filter.category, message: { type: "string", minLength: 10, maxLength: 2_000 }, version: { type: "string", pattern: "^[a-z0-9.-]{1,20}$" },
-  page: oneOf(pages), device: oneOf(devices), locale, theme: oneOf(themes), requestId: { anyOf: [uuidSchema, { type: "null" }] },
+  page: oneOf(screens), device: oneOf(devices), locale, theme: oneOf(themes), requestId: { anyOf: [uuidSchema, { type: "null" }] },
 };
 
 export const feedbackRoutes: FastifyPluginAsync<{ feedback: Feedback }> = async (app, { feedback }) => {
@@ -36,11 +44,20 @@ export const feedbackRoutes: FastifyPluginAsync<{ feedback: Feedback }> = async 
   // Tells the app whether to show the list at all. Asking for the list itself would be refused and recorded for every Shivir admin.
   app.get("/feedback/access", async (request) => ({ canRead: await feedback.canRead(accountId(request)) }));
 
-  app.get<{ Querystring: FeedbackFilter & { before?: string } }>("/admin/feedback", {
-    schema: { querystring: { type: "object", additionalProperties: false, properties: { ...filter, before: uuidSchema } } },
+  app.get<{ Querystring: FeedbackQuery }>("/admin/feedback", {
+    config: perMinute(120),
+    schema: {
+      querystring: {
+        type: "object", additionalProperties: false,
+        properties: {
+          ...filter, until: { type: "string", format: "date-time" },
+          page: { type: "integer", minimum: 1, maximum: 1_000_000, default: 1 }, pageSize: { type: "integer", enum: feedbackPageSizes, default: 25 },
+        },
+      },
+    },
   }, async (request, reply) => {
-    const { before, ...wanted } = request.query;
-    return await feedback.list(accountId(request), wanted, before ?? null) ?? reply.code(404).send({ error: "not_found" });
+    if (badFilter(request.query)) return reply.code(400).send({ error: "bad_request" });
+    return await feedback.list(accountId(request), request.query) ?? reply.code(404).send({ error: "not_found" });
   });
 
   app.post<{ Params: { id: string }; Body: { status: Status } }>("/admin/feedback/:id/status", {
@@ -57,8 +74,9 @@ export const feedbackRoutes: FastifyPluginAsync<{ feedback: Feedback }> = async 
     config: perMinute(10),
     schema: { querystring: { type: "object", additionalProperties: false, properties: { ...filter, locale: { ...locale, default: "en" } } } },
   }, async (request, reply) => {
-    const { locale: language, ...wanted } = request.query;
-    const file = await feedback.csv(accountId(request), wanted, language);
+    if (badFilter(request.query)) return reply.code(400).send({ error: "bad_request" });
+    const { locale: fileLanguage, ...wanted } = request.query;
+    const file = await feedback.csv(accountId(request), wanted, fileLanguage);
     if (file === null) return reply.code(404).send({ error: "not_found" });
     return reply.type("text/csv; charset=utf-8").header("Content-Disposition", 'attachment; filename="feedback.csv"').send(file);
   });

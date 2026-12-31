@@ -1,4 +1,5 @@
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
+import type { Redis } from "ioredis";
 import { limitAddresses } from "../limits.js";
 import { noteProblem } from "../logs/service.js";
 import type { StaffAccess } from "../staff-roles/service.js";
@@ -8,7 +9,7 @@ import { normalizePhone } from "./phone.js";
 import { demoOtp, profileSeconds, sessionSeconds, signupNoticeVersion, type AuthService, type StartResult } from "./service.js";
 import { signupLocations, validateSignupProfile } from "./signup-profile.js";
 
-type AuthOptions = { auth: AuthService; webOrigins: string[]; staffAccess?: StaffAccess; audited?: boolean };
+type AuthOptions = { auth: AuthService; webOrigins: string[]; staffAccess?: StaffAccess; audited?: boolean; redis?: Redis };
 export const sessionCookieName = (mode: AuthMode) => mode === "email" ? "__Host-shivir_session" : "shivir_session";
 export const cookieOptionsFor = (mode: AuthMode) => ({ path: "/", httpOnly: true, sameSite: "strict", secure: mode === "email" }) as const;
 const uuid = "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$";
@@ -45,7 +46,7 @@ function requireStrings(...fields: string[]) {
   };
 }
 
-export const authRoutes: FastifyPluginAsync<AuthOptions> = async (app, { auth, webOrigins, staffAccess, audited: webAudit }) => {
+export const authRoutes: FastifyPluginAsync<AuthOptions> = async (app, { auth, webOrigins, staffAccess, audited: webAudit, redis }) => {
   const sessionCookie = sessionCookieName(auth.mode);
   const profileCookie = auth.mode === "email" ? "__Host-shivir_signup" : "shivir_signup";
   const cookieOptions = cookieOptionsFor(auth.mode);
@@ -63,7 +64,7 @@ export const authRoutes: FastifyPluginAsync<AuthOptions> = async (app, { auth, w
     return reply.setCookie(sessionCookie, result.token, { ...cookieOptions, maxAge: sessionSeconds }).code(204).send();
   }
 
-  await limitAddresses(app);
+  await limitAddresses(app, { redis });
   app.addHook("onRequest", async (request, reply) => {
     reply.header("Cache-Control", "no-store");
     if (request.method === "POST" && !webOrigins.includes(request.headers.origin ?? "")) {
@@ -109,9 +110,11 @@ export const authRoutes: FastifyPluginAsync<AuthOptions> = async (app, { auth, w
   app.post<{ Body: { phone: string } }>("/phone/link/start", {
     bodyLimit: 1024, preValidation: requireStrings("phone"), schema: { body: phoneBody },
   }, async (request, reply) => {
+    await remember(request, request.cookies[sessionCookie]);
     if (!auth.phoneEnabled) return reply.code(404).send({ error: "phone_unavailable" });
     const access = await auth.phoneLinkAccess(request.cookies[sessionCookie]);
     if (!access) return reply.code(401).send({ error: "sign_in_required" });
+    if (!access.recentEmail) return reply.code(403).send({ error: "email_reauth_required" });
     const phone = normalizePhone(request.body.phone);
     if (!phone) return reply.code(400).send({ error: "invalid_phone" });
     const current = await auth.currentContacts(access.accountId);
@@ -123,12 +126,13 @@ export const authRoutes: FastifyPluginAsync<AuthOptions> = async (app, { auth, w
   app.post<{ Body: { challengeId: string; code: string } }>("/phone/link/verify", {
     bodyLimit: 1024, preValidation: requireStrings("challengeId", "code"), schema: { body: otpBody },
   }, async (request, reply) => {
+    await remember(request, request.cookies[sessionCookie]);
     if (!auth.phoneEnabled) return reply.code(404).send({ error: "phone_unavailable" });
     const access = await auth.phoneLinkAccess(request.cookies[sessionCookie]);
     if (!access) return reply.code(401).send({ error: "sign_in_required" });
+    if (!access.recentEmail) return reply.code(403).send({ error: "email_reauth_required" });
     const result = await auth.verify(request.body.challengeId, request.body.code, access.accountId);
     if (!result || (!("linkedPhone" in result) && !("linkedContact" in result))) return reply.code(401).send({ error: "invalid_code" });
-    await remember(request, request.cookies[sessionCookie]);
     return reply.code(204).send();
   });
 
@@ -145,6 +149,7 @@ export const authRoutes: FastifyPluginAsync<AuthOptions> = async (app, { auth, w
     },
     schema: { body: { type: "object", properties: { email: emailField, phone: phoneBody.properties.phone } } },
   }, async (request, reply) => {
+    await remember(request, request.cookies[sessionCookie]);
     const access = await auth.contactChangeAccess(request.cookies[sessionCookie]);
     if (!access) return reply.code(401).send({ error: "sign_in_required" });
     const { email, phone } = request.body;
@@ -168,11 +173,11 @@ export const authRoutes: FastifyPluginAsync<AuthOptions> = async (app, { auth, w
   app.post<{ Body: { challengeId: string; code: string } }>("/contact/verify", {
     bodyLimit: 1024, preValidation: requireStrings("challengeId", "code"), schema: { body: otpBody },
   }, async (request, reply) => {
+    await remember(request, request.cookies[sessionCookie]);
     const access = await auth.contactChangeAccess(request.cookies[sessionCookie]);
     if (!access) return reply.code(401).send({ error: "sign_in_required" });
     const result = await auth.verify(request.body.challengeId, request.body.code, access.accountId);
     if (!result || (!("linkedContact" in result) && !("linkedPhone" in result))) return reply.code(401).send({ error: "invalid_code" });
-    await remember(request, request.cookies[sessionCookie]);
     return reply.code(204).send();
   });
 
@@ -287,12 +292,19 @@ export const authRoutes: FastifyPluginAsync<AuthOptions> = async (app, { auth, w
 
   app.get("/session", async (request) => {
     const user = await auth.getSession(request.cookies[sessionCookie]);
-    const canManageStaff = user && staffAccess && await staffAccess.canManage(user.id);
+    const caps = user && staffAccess ? await staffAccess.capabilities(user.id) : null;
+    const canManageStaff = Boolean(caps && (caps.superAdmin || caps.centralAdmin || caps.shivirAdmin));
     return {
       user,
       ...(auth.mode === "email" && { mode: auth.mode }),
       ...(auth.fixedDemoOtp && { demoOtp }),
       ...(canManageStaff && { canManageStaff: true }),
+      ...(caps && {
+        ...(caps.superAdmin && { superAdmin: true }),
+        ...(caps.centralAdmin && { centralAdmin: true }),
+        ...(caps.quizAdmin && { quizAdmin: true }),
+        ...(caps.libraryAdmin && { libraryAdmin: true }),
+      }),
       ...(auth.phoneEnabled && { phoneEnabled: true, ...(user && { phoneLinked: await auth.hasPhone(user.id) }) }),
     };
   });

@@ -1,4 +1,5 @@
 import type { Pool } from "pg";
+import { runsTheApp } from "../platform-access.js";
 import { absences } from "../shivir-setup/absences.js";
 
 export type NoticeDraft = { kind: "info" | "event" | "urgent"; title: string; body: string; eventAt: string | null; publishAt: string | null };
@@ -9,9 +10,10 @@ export type PersonalKind = typeof personalKinds[number];
 export const reaches = (account: string) => `(n.shivir_id IS NULL
   OR EXISTS (SELECT 1 FROM memberships m WHERE m.shivir_id = n.shivir_id AND m.account_id = ${account})
   OR EXISTS (SELECT 1 FROM effective_parent_child_links l WHERE l.shivir_id = n.shivir_id AND l.parent_account_id = ${account}))`;
-const isSuperAdmin = "EXISTS (SELECT 1 FROM platform_super_admins WHERE account_id = $1)";
-const canManage = `(${isSuperAdmin} OR EXISTS (
-  SELECT 1 FROM active_memberships m WHERE m.account_id = $1 AND m.shivir_id = n.shivir_id AND m.role IN ('organizer', 'shivir_admin')))`;
+// Super admins and Central managers write to everyone and to any Shivir. A Shivir manager writes to their own.
+const everywhere = runsTheApp("$1");
+const canManage = `(${everywhere} OR EXISTS (
+  SELECT 1 FROM active_memberships m WHERE m.account_id = $1 AND m.shivir_id = n.shivir_id AND m.role = 'shivir_admin'))`;
 
 export function createNotices(database: Pool) {
   return {
@@ -32,7 +34,7 @@ export function createNotices(database: Pool) {
       const { rows: scopes } = await database.query<{ id: string; name: string }>(`
         SELECT n.id AS id, n.name FROM (SELECT id, name, id AS shivir_id FROM shivirs WHERE archived_at IS NULL) n WHERE ${canManage} ORDER BY n.name, n.id
       `, [accountId]);
-      const { rows: [{ everyone }] } = await database.query<{ everyone: boolean }>(`SELECT ${isSuperAdmin} AS everyone`, [accountId]);
+      const { rows: [{ everyone }] } = await database.query<{ everyone: boolean }>(`SELECT ${everywhere} AS everyone`, [accountId]);
       // Only for the parents linked to the child, and only where the Shivir has turned this on.
       const { rows: absent } = await database.query(`
         SELECT id, child, date, status = 'absent' AS absent, at, shivir AS "shivirName" FROM (${absences}) a

@@ -19,6 +19,7 @@ import { cleanCode } from "./quiz-rules";
 import { Leaders, MyQuizzes } from "./quiz-standings";
 import { momentText } from "./dates";
 import { fill, send } from "./resource";
+import { useShivirFilter } from "./shivir-filter";
 import { CouldNotLoad, Unsaved } from "./trouble";
 
 type Screen = { kind: "list" } | { kind: "lobby"; id: string } | { kind: "attempt"; quiz: Quiz; straight?: boolean } | { kind: "review"; quiz: Titled; practise?: boolean } | { kind: "practice" };
@@ -49,6 +50,7 @@ export function Quizzes({ copy, extra, locale, list, initialCode, joinId = 0, ro
   const working = registering || joining;
   const [tapped, setTapped] = useState<string | null>(null);
   const [cardError, setCardError] = useState<string | null>(null);
+  const byShivir = useShivirFilter(quizzes?.filter((quiz) => groupOf(quiz) !== "past") ?? [], copy);
   const quizCopy = copy.quiz;
   const standing = standingMessages[locale];
   const words = quizPlayMessages[locale];
@@ -133,7 +135,7 @@ export function Quizzes({ copy, extra, locale, list, initialCode, joinId = 0, ro
     );
   }
 
-  const shown = quizzes?.filter((quiz) => groupOf(quiz) !== "past" && (type === "all" || quiz.mode === type)) ?? [];
+  const shown = quizzes?.filter((quiz) => groupOf(quiz) !== "past" && (type === "all" || quiz.mode === type) && byShivir.matches(quiz)) ?? [];
   const next = quizzes?.filter((quiz) => groupOf(quiz) !== "past" && quiz.attempt !== "finished" && (quiz.registered || quiz.attempt === "started")) ?? [];
   return (
     <>
@@ -168,6 +170,7 @@ export function Quizzes({ copy, extra, locale, list, initialCode, joinId = 0, ro
                 <span>{value !== "all" && <Icon name={value === "live" ? "live" : "calendar"} />}{standing.types[value]}</span></label>
             ))}
           </div>
+          {byShivir.control}
           {type !== "all" && <p>{standing.about[type]}</p>}
           {!quizzes && !failed && <Loading label={copy.loading} shape="quizzes" />}
           {failed && !quizzes && <CouldNotLoad trouble={trouble} onRetry={reload}>{copy.failed}</CouldNotLoad>}

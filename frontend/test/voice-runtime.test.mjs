@@ -49,7 +49,11 @@ test("mithiLang routes English vs Hindi/Hinglish for TTS", () => {
   assert.equal(mithiLang("en"), "en");
   assert.equal(mithiLang("en-IN"), "en");
   assert.equal(mithiLang("hi"), "hi");
-  assert.equal(mithiLang("hinglish"), "hi");
+  // Hinglish UI is Roman by default — English G2P until Devanagari dominates.
+  assert.equal(mithiLang("hinglish"), "en");
+  assert.equal(mithiLang("hinglish", "Please explain ahimsa clearly today."), "en");
+  assert.equal(mithiLang("en", "अहिंसा क्या है और क्यों जरूरी है"), "hi");
+  assert.equal(mithiLang("hi", "What is ahimsa in daily life"), "en");
 });
 
 test("mithiVoice uses malini and satvik for best Hindi and Indian English", () => {

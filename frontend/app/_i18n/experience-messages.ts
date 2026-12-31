@@ -2,8 +2,8 @@ import type { Locale } from "./messages";
 
 const en = {
   // "{his|hers}": see teacher.ts.
-  views: { home: "Home", shivir: "Shivir", quizzes: "Quizzes", library: "Library", family: "Family", dashboard: "Dashboard", staff: "Staff", guide: "Ask {Sadhu|Sadhvi} ji", help: "Help", profile: "Profile" },
-  nav: { home: "Home", shivir: "Shivir", quizzes: "Quizzes", library: "Library", family: "Family", dashboard: "Dashboard", staff: "Staff", guide: "Ask {Sadhu|Sadhvi} ji", help: "Help", profile: "Profile" },
+  views: { home: "Home", shivir: "Shivir", quizzes: "Quizzes", library: "Library", family: "Family", dashboard: "Dashboard", staff: "Users and roles", activity: "Audit trail", feedback: "Feedback", guide: "Ask {Sadhu|Sadhvi} ji", help: "Help", profile: "Profile" },
+  nav: { home: "Home", shivir: "Shivir", quizzes: "Quizzes", library: "Library", family: "Family", dashboard: "Dashboard", staff: "Users", activity: "Audit", feedback: "Feedback", guide: "Ask {Sadhu|Sadhvi} ji", help: "Help", profile: "Profile" },
   navigation: "Workspace navigation",
   intro: {
     quizzes: "Live and timed quizzes, results, and leaders",
@@ -13,7 +13,9 @@ const en = {
     shivir: "Your Shivir, its dates, and its programme",
     family: "Your children’s Shivir journey",
     dashboard: "How your Shivir is going, at a glance",
-    staff: "Choose who can help run the Shivir",
+    staff: "Search for a person, then give or remove a role",
+    activity: "Who did what across the app, with date and time",
+    feedback: "Messages people have sent from the app",
     guide: "Ask, talk, and learn about Jain dharma",
     help: "Common questions, privacy, and terms",
     profile: "Your account and app settings",
@@ -48,8 +50,8 @@ export type ExperienceMessages = typeof en;
 export const experienceMessages: Record<Locale, ExperienceMessages> = {
   en,
   hi: {
-    views: { home: "होम", shivir: "शिविर", quizzes: "प्रश्नोत्तरी", library: "पुस्तकालय", family: "परिवार", dashboard: "डैशबोर्ड", staff: "कार्यकर्ता", guide: "{साधु|साध्वी} जी से पूछें", help: "सहायता", profile: "प्रोफ़ाइल" },
-    nav: { home: "होम", shivir: "शिविर", quizzes: "प्रश्नोत्तरी", library: "पुस्तकालय", family: "परिवार", dashboard: "डैशबोर्ड", staff: "कार्यकर्ता", guide: "{साधु|साध्वी} जी से पूछें", help: "सहायता", profile: "प्रोफ़ाइल" },
+    views: { home: "होम", shivir: "शिविर", quizzes: "प्रश्नोत्तरी", library: "पुस्तकालय", family: "परिवार", dashboard: "डैशबोर्ड", staff: "लोग और ज़िम्मेदारियाँ", activity: "ऑडिट ट्रेल", feedback: "सुझाव और संदेश", guide: "{साधु|साध्वी} जी से पूछें", help: "सहायता", profile: "प्रोफ़ाइल" },
+    nav: { home: "होम", shivir: "शिविर", quizzes: "प्रश्नोत्तरी", library: "पुस्तकालय", family: "परिवार", dashboard: "डैशबोर्ड", staff: "लोग", activity: "ऑडिट", feedback: "संदेश", guide: "{साधु|साध्वी} जी से पूछें", help: "सहायता", profile: "प्रोफ़ाइल" },
     navigation: "मुख्य मेनू",
     intro: {
       quizzes: "लाइव और समय वाली प्रश्नोत्तरी, परिणाम और रैंकिंग",
@@ -59,7 +61,9 @@ export const experienceMessages: Record<Locale, ExperienceMessages> = {
       shivir: "आपका शिविर, तारीखें और कार्यक्रम",
       family: "आपके बच्चों की शिविर यात्रा",
       dashboard: "शिविर का हाल, एक नज़र में",
-      staff: "चुनें कि शिविर चलाने में कौन मदद करेगा",
+      staff: "व्यक्ति को खोजें, फिर ज़िम्मेदारी दें या हटाएँ",
+      activity: "ऐप में किसने क्या किया, तारीख और समय के साथ",
+      feedback: "ऐप से लोगों के भेजे हुए संदेश",
       guide: "जैन धर्म के बारे में पूछें, बात करें और सीखें",
       help: "सामान्य प्रश्न, गोपनीयता और शर्तें",
       profile: "आपका खाता और ऐप की सेटिंग्स",
@@ -89,8 +93,8 @@ export const experienceMessages: Record<Locale, ExperienceMessages> = {
     },
   },
   hinglish: {
-    views: { home: "Home", shivir: "Shivir", quizzes: "Quizzes", library: "Library", family: "Family", dashboard: "Dashboard", staff: "Staff", guide: "Ask {Sadhu|Sadhvi} ji", help: "Help", profile: "Profile" },
-    nav: { home: "Home", shivir: "Shivir", quizzes: "Quizzes", library: "Library", family: "Family", dashboard: "Dashboard", staff: "Staff", guide: "Ask {Sadhu|Sadhvi} ji", help: "Help", profile: "Profile" },
+    views: { home: "Home", shivir: "Shivir", quizzes: "Quizzes", library: "Library", family: "Family", dashboard: "Dashboard", staff: "Users aur roles", activity: "Audit trail", feedback: "Feedback", guide: "Ask {Sadhu|Sadhvi} ji", help: "Help", profile: "Profile" },
+    nav: { home: "Home", shivir: "Shivir", quizzes: "Quizzes", library: "Library", family: "Family", dashboard: "Dashboard", staff: "Users", activity: "Audit", feedback: "Feedback", guide: "Ask {Sadhu|Sadhvi} ji", help: "Help", profile: "Profile" },
     navigation: "Workspace navigation",
     intro: {
       quizzes: "Live aur timed quizzes, results aur leaders",
@@ -100,7 +104,9 @@ export const experienceMessages: Record<Locale, ExperienceMessages> = {
       shivir: "Aapka Shivir, dates aur programme",
       family: "Aapke bachchon ki Shivir yatra",
       dashboard: "Shivir ka haal, ek nazar mein",
-      staff: "Chunein ki Shivir chalane mein kaun madad karega",
+      staff: "Vyakti ko dhoondhein, phir role dein ya hatayein",
+      activity: "App mein kisne kya kiya, date aur time ke saath",
+      feedback: "App se logon ke bheje hue messages",
       guide: "Jain dharm ke baare mein poochein, baat karein aur seekhein",
       help: "Common sawaal, privacy aur terms",
       profile: "Aapka account aur app settings",

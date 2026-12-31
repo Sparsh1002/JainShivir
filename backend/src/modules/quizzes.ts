@@ -28,17 +28,13 @@ type Open = {
 
 // Covers the trip from the phone. The displayed timer still ends at the deadline.
 export const answerGraceSeconds = 1.5;
-const roleFor = (mode: QuizMode) => mode === "live" ? "live_host" : "quiz_admin";
-const modeRole = "CASE q.mode WHEN 'live' THEN 'live_host' ELSE 'quiz_admin' END";
 const superAdmin = "EXISTS (SELECT 1 FROM platform_super_admins WHERE account_id = $1)";
-// A quiz belongs to the person who made it and to colleagues with the same role in the same team. An older quiz belongs to the staff of its Shivir.
-const team = (memberships: string) => `EXISTS (
-  SELECT 1 FROM ${memberships} m WHERE m.account_id = $1 AND m.role = ${modeRole} AND CASE WHEN q.shivir_id IS NOT NULL THEN m.shivir_id = q.shivir_id
-    ELSE q.created_by = $1 OR EXISTS (SELECT 1 FROM ${memberships} o WHERE o.account_id = q.created_by AND o.shivir_id = m.shivir_id AND o.role = m.role) END
-)`;
-export const staffScope = `(${team("active_memberships")} OR (q.shivir_id IS NULL AND ${superAdmin}))`;
+const centralAdmin = "EXISTS (SELECT 1 FROM platform_central_admins WHERE account_id = $1)";
+const quizAdmin = "EXISTS (SELECT 1 FROM platform_quiz_admins WHERE account_id = $1)";
+// Quiz admins are platform-wide; super and central admins can also manage.
+export const staffScope = `(${quizAdmin} OR ${superAdmin} OR ${centralAdmin})`;
 // Results can still be read when a Shivir is over and archived.
-export const resultScope = `(${team("memberships")} OR ${superAdmin})`;
+export const resultScope = staffScope;
 
 // Open to all, joined with the code, or, for an older quiz, part of its Shivir.
 export const eligible = (account: string) => `(q.audience = 'everyone'
@@ -237,12 +233,11 @@ export function createQuizzes(database: Pool) {
 
   return {
     async manageable(accountId: string) {
-      const { rows } = await database.query<{ mode: QuizMode }>(`
-        SELECT DISTINCT CASE role WHEN 'live_host' THEN 'live' ELSE 'scheduled' END AS mode FROM active_memberships WHERE account_id = $1 AND role IN ('quiz_admin', 'live_host') ORDER BY mode DESC
-      `, [accountId]);
+      const allowed = await database.query(`SELECT 1 WHERE ${staffScope}`, [accountId]);
+      if (!allowed.rowCount) return { modes: [] as QuizMode[], quizzes: [] };
       const { rows: quizzes } = await database.query(`
         SELECT q.id, q.mode, q.title, q.status, q.opens_at AS "opensAt", q.closes_at AS "closesAt", q.language, q.audience, q.elimination,
-          CASE WHEN q.status = 'published' THEN q.join_code END AS "joinCode", ${staffScope} AS "mayEdit",
+          CASE WHEN q.status = 'published' THEN q.join_code END AS "joinCode", true AS "mayEdit",
           (SELECT count(*)::int FROM quiz_registrations WHERE quiz_id = q.id) AS "registeredCount",
           EXISTS (SELECT 1 FROM live_sessions WHERE quiz_id = q.id AND status = 'finished') AS "liveFinished",
           (SELECT count(*)::int FROM quiz_questions WHERE quiz_id = q.id) AS "questionCount",
@@ -252,7 +247,7 @@ export function createQuizzes(database: Pool) {
         FROM quizzes q LEFT JOIN live_sessions l ON l.quiz_id = q.id AND l.status IN ('lobby', 'question', 'reveal')
         WHERE ${resultScope} ORDER BY q.opens_at DESC, q.id LIMIT 100
       `, [accountId]);
-      return { modes: rows.map(({ mode }) => mode), quizzes };
+      return { modes: ["scheduled", "live"] as QuizMode[], quizzes };
     },
 
     async draft(accountId: string, quizId: string) {
@@ -268,7 +263,7 @@ export function createQuizzes(database: Pool) {
 
     create(accountId: string, draft: QuizDraft) {
       return transaction(database, async (client) => {
-        const role = await client.query("SELECT 1 FROM active_memberships WHERE account_id = $1 AND role = $2 LIMIT 1", [accountId, roleFor(draft.mode)]);
+        const role = await client.query(`SELECT 1 WHERE ${staffScope}`, [accountId]);
         if (!role.rowCount) return null;
         const { rows: [quiz] } = await client.query<{ id: string; revision: number }>(`
           INSERT INTO quizzes (created_by, mode, ${savedColumns.join(", ")}) VALUES ($1, $2, ${savedColumns.map((_, index) => `$${index + 3}`).join(", ")}) RETURNING id, revision
@@ -376,6 +371,7 @@ export function createQuizzes(database: Pool) {
     },
 
     async available(accountId: string) {
+      // Always live from Postgres — serverNow / liveOpen / joinCode must not lag behind a cache TTL.
       const { rows } = await database.query(`
         SELECT q.id, q.mode, q.title, q.description, q.opens_at AS "opensAt", q.closes_at AS "closesAt",
           q.seconds_per_question AS "secondsPerQuestion", n.count AS "questionCount", n.longest AS "longestSeconds", n.mixed AS "mixedSeconds",
@@ -383,6 +379,9 @@ export function createQuizzes(database: Pool) {
           q.total_seconds AS "totalSeconds", q.join_minutes AS "joinMinutes", q.elimination, q.round_questions AS "roundQuestions", q.leaderboard, q.wrong_points AS "wrongPoints",
           q.final_double AS "finalDouble", q.together, q.auto_next_seconds AS "autoNextSeconds", q.late_join AS "lateJoin", l.id AS "sessionId", l.starts_at AS "startsAt",
           q.language, q.translations, q.published_at AS "publishedAt", q.pass_percent AS "passPercent", r.quiz_id IS NOT NULL AS registered,
+          -- The Shivir a quiz belongs to, for the filter. A quiz that is open to everyone belongs to none.
+          CASE WHEN q.audience <> 'everyone' THEN q.shivir_id END AS "shivirId",
+          CASE WHEN q.audience <> 'everyone' THEN (SELECT name FROM shivirs WHERE id = q.shivir_id) END AS "shivirName",
           (SELECT count(*)::int FROM quiz_registrations WHERE quiz_id = q.id) AS "registeredCount",
           -- Whoever may play joins an open lobby with one tap instead of typing the code. A player can always go back in.
           CASE WHEN l.status = 'lobby' OR ${lateOpen("l")}

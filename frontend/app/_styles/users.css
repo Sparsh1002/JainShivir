@@ -1,0 +1,47 @@
+/* Users and roles: counts that filter, a search toolbar, one card per account, and page turning. */
+.staff-registration.users-page { justify-items: stretch; }
+
+/* One coloured card for each role, always in one row. Where the row is too narrow it scrolls sideways. */
+.users-counts { display: grid; min-width: 0; grid-auto-flow: column; grid-auto-columns: minmax(7rem, 1fr); gap: 0.6rem; margin: -0.25rem; padding: 0.25rem; overflow-x: auto; overscroll-behavior-x: contain; scroll-padding-inline: 0.25rem; scroll-snap-type: x proximity; }
+.users-counts > * { scroll-snap-align: start; }
+@media (width >= 64rem) { .users-counts { grid-auto-flow: row; grid-template-columns: repeat(7, minmax(0, 1fr)); } }
+.users-counts button.secondary,
+.users-counts button.secondary:hover { min-width: 0; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 0.15rem; padding: 0.7rem 0.8rem; background: var(--accent-soft); box-shadow: none; text-align: start; }
+.users-counts strong { color: var(--accent); font-family: var(--display); font-size: var(--text-heading); font-variant-numeric: tabular-nums; line-height: 1.2; }
+.users-counts span { color: var(--text); font-size: var(--text-small); line-height: 1.3; overflow-wrap: anywhere; }
+.users-counts button.secondary[aria-pressed="true"],
+.users-counts button.secondary[aria-pressed="true"]:hover { box-shadow: inset 0 0 0 2px var(--accent); }
+
+.users-toolbar { display: grid; min-width: 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: 0.75rem; scroll-margin-block-start: calc(var(--bar, 4.5rem) + 1rem); }
+.users-search { grid-column: 1 / -1; }
+.users-search .search-field input { width: 100%; }
+@media (width >= 48rem) {
+  .users-toolbar { grid-template-columns: minmax(16rem, 2fr) minmax(10rem, 1fr) minmax(7rem, 0.5fr); }
+  .users-search { grid-column: auto; }
+}
+
+.users-grid { display: grid; width: 100%; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: 0.75rem; margin: 0; padding: 0; list-style: none; }
+.users-grid[aria-busy="true"] { opacity: 0.55; }
+.user-card { display: flex; min-width: 0; flex-direction: column; gap: 0.75rem; padding: 1rem; border-radius: var(--radius-lg); background: var(--card); box-shadow: var(--shadow); }
+.user-card .avatar { width: 2.75rem; height: 2.75rem; flex: none; }
+.user-card .person p { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.4rem; font-weight: 600; overflow-wrap: anywhere; }
+.user-card .person small { display: block; overflow-wrap: anywhere; }
+.user-card > .staff-form { margin-block-start: auto; padding-block-start: 0.75rem; border-top: 1px solid var(--line); }
+.user-card > .role-hint { margin-block-start: auto; }
+
+.user-roles { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
+.user-roles li { display: inline-flex; min-width: 0; max-width: 100%; min-height: 44px; align-items: center; padding-inline: 0.9rem; border-radius: 1.375rem; background: var(--accent-soft); color: var(--accent); font-size: var(--text-small); font-weight: 500; }
+.user-roles li > span { min-width: 0; overflow-wrap: anywhere; }
+.user-roles li:has(button) { padding-inline-end: 0; }
+.user-roles li[data-none] { background: var(--surface-subtle); color: var(--muted); }
+.user-roles button.round-button { color: inherit; }
+
+.users-none { display: grid; justify-items: center; gap: 0.75rem; }
+
+.users-pages { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.users-pages p { color: var(--muted); font-size: var(--text-small); font-variant-numeric: tabular-nums; }
+.users-pages ul { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin: 0; padding: 0; list-style: none; }
+.users-pages button.secondary { min-width: 44px; min-height: 44px; padding: 0.3rem 0.7rem; font-variant-numeric: tabular-nums; }
+.users-pages button.secondary[aria-current="page"],
+.users-pages button.secondary[aria-current="page"]:hover { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--accent); font-weight: 700; }
+.users-pages span { display: inline-block; min-width: 1.5rem; color: var(--muted); text-align: center; }

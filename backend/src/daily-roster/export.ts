@@ -5,6 +5,7 @@ import { calendarDateSchema, isCalendarDate } from "../calendar-date.js";
 import { shivirParams, type ShivirParams } from "../children/params.js";
 import { perMinute } from "../limits.js";
 import { csvCell } from "../modules/standings.js";
+import { managesShivir } from "../platform-access.js";
 
 export const maxExportDays = 31;
 const locales = ["en", "hi", "hinglish"] as const;
@@ -31,10 +32,10 @@ type Mark = { date: string; childId: string; status: string };
 
 export function createRosterExport(database: Pool) {
   return {
-    // Organizers only, exactly like the roster pages. A day is included once anything is saved for it, with every child of the Shivir.
+    // Only whoever manages the Shivir, exactly like the roster pages. A day is included once anything is saved for it, with every child of the Shivir.
     async csv(accountId: string, shivirId: string, from: string, to: string, locale: Locale) {
       const { rowCount } = await database.query(
-        "SELECT 1 FROM memberships WHERE account_id = $1 AND shivir_id = $2 AND role = 'organizer'", [accountId, shivirId]);
+        `SELECT 1 FROM shivirs s WHERE s.id = $2 AND ${managesShivir("$1", "s.id")}`, [accountId, shivirId]);
       if (!rowCount) return null;
       const range = [shivirId, from, to];
       const [{ rows: children }, { rows: marks }, { rows: taps }, { rowCount: grouped }] = await Promise.all([

@@ -1,5 +1,6 @@
 import type { Pool } from "pg";
 import { groupList, inGroup, type Group } from "../children/params.js";
+import { holdShivirManager, managesShivir } from "../platform-access.js";
 
 type Value = string | null;
 export type MarkInput<Status extends Value> = { childId: string; status: Status; expectedRevision: number };
@@ -27,7 +28,7 @@ export function createDailyRoster<Status extends Value>(database: Pool, kind: ke
       const { rows } = await database.query<{ children: RosterRow<Status>[]; groups: Group[] }>(`
         SELECT COALESCE(json_agg(roster ORDER BY roster."displayName", roster."childId")
           FILTER (WHERE roster."childId" IS NOT NULL), '[]'::json) AS children, ${groupList("m.shivir_id")} AS groups
-        FROM memberships m
+        FROM (SELECT s.id AS shivir_id FROM shivirs s WHERE s.id = $2 AND ${managesShivir("$1", "s.id")}) m
         LEFT JOIN LATERAL (
           SELECT c.id AS "childId", c.display_name AS "displayName", a.status,
             COALESCE(a.revision, 0) AS revision,
@@ -44,7 +45,6 @@ export function createDailyRoster<Status extends Value>(database: Pool, kind: ke
           ORDER BY c.display_name, c.id
           LIMIT $4 OFFSET $5
         ) roster ON true
-        WHERE m.account_id = $1 AND m.shivir_id = $2 AND m.role = 'organizer'
         GROUP BY m.shivir_id
       `, [accountId, shivirId, eventDate, pageSize + 1, offset, group]);
       if (!rows[0]) return null;
@@ -62,12 +62,7 @@ export function createDailyRoster<Status extends Value>(database: Pool, kind: ke
       let discard = false;
       try {
         await client.query("BEGIN ISOLATION LEVEL READ COMMITTED; SET LOCAL lock_timeout = '2s'");
-        const scope = await client.query(`
-          SELECT 1 FROM active_memberships
-          WHERE account_id = $1 AND shivir_id = $2 AND role = 'organizer'
-          FOR KEY SHARE
-        `, [accountId, shivirId]);
-        if (!scope.rowCount) {
+        if (!await holdShivirManager(client, accountId, shivirId)) {
           await client.query("ROLLBACK");
           return { kind: "not_found" };
         }

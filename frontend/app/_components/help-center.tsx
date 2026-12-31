@@ -42,8 +42,8 @@ export function HelpCenter({ locale, staff = false }: { locale: Locale; staff?: 
   const top = useRef<HTMLDivElement>(null);
   const { data } = useResource<{ shivirs: ShivirAccess[] }>("/shivirs", staff);
 
-  const roles = new Set(data?.shivirs.flatMap((shivir) => shivir.roles) ?? []);
-  // Staff without a role in any Shivir are super admins, who look after everything.
+  const roles = new Set<string>(data?.shivirs.flatMap((shivir) => shivir.roles) ?? []);
+  // Staff without a camp role (Central / Quiz / Library / Super) see the full staff help set.
   const everything = Boolean(data) && !staffReaders.some((readers) => readers.some((role) => roles.has(role)));
   const forMe = (id: HelpTopic, index: number) => id !== "staff" || everything || staffReaders[index].some((role) => roles.has(role));
 
@@ -78,7 +78,7 @@ export function HelpCenter({ locale, staff = false }: { locale: Locale; staff?: 
               <div className="search-field"><Icon name="search" />
                 <input type="search" enterKeyHint="search" aria-label={text.search} placeholder={text.search} value={search} onChange={(event) => setSearch(event.target.value)} /></div>
             </div>
-            <HelpFigures people={[{ person: "man", muhpatti: "white" }, { person: "girl", muhpatti: "white" }, { person: "granny", muhpatti: "edge", glasses: true }]} />
+            <HelpFigures people={[{ person: "man" }, { person: "girl" }, { person: "granny", glasses: true }]} />
           </header>
           <p className="sr-only" role="status">{typed.length ? fill(text.results, { count: found.length }) : ""}</p>
           <div className="help-body" ref={top} tabIndex={-1}>

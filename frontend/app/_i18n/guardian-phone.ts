@@ -12,7 +12,7 @@ const en = {
   refused: "Someone with this number said “not my child”. Check the number and save it again.",
   old: "Also sees this child through an earlier code: {names}", oldRemove: "End earlier access", oldConfirm: "End the earlier access to {name}? Only the saved number then shows this child.",
   already: "{name} is already registered here with this number. You can see the entry in the list.",
-  twin: "Is this another child with the same name? Then add the birth date.", birth: "Birth date", birthInvalid: "Check the birth date.",
+  twin: "Is this another child with the same name? Then add the birth date.", birth: "Birth date",
   toCheck: "Numbers to check: {count}", showAll: "Show all children", allChecked: "Every child has a checked number.",
 };
 
@@ -30,7 +30,7 @@ export const guardianPhoneMessages: Record<Locale, typeof en> = {
     refused: "इस नंबर वाले व्यक्ति ने कहा “मेरा बच्चा नहीं है”। नंबर जाँचकर फिर सहेजें।",
     old: "पुराने कोड से यह बच्चा इन्हें भी दिखता है: {names}", oldRemove: "पुरानी अनुमति हटाएँ", oldConfirm: "{name} को देखने की पुरानी अनुमति हटाएँ? फिर बच्चा केवल सहेजे हुए नंबर पर दिखेगा।",
     already: "{name} का पंजीकरण इसी नंबर से पहले हो चुका है। नाम सूची में देखें।",
-    twin: "क्या यह इसी नाम का दूसरा बच्चा है? तो जन्म तिथि भरें।", birth: "जन्म तिथि", birthInvalid: "जन्म तिथि जाँचें।",
+    twin: "क्या यह इसी नाम का दूसरा बच्चा है? तो जन्म तिथि भरें।", birth: "जन्म तिथि",
     toCheck: "जाँचने वाले नंबर: {count}", showAll: "सभी बच्चे दिखाएँ", allChecked: "हर बच्चे का नंबर जाँचा हुआ है।",
   },
   hinglish: {
@@ -45,7 +45,7 @@ export const guardianPhoneMessages: Record<Locale, typeof en> = {
     refused: "Is number wale ne kaha “mera bachcha nahi hai”. Number check karke phir save karein.",
     old: "Purane code se yeh bachcha inhe bhi dikhta hai: {names}", oldRemove: "Purana access hatayein", oldConfirm: "{name} ko dekhne ka purana access hatayein? Phir bachcha sirf save kiye number par dikhega.",
     already: "{name} isi number se pehle se registered hai. Naam list mein dekhein.",
-    twin: "Kya yeh isi naam ka doosra bachcha hai? To birth date bharein.", birth: "Birth date", birthInvalid: "Birth date check karein.",
+    twin: "Kya yeh isi naam ka doosra bachcha hai? To birth date bharein.", birth: "Birth date",
     toCheck: "Check karne wale numbers: {count}", showAll: "Sabhi bachche dikhayein", allChecked: "Har bachche ka number check kiya hua hai.",
   },
 };

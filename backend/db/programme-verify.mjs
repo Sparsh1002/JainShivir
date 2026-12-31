@@ -47,8 +47,8 @@ async function withProgramme(run) {
       await client.query("INSERT INTO accounts (id, display_name) SELECT id, 'Person ' || n FROM unnest($1::uuid[]) WITH ORDINALITY AS t(id, n)",
         [[superAdmin, shivirAdmin, quizAdmin, liveHost, phoneParent, outsider]]);
       await client.query("INSERT INTO platform_super_admins (account_id) VALUES ($1)", [superAdmin]);
-      await client.query("INSERT INTO memberships (shivir_id, account_id, role) VALUES ($1, $2, 'shivir_admin'), ($1, $3, 'quiz_admin'), ($1, $4, 'live_host')",
-        [shivirId, shivirAdmin, quizAdmin, liveHost]);
+      await client.query("INSERT INTO memberships (shivir_id, account_id, role) VALUES ($1, $2, 'shivir_admin')", [shivirId, shivirAdmin]);
+      await client.query("INSERT INTO platform_quiz_admins (account_id) VALUES ($1), ($2)", [quizAdmin, liveHost]);
       await client.query("INSERT INTO auth_phone_identities (phone, account_id) VALUES ('+919800004321', $1)", [phoneParent]);
       await client.query("INSERT INTO child_parent_phone_access (shivir_id, child_id, phone, recorded_by, parent_account_id) VALUES ($1, $2, '+919800004321', $3, $4)", [shivirId, childId, organizer, phoneParent]);
 
@@ -68,7 +68,7 @@ async function withProgramme(run) {
   });
 }
 
-test("the programme is read by the whole Shivir and changed only by its admins and organizers", () => withProgramme(async ({ call, client, audit, routes }) => {
+test("the programme is read by the whole Shivir and changed only by its admins", () => withProgramme(async ({ call, client, audit, routes }) => {
   const path = `/shivirs/${shivirId}/programme`;
   await call(null, "GET", "/programme", undefined, 401);
   for (const [name, who] of Object.entries(everyone)) {
@@ -87,10 +87,12 @@ test("the programme is read by the whole Shivir and changed only by its admins a
     const own = data.shivirs.find((shivir) => shivir.id === shivirId);
     const other = data.shivirs.find((shivir) => shivir.id === otherShivirId);
     assert.equal(data.today, today);
-    assert.equal(Boolean(own), name !== "outsider", name);
+    // Quiz admins belong to the whole app, not to a Shivir.
+    const outside = ["quizAdmin", "liveHost", "outsider"].includes(name);
+    assert.equal(Boolean(own), !outside, name);
     assert.equal(Boolean(other), name === "superAdmin", name);
     const day = await call(who, "GET", `${path}/${tomorrow}`);
-    assert.equal(day.status, name === "outsider" ? 404 : 200, name);
+    assert.equal(day.status, outside ? 404 : 200, name);
     if (!own) continue;
     assert.deepEqual([own.member, own.canEdit], [name !== "superAdmin", ["superAdmin", "shivirAdmin", "organizer"].includes(name)], name);
     assert.deepEqual(own.days, [today, tomorrow]);
@@ -127,7 +129,7 @@ test("the programme is read by the whole Shivir and changed only by its admins a
   await call(shivirAdmin, "POST", `/programme/${id}/remove`, undefined, 404);
 
   await audit.flush();
-  const { rows } = await client.query("SELECT action, shivir_id FROM audit_events WHERE account_id = $1 ORDER BY id", [shivirAdmin]);
+  const { rows } = await client.query("SELECT action, shivir_id FROM audit_events WHERE account_id = $1 AND outcome = 'success' ORDER BY id", [shivirAdmin]);
   assert.deepEqual([...new Set(rows.map(({ action }) => action))], ["programme_add", "programme_edit", "programme_copy", "programme_remove"]);
   assert.ok(rows.every((row) => row.shivir_id === shivirId), "a deleted item keeps its Shivir");
   assert.deepEqual(routes.filter((route) => route.includes("programme") && !(route in auditActions)), []);
@@ -158,7 +160,7 @@ test("programme limits hold, also for two people at once", () => withProgramme(a
   await call(shivirAdmin, "POST", path, item({ date: tomorrow, title: "Second" }), 201);
 }));
 
-test("attendance and Tap download: organizers only, safe in a spreadsheet, and logged", () => withProgramme(async ({ call, client, audit }) => {
+test("attendance and Tap download: only for those who manage the Shivir, safe in a spreadsheet, and logged", () => withProgramme(async ({ call, client, audit }) => {
   const url = (from, to, more = "", id = shivirId) => `/shivirs/${id}/roster-export?from=${from}&to=${to}${more}`;
   assert.equal((await call(organizer, "GET", url("2026-12-01", "2026-12-05"), undefined, 409)).data.error, "no_records");
   const { rows: twins } = await client.query(`INSERT INTO children (shivir_id, display_name) VALUES
@@ -173,7 +175,7 @@ test("attendance and Tap download: organizers only, safe in a spreadsheet, and l
   await call(organizer, "PATCH", `/shivirs/${shivirId}/attendance/2026-12-03`, { marks: [{ ...mark(childId, null), expectedRevision: 1 }] }, 200);
 
   for (const [name, who] of Object.entries(everyone)) {
-    assert.equal((await call(who, "GET", url("2026-12-01", "2026-12-05"))).status, name === "organizer" ? 200 : 404, name);
+    assert.equal((await call(who, "GET", url("2026-12-01", "2026-12-05"))).status, ["superAdmin", "shivirAdmin", "organizer"].includes(name) ? 200 : 404, name);
   }
   await call(null, "GET", url("2026-12-01", "2026-12-05"), undefined, 401);
   await call(organizer, "GET", url("2026-12-01", "2026-12-05", "", otherShivirId), undefined, 404);
@@ -202,8 +204,8 @@ test("attendance and Tap download: organizers only, safe in a spreadsheet, and l
   assert.ok(hindi.body.includes("दर्ज नहीं,आयंबिल"));
 
   await audit.flush();
-  const { rows } = await client.query("SELECT account_id, shivir_id FROM audit_events WHERE action = 'roster_export'");
-  assert.deepEqual(rows, Array.from({ length: 3 }, () => ({ account_id: organizer, shivir_id: shivirId })));
+  const { rows } = await client.query("SELECT account_id, shivir_id FROM audit_events WHERE action = 'roster_export' AND outcome = 'success' ORDER BY id");
+  assert.deepEqual(rows, [superAdmin, shivirAdmin, organizer, organizer, organizer].map((account_id) => ({ account_id, shivir_id: shivirId })));
   let last = 200;
   for (let n = 0; n < 12 && last !== 429; n++) last = (await call(organizer, "GET", url("2026-12-04", "2026-12-04"))).status;
   assert.equal(last, 429);

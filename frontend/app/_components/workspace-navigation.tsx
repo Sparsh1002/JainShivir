@@ -13,7 +13,7 @@ import { useTeacher } from "./use-teacher";
 import { overflowViews, type WorkspaceView, viewTone } from "./workspace-access";
 
 export const viewIcons: Record<WorkspaceView, IconName> = {
-  home: "home", shivir: "shivir", quizzes: "quiz", library: "book", family: "family", dashboard: "chart", staff: "badge", guide: "chat", help: "help", profile: "person",
+  home: "home", shivir: "shivir", quizzes: "quiz", library: "book", family: "family", dashboard: "chart", staff: "badge", activity: "list", feedback: "mail", guide: "chat", help: "help", profile: "person",
 };
 
 // A bar at the bottom of a phone, a narrow column on a tablet, and a full menu on a wide screen.

@@ -9,6 +9,8 @@ export type Quiz = {
   questionCount: number; attempt: "new" | "started" | "finished"; liveOpen: boolean; liveRunning: boolean; serverNow: string;
   language: Locale; translations: Titles; publishedAt: string | null; registered: boolean; registeredCount: number; joinCode: string | null; passPercent: number | null;
   longestSeconds: number; mixedSeconds: boolean; attempts: number; answersReady: boolean; sessionId: string | null; startsAt: string | null;
+  // Set only for a quiz that belongs to one Shivir.
+  shivirId?: string | null; shivirName?: string | null;
 } & Pick<Rules, "secondsPerQuestion" | "totalSeconds" | "joinMinutes" | "pointsMode" | "revealAnswers" | "maxAttempts" | "elimination" | "roundQuestions" | "leaderboard" | "wrongPoints"
   | "finalDouble" | "together" | "autoNextSeconds" | "lateJoin">;
 

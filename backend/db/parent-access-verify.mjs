@@ -99,7 +99,7 @@ test("a verified number shows its children, whichever came first", () => withApp
     assert.equal(response.statusCode, 201);
     return response.json().child.id;
   };
-  await client.query("INSERT INTO memberships (shivir_id, account_id, role) VALUES ($1, $2, 'organizer')", [otherShivir, organizerId]);
+  await client.query("INSERT INTO memberships (shivir_id, account_id, role) VALUES ($1, $2, 'shivir_admin')", [otherShivir, organizerId]);
 
   // The number is required, must be a mobile number, and must have been checked.
   const refused = async (payload, error) => assert.deepEqual([(await call("POST", base, staff, payload)).statusCode, (await call("POST", base, staff, payload)).json().error], [400, error]);
@@ -146,7 +146,7 @@ test("a verified number shows its children, whichever came first", () => withApp
 
   await audit.flush();
   const { rows } = await client.query("SELECT action, count(*)::int AS n FROM audit_events WHERE subject_id = $1 GROUP BY action ORDER BY action", [aarav]);
-  assert.deepEqual(rows, [{ action: "child_link", n: 2 }, { action: "child_phone", n: 2 }, { action: "child_unlink", n: 2 }]);
+  assert.deepEqual(rows, [{ action: "child_add", n: 1 }, { action: "child_link", n: 2 }, { action: "child_phone", n: 2 }, { action: "child_unlink", n: 2 }]);
 }));
 
 test("the same child cannot be registered twice, also at the same moment", () => withApp(async ({ client, call, staff }) => {
@@ -162,7 +162,9 @@ test("the same child cannot be registered twice, also at the same moment", () =>
   assert.equal((await add("Aarav Shah", phoneB, { allowSameName: true })).statusCode, 201);
   // Two children with one name and one number are told apart by their birth dates.
   for (const birthDate of ["2015-02-30", "2999-01-01", "15-01-2015"]) assert.equal((await add("Aarav Shah", phoneA, { birthDate })).statusCode, 400);
-  const cousin = await add("Aarav Shah", phoneA, { birthDate: "2015-03-01" });
+  // The first one has no birth date yet, so only a person can say that this is another child.
+  assert.deepEqual((await add("Aarav Shah", phoneA, { birthDate: "2015-03-01" })).json(), { error: "already_registered", child });
+  const cousin = await add("Aarav Shah", phoneA, { birthDate: "2015-03-01", allowSameName: true });
   assert.equal(cousin.statusCode, 201);
   assert.deepEqual((await add("Aarav Shah", phoneA, { birthDate: "2015-03-01" })).json(), { error: "already_registered", child: cousin.json().child });
 
@@ -231,7 +233,7 @@ test("'not my child' hides the child, tells staff, and ends when the number is c
 
   await audit.flush();
   const actions = async (id) => (await client.query("SELECT DISTINCT action FROM audit_events WHERE subject_id = $1 ORDER BY action", [id])).rows.map(({ action }) => action);
-  assert.deepEqual(await actions(child.id), ["child_link", "child_phone", "child_refuse", "child_unlink"]);
+  assert.deepEqual(await actions(child.id), ["child_add", "child_link", "child_open", "child_phone", "child_refuse", "child_unlink"]);
   assert.deepEqual(await actions(sampleChild), ["child_old_links", "child_unlink"]);
 }));
 
@@ -266,8 +268,7 @@ test("the contact person is set by the Shivir's admin only, and shown to parents
   const parent = await newByPhone(phoneA);
   const path = `/shivirs/${shivir}/contact`;
   const contact = { name: "  Shivir   office ", phone: "+1 202 555 0170" };
-  assert.equal((await call("POST", path, staff, { contact })).statusCode, 404, "an organizer cannot");
-  await client.query("INSERT INTO memberships (shivir_id, account_id, role) VALUES ($1, $2, 'shivir_admin')", [shivir, organizerId]);
+  assert.equal((await call("POST", path, parent, { contact })).statusCode, 404, "a parent cannot");
   assert.equal((await call("POST", path, staff, { contact: { ...contact, phone: "12" } })).json().error, "invalid_phone");
   assert.equal((await call("POST", path, staff, { contact: { ...contact, name: "  " } })).json().error, "invalid_name");
   assert.equal((await call("POST", path, staff, { contact: { name: "Office" } })).statusCode, 400);
@@ -309,14 +310,6 @@ test("the migration keeps old data working, and can be undone", () => inSchema("
   const { rows: copies } = await client.query("SELECT child_id, copy FROM child_parent_phone_access WHERE phone = $1 ORDER BY copy", [phoneA]);
   assert.deepEqual(copies.map(({ copy }) => copy), [1, 2]);
   assert.deepEqual(copies.map(({ child_id }) => child_id).sort(), twins.toSorted());
-  const access = createChildAccess(pool);
-  const { children, toCheck } = await access.listRegistrations(organizerId, shivir, "", 0, null, true);
-  assert.ok(children.some(({ id, parentPhone }) => id === bare && parentPhone === null));
-  assert.equal(toCheck, children.length);
-  assert.equal((await access.updateChildName(organizerId, shivir, twins[1], "Second Name")).status, "saved");
-  assert.equal((await access.updateParentPhone(organizerId, shivir, bare, phone)).status, "saved");
-  assert.ok((await seen()).includes(bare));
-
   const { runner } = await import("node-pg-migrate");
   const { fileURLToPath } = await import("node:url");
   await runner({
@@ -325,6 +318,16 @@ test("the migration keeps old data working, and can be undone", () => inSchema("
   });
   assert.ok((await seen()).includes(claimed));
   await migrate(client, schema, 1);
+  assert.ok((await seen()).includes(late));
+
+  // The app of today needs the later migrations too.
+  await migrate(client, schema);
+  const access = createChildAccess(pool);
+  const { children, toCheck } = await access.listRegistrations(organizerId, shivir, "", 0, null, true);
+  assert.ok(children.some(({ id, parentPhone }) => id === bare && parentPhone === null));
+  assert.equal(toCheck, children.length);
+  assert.equal((await access.updateChild("staff", organizerId, shivir, twins[1], { displayName: "Second Name" })).status, "saved");
+  assert.equal((await access.updateParentPhone(organizerId, shivir, bare, phone)).status, "saved");
   assert.ok((await seen()).includes(bare));
   await client.query("RESET search_path");
 }));

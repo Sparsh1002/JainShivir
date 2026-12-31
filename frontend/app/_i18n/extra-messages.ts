@@ -25,7 +25,7 @@ const en = {
     organizer: "Registers children and records attendance and daily Tap.",
     quiz_admin: "Creates and publishes timed quizzes. Cannot see child records.",
     live_host: "Creates and runs live quizzes. Cannot see child records.",
-    shivir_admin: "Manages this Shivir’s details, staff, and library approvals.",
+    shivir_admin: "Manages everything in this Shivir: children, attendance, Tap, programme, notices, and library approvals.",
   },
   jaap: {
     heading: "Navkar jaap", intro: "Tap once for each Navkar.", count: "Count one Navkar", malas: "{count} malas today", one: "1 mala today", undo: "Undo", reset: "Start again",
@@ -68,7 +68,7 @@ export const extraMessages: Record<Locale, ExtraMessages> = {
       organizer: "बच्चों का पंजीकरण, उपस्थिति और दैनिक तप दर्ज करते हैं।",
       quiz_admin: "समय वाली प्रश्नोत्तरी बनाते और प्रकाशित करते हैं। बच्चों के रिकॉर्ड नहीं देख सकते।",
       live_host: "लाइव प्रश्नोत्तरी बनाते और चलाते हैं। बच्चों के रिकॉर्ड नहीं देख सकते।",
-      shivir_admin: "इस शिविर की जानकारी, कार्यकर्ता और पुस्तकालय की स्वीकृति सँभालते हैं।",
+      shivir_admin: "इस शिविर का सब कुछ सँभालते हैं: बच्चे, उपस्थिति, तप, कार्यक्रम, सूचनाएँ और पुस्तकालय की स्वीकृति।",
     },
     jaap: {
       heading: "नवकार जाप", intro: "हर नवकार पर एक बार दबाएँ।", count: "एक नवकार गिनें", malas: "आज {count} मालाएँ", one: "आज 1 माला", undo: "एक कम करें", reset: "फिर से शुरू करें",
@@ -106,7 +106,7 @@ export const extraMessages: Record<Locale, ExtraMessages> = {
       organizer: "Bachchon ka registration, attendance aur daily Tap record karte hain.",
       quiz_admin: "Timed quizzes banate aur publish karte hain. Bachchon ke records nahi dekh sakte.",
       live_host: "Live quizzes banate aur chalate hain. Bachchon ke records nahi dekh sakte.",
-      shivir_admin: "Is Shivir ki details, staff aur library approvals manage karte hain.",
+      shivir_admin: "Is Shivir ka sab kuch sambhalte hain: bachche, attendance, Tap, programme, notices aur library approvals.",
     },
     jaap: {
       heading: "Navkar jaap", intro: "Har Navkar par ek baar tap karein.", count: "Ek Navkar ginein", malas: "Aaj {count} mala", one: "Aaj 1 mala", undo: "Ek kam karein", reset: "Phir se shuru karein",

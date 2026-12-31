@@ -15,12 +15,17 @@ const en = {
     failed: "It could not be sent. Your text is still here, so try again.",
   },
   thanks: "Thank you!", thanksText: "Your message has reached us. It helps make the app better for everyone.", done: "Done",
+  // Words for dates, filters, and pages are the same as in the audit log: activity-messages.ts.
   list: {
-    heading: "Feedback", intro: "What people wrote from their profile, newest first. Only main admins can see this. Messages are deleted after a year.",
-    category: "Category", status: "Status", all: "All", none: "There are no messages here.", refresh: "Refresh", older: "Show older", loading: "Loading…",
-    statuses: { new: "New", seen: "Seen", done: "Done" }, see: "Mark as seen", finish: "Mark as done", reopen: "Open again",
-    phone: "Phone", web: "Web", light: "Light", dark: "Dark", version: "Version {version}", request: "Request number",
-    download: "Download for Excel", file: "Feedback", failed: "The messages could not be loaded.", unavailable: "That did not work. Please try again.",
+    heading: "Feedback", intro: "What people wrote from their profile, newest first. Only super admins can see this. Messages are deleted after a year.",
+    searchHint: "Words in the message, name, version, or request number",
+    category: "Category", screen: "Page", device: "Phone or web", language: "Language", look: "Look", appVersion: "App version", request: "Request number",
+    // For the copy of a person's details in their profile.
+    version: "Version {version}", statuses: { new: "New", seen: "Seen", done: "Done" },
+    anyCategory: "All categories", anyScreen: "All pages", anyDevice: "Phone and web", anyLanguage: "All languages",
+    screens: { start: "Sign-in", privacy: "Privacy", terms: "Terms", delete_account: "Delete account", feedback: "Feedback" },
+    phone: "Phone", web: "Web", light: "Light", dark: "Dark", more: "Read the whole message", less: "Show less",
+    none: "No one has sent feedback yet.", download: "Download for Excel", file: "Feedback", failed: "The messages could not be loaded.", unavailable: "That did not work. Please try again.",
   },
 };
 
@@ -45,10 +50,13 @@ export const feedbackMessages: Record<Locale, FeedbackMessages> = {
     thanks: "धन्यवाद!", thanksText: "आपका संदेश हम तक पहुँच गया है। इससे ऐप सबके लिए बेहतर बनता है।", done: "ठीक है",
     list: {
       heading: "सुझाव और समस्याएँ", intro: "लोगों ने अपनी प्रोफ़ाइल से जो लिखा, नया सबसे ऊपर। इसे केवल मुख्य एडमिन देख सकते हैं। संदेश एक साल बाद मिट जाते हैं।",
-      category: "विषय", status: "स्थिति", all: "सभी", none: "यहाँ कोई संदेश नहीं है।", refresh: "ताज़ा करें", older: "पुराना देखें", loading: "लोड हो रहा है…",
-      statuses: { new: "नया", seen: "देखा गया", done: "पूरा हुआ" }, see: "देखा हुआ मानें", finish: "पूरा हुआ मानें", reopen: "फिर से खोलें",
-      phone: "फ़ोन", web: "वेब", light: "हल्का", dark: "गहरा", version: "संस्करण {version}", request: "अनुरोध संख्या",
-      download: "Excel के लिए डाउनलोड करें", file: "सुझाव और समस्याएँ", failed: "संदेश लोड नहीं हो पाए।", unavailable: "यह नहीं हो पाया। फिर कोशिश करें।",
+      searchHint: "संदेश के शब्द, नाम, संस्करण या अनुरोध संख्या",
+      category: "विषय", screen: "पेज", device: "फ़ोन या वेब", language: "भाषा", look: "रूप", appVersion: "ऐप का संस्करण", request: "अनुरोध संख्या",
+      version: "संस्करण {version}", statuses: { new: "नया", seen: "देखा गया", done: "पूरा हुआ" },
+      anyCategory: "सभी विषय", anyScreen: "सभी पेज", anyDevice: "फ़ोन और वेब", anyLanguage: "सभी भाषाएँ",
+      screens: { start: "लॉगिन", privacy: "गोपनीयता", terms: "शर्तें", delete_account: "खाता हटाना", feedback: "सुझाव और समस्याएँ" },
+      phone: "फ़ोन", web: "वेब", light: "हल्का", dark: "गहरा", more: "पूरा संदेश पढ़ें", less: "कम दिखाएँ",
+      none: "अभी किसी ने सुझाव या समस्या नहीं भेजी है।", download: "Excel के लिए डाउनलोड करें", file: "सुझाव और समस्याएँ", failed: "संदेश लोड नहीं हो पाए।", unavailable: "यह नहीं हो पाया। फिर कोशिश करें।",
     },
   },
   hinglish: {
@@ -67,11 +75,14 @@ export const feedbackMessages: Record<Locale, FeedbackMessages> = {
     },
     thanks: "Dhanyavaad!", thanksText: "Aapka message hum tak pahunch gaya hai. Isse app sabke liye behtar banta hai.", done: "Theek hai",
     list: {
-      heading: "Feedback", intro: "Logon ne apni profile se jo likha, naya sabse upar. Ise sirf main admin dekh sakte hain. Messages ek saal baad delete ho jaate hain.",
-      category: "Vishay", status: "Status", all: "Sabhi", none: "Yahan koi message nahi hai.", refresh: "Refresh karein", older: "Purana dekhein", loading: "Load ho raha hai…",
-      statuses: { new: "Naya", seen: "Dekha gaya", done: "Poora hua" }, see: "Dekha hua maanein", finish: "Poora hua maanein", reopen: "Phir se kholein",
-      phone: "Phone", web: "Web", light: "Light", dark: "Dark", version: "Version {version}", request: "Request number",
-      download: "Excel ke liye download karein", file: "Feedback", failed: "Messages load nahi ho paaye.", unavailable: "Yeh nahi ho paaya. Phir koshish karein.",
+      heading: "Feedback", intro: "Logon ne apni profile se jo likha, naya sabse upar. Ise sirf super admin dekh sakte hain. Messages ek saal baad delete ho jaate hain.",
+      searchHint: "Message ke shabd, naam, version ya request number",
+      category: "Vishay", screen: "Page", device: "Phone ya web", language: "Bhasha", look: "Look", appVersion: "App version", request: "Request number",
+      version: "Version {version}", statuses: { new: "Naya", seen: "Dekha gaya", done: "Poora hua" },
+      anyCategory: "Sabhi vishay", anyScreen: "Sabhi pages", anyDevice: "Phone aur web", anyLanguage: "Sabhi bhashayein",
+      screens: { start: "Sign-in", privacy: "Privacy", terms: "Terms", delete_account: "Account delete", feedback: "Feedback" },
+      phone: "Phone", web: "Web", light: "Light", dark: "Dark", more: "Poora message padhein", less: "Kam dikhayein",
+      none: "Abhi kisi ne feedback nahi bheja hai.", download: "Excel ke liye download karein", file: "Feedback", failed: "Messages load nahi ho paaye.", unavailable: "Yeh nahi ho paaya. Phir koshish karein.",
     },
   },
 };

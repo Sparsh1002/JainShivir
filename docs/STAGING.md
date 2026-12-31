@@ -1,6 +1,6 @@
 # Jinalya staging
 
-Run the pilot build on one Linux host with Docker Engine and Compose v2 or newer. The public entry point is Caddy on 80/443. It serves the static frontend and forwards `/api/*` to Fastify on the same HTTPS origin. PostgreSQL and Fastify have no published ports. The API uses a non-superuser database owner, and Compose waits for migrations to complete before starting the API.
+Run the pilot build on one Linux host with Docker Engine and Compose v2 or newer. The public entry point is Caddy on 80/443. It serves the static frontend and forwards `/api/*` to Fastify on the same HTTPS origin (Docker DNS for `api` is re-resolved so `--scale api=N` works without restarting Caddy). PostgreSQL, Redis, and Fastify have no published ports. Redis holds shared rate limits and short caches only (`maxmemory-policy noeviction` so limit keys are never silently dropped); sessions, OTP, and quiz scores stay in PostgreSQL. The API uses a non-superuser database owner, and Compose waits for migrations to complete before starting the API. To run two API processes: `docker compose --env-file .env.staging -f compose.staging.yaml up -d --scale api=2 --wait` after setting a shared `COMPANION_HISTORY_SECRET` and sizing `PG_POOL_MAX` so replicas × pool + live LISTEN clients stay under Postgres `max_connections`.
 
 ## Prepare the host
 

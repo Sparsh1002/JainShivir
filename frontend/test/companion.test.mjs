@@ -16,6 +16,7 @@ import { learningMessages } from "../app/_i18n/learning-messages.ts";
 import { noticeMessages } from "../app/_i18n/notice-messages.ts";
 import { quizMessages } from "../app/_i18n/quiz-messages.ts";
 import { standingMessages } from "../app/_i18n/standing-messages.ts";
+import { roleMessages } from "../app/_i18n/role-messages.ts";
 import { teamMessages } from "../app/_i18n/team-messages.ts";
 
 test("replies become plain blocks, and half-arrived source markers stay hidden", () => {
@@ -53,7 +54,7 @@ function shape(value, path = "", found = {}) {
 }
 
 test("new texts have the same keys and placeholders in every language", () => {
-  for (const messages of [companionMessages, extraMessages, experienceMessages, helpMessages, quizMessages, teamMessages,
+  for (const messages of [companionMessages, extraMessages, experienceMessages, helpMessages, quizMessages, roleMessages, teamMessages,
     accountMessages, activityMessages, learningMessages, noticeMessages, standingMessages, shellMessages, avatarMessages]) {
     for (const locale of ["hi", "hinglish"]) assert.deepEqual(shape(messages[locale]), shape(messages.en), locale);
   }

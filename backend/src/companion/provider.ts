@@ -6,14 +6,18 @@ export type AiProvider = {
 };
 
 function wholeNumber(env: NodeJS.ProcessEnv, name: string, fallback: number, max: number) {
-  const value = Number(env[name] ?? fallback);
+  const raw = env[name]?.trim();
+  const value = Number(raw ? raw : fallback);
   if (!Number.isInteger(value) || value < 1 || value > max) throw new Error(`${name} must be a whole number from 1 to ${max}.`);
   return value;
 }
 
 // Any service with an OpenAI-style chat endpoint works, including Gemini, Groq, and a local Ollama.
 export function readAiConfig(env: NodeJS.ProcessEnv): AiConfig | undefined {
-  const { AI_BASE_URL: baseUrl, AI_API_KEY: apiKey, AI_MODEL: model } = env;
+  // Compose may pass empty strings for unset optional vars — treat them as absent.
+  const baseUrl = env.AI_BASE_URL?.trim() || undefined;
+  const apiKey = env.AI_API_KEY?.trim() || undefined;
+  const model = env.AI_MODEL?.trim() || undefined;
   if (!baseUrl && !apiKey && !model) return undefined;
   if (!baseUrl || !apiKey || !model) throw new Error("Set AI_BASE_URL, AI_API_KEY, and AI_MODEL together.");
   const url = URL.parse(baseUrl);

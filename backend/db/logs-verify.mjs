@@ -161,8 +161,13 @@ test("one request can be followed from the screen to the server, and nothing pri
   const refused = await rows("SELECT route, status, account_id AS id, network FROM technical_records WHERE kind = 'refused' ORDER BY technical_records.id");
   assert.deepEqual(refused.slice(0, 2), [{ route: "GET /shivirs/:shivirId/children", status: 404, id: parent, network: "127.0.0.0/24" }, { route: "No such address", status: 404, id: null, network: "127.0.0.0/24" }]);
   assert.equal((await rows("SELECT 1 FROM technical_records WHERE kind = 'sign_in_failed'")).length, 1);
-  assert.deepEqual((await rows("SELECT action FROM audit_events WHERE account_id = $1 AND request_id IS NOT NULL ORDER BY id", [organizer])).map(({ action }) => action),
-    ["sign_in", "child_add", "notice_add", "children_list", "child_open"], "a second search is not a new look");
+  assert.deepEqual((await rows("SELECT action, outcome FROM audit_events WHERE account_id = $1 AND request_id IS NOT NULL ORDER BY id", [organizer])).map(({ action, outcome }) => `${action} ${outcome}`),
+    ["sign_in success", "child_add success", "notice_add success", "children_list success", "child_open success", "notice_add failed", "children_list failed"],
+    "a second search is not a new look, and the same failure is written once a minute");
+  // Without a session, a code request and a wrong code are written with nothing that says who it was.
+  assert.deepEqual(await rows("SELECT action, outcome, account_id, subject_id FROM audit_events WHERE action IN ('code_request', 'sign_in_failed') ORDER BY id"),
+    [["code_request", "success"], ["code_request", "success"], ["code_request", "success"], ["sign_in_failed", "denied"]]
+      .map(([action, outcome]) => ({ action, outcome, account_id: null, subject_id: null })));
 
   // Whole rows of every table of records, so no column can be forgotten.
   const everything = JSON.stringify(await Promise.all(["audit_events", "technical_records", "usage_events", "usage_daily", "usage_batches"].map((table) => rows(`SELECT * FROM ${table}`))));
@@ -194,7 +199,7 @@ test("audit entries cannot be changed, and old records leave by themselves", () 
   for (const [age, name] of [[731, "old"], [729, "kept"]]) await pool.query("INSERT INTO usage_daily (day, event, props, count) VALUES ($1::timestamptz::date, $2, '{}', 1)", [days(age), name]);
   await pool.query("INSERT INTO usage_batches (id, at) VALUES (gen_random_uuid(), $1)", [days(9)]);
   await Promise.all([audit.removeOld(), logs.removeOld()]);
-  assert.deepEqual((await rows("SELECT action FROM audit_events ORDER BY id")).map(({ action }) => action), ["sign_in", "kept"]);
+  assert.deepEqual((await rows("SELECT action FROM audit_events ORDER BY id")).map(({ action }) => action), ["code_request", "sign_in", "kept"]);
   for (const [table, column] of [["usage_events", "event"], ["technical_records", "route"], ["usage_daily", "event"]]) assert.deepEqual((await rows(`SELECT ${column} AS name FROM ${table}`)).map(({ name }) => name), ["kept"], table);
   assert.equal((await rows("SELECT 1 FROM usage_batches")).length, 0);
 

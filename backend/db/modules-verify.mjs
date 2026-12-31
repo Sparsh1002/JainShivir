@@ -13,7 +13,7 @@ import { createQuizzes } from "../dist/modules/quizzes.js";
 import { createReminders } from "../dist/modules/reminders.js";
 import { createShivirAdmin } from "../dist/modules/shivirs.js";
 import { createCompanion } from "../dist/companion/service.js";
-import { auditActions, createAudit } from "../dist/audit/service.js";
+import { areaOf, auditActions, createAudit } from "../dist/audit/service.js";
 import { fileType, youtubeId } from "../dist/modules/library.js";
 import { createNotices } from "../dist/modules/notices.js";
 import { createStandings, csvCell, rankStandings } from "../dist/modules/standings.js";
@@ -29,7 +29,7 @@ const otherShivirId = "10000000-0000-4000-8000-000000000002";
 const organizer = "20000000-0000-4000-8000-000000000001";
 const parent = "20000000-0000-4000-8000-000000000002";
 const childId = "30000000-0000-4000-8000-000000000001";
-const [superAdmin, shivirAdminId, quizAdmin, liveHost, outsider, playerTwo, playerThree] = Array.from({ length: 7 }, () => randomUUID());
+const [superAdmin, shivirAdminId, quizAdmin, liveHost, outsider, playerTwo, playerThree, central] = Array.from({ length: 8 }, () => randomUUID());
 
 // Real sign-in is covered by the auth checks. Here the cookie names the account directly.
 const auth = { mode: "local", getSession: async (token) => token ? { id: token, displayName: "Test" } : null };
@@ -62,11 +62,14 @@ async function withModules(run) {
       await seed(client, schema);
       await client.query("SELECT set_config('search_path', $1, false)", [schema]);
       await client.query("INSERT INTO accounts (id, display_name) SELECT id, 'Person ' || n FROM unnest($1::uuid[]) WITH ORDINALITY AS t(id, n)",
-        [[superAdmin, shivirAdminId, quizAdmin, liveHost, outsider, playerTwo, playerThree]]);
+        [[superAdmin, shivirAdminId, quizAdmin, liveHost, outsider, playerTwo, playerThree, central]]);
       await client.query("INSERT INTO platform_super_admins (account_id) VALUES ($1)", [superAdmin]);
+      await client.query("INSERT INTO platform_central_admins (account_id) VALUES ($1)", [central]);
       await client.query(`INSERT INTO memberships (shivir_id, account_id, role) VALUES
-        ($1, $2, 'shivir_admin'), ($1, $3, 'quiz_admin'), ($1, $4, 'live_host'), ($1, $5, 'parent'), ($1, $6, 'parent')`,
-      [shivirId, shivirAdminId, quizAdmin, liveHost, playerTwo, playerThree]);
+        ($1, $2, 'shivir_admin'), ($1, $3, 'parent'), ($1, $4, 'parent')`,
+      [shivirId, shivirAdminId, playerTwo, playerThree]);
+      // Quiz power belongs to the whole app. A quiz admin makes and hosts both kinds.
+      await client.query("INSERT INTO platform_quiz_admins (account_id) VALUES ($1), ($2)", [quizAdmin, liveHost]);
 
       const call = async (who, method, url, payload, { status, headers = {}, target = app } = {}) => {
         const response = await target.inject({ method, url, payload, headers: { origin, cookie: `shivir_session=${who}`, ...headers } });
@@ -106,36 +109,36 @@ const publish = async (call, staff, id, guests = []) => {
 
 // Every staff route against every kind of account. A route that is not yours answers exactly like one that does not exist.
 test("roles: each staff route opens only for the roles that own it", () => withModules(async ({ call }) => {
-  const people = { superAdmin, shivirAdmin: shivirAdminId, organizer, quizAdmin, liveHost, parent, outsider };
+  const people = { superAdmin, central, shivirAdmin: shivirAdminId, organizer, quizAdmin, liveHost, parent, outsider };
+  // Central managers open everything here except the activity log.
+  const top = ["superAdmin", "central"];
+  const camps = [...top, "shivirAdmin", "organizer"];
+  const quizStaff = [...top, "quizAdmin", "liveHost"];
   const { data: quiz } = await call(quizAdmin, "POST", "/quiz-admin", draft(), { status: 201 });
   const { data: live } = await call(liveHost, "POST", "/quiz-admin", liveDraft(), { status: 201 });
   const role = (name) => ({ email: "nobody@example.test", role: name, action: "revoke" });
   const camp = `/shivirs/${shivirId}`;
   const routes = [
-    ["GET", `${camp}/children`, undefined, ["organizer"]],
-    ["GET", `${camp}/children/${childId}`, undefined, ["organizer", "parent"]],
-    ["GET", `${camp}/attendance/2026-12-09`, undefined, ["organizer"]],
-    ["GET", `/admin/shivirs/${shivirId}/team`, undefined, ["superAdmin", "shivirAdmin"]],
-    ["GET", `/admin/shivirs/${otherShivirId}/team`, undefined, ["superAdmin"]],
-    ["POST", `/admin/shivirs/${shivirId}/staff-roles`, role("organizer"), ["superAdmin", "shivirAdmin"], "account_not_found"],
-    ["POST", `/admin/shivirs/${shivirId}/staff-roles`, role("quiz_admin"), ["superAdmin", "shivirAdmin"], "account_not_found"],
-    ["POST", `/admin/shivirs/${shivirId}/staff-roles`, role("live_host"), ["superAdmin", "shivirAdmin"], "account_not_found"],
-    ["POST", `/admin/shivirs/${otherShivirId}/staff-roles`, role("quiz_admin"), ["superAdmin"], "account_not_found"],
-    ["POST", `/admin/shivirs/${shivirId}/staff-roles`, role("shivir_admin"), ["superAdmin"], "account_not_found"],
-    ["PATCH", `/admin/shivir-details/${shivirId}`, { name: "Camp", place: null, startsOn: null, endsOn: null }, ["superAdmin", "shivirAdmin"]],
-    ["GET", `/quiz-admin/${quiz.id}`, undefined, ["quizAdmin", "superAdmin"]],
-    ["GET", `/quiz-admin/${quiz.id}/results`, undefined, ["quizAdmin", "superAdmin"]],
-    ["GET", `/quiz-admin/${quiz.id}/export`, undefined, ["quizAdmin", "superAdmin"]],
-    ["GET", `/quiz-admin/${live.id}/export`, undefined, ["liveHost", "superAdmin"]],
-    ["GET", "/admin/activity", undefined, ["superAdmin", "shivirAdmin"]],
-    ["GET", `/admin/activity?shivirId=${otherShivirId}`, undefined, ["superAdmin"]],
-    ["POST", "/notices", notice(), ["superAdmin", "shivirAdmin", "organizer"]],
-    ["POST", "/notices", notice({ shivirId: null }), ["superAdmin"]],
-    ["POST", "/notices", notice({ shivirId: otherShivirId }), ["superAdmin"]],
-    ["POST", "/library/youtube", { ...book, link: "https://youtu.be/abcdefghijk" }, ["shivirAdmin", "organizer"]],
-    ["GET", `/quiz-admin/${live.id}`, undefined, ["liveHost", "superAdmin"]],
-    ["GET", `/quiz-admin/${live.id}/results`, undefined, ["liveHost", "superAdmin"]],
-    ["POST", "/quiz-admin/suggest", { locale: "en", topic: "", count: 1 }, ["quizAdmin", "liveHost"]],
+    ["GET", `${camp}/children`, undefined, camps],
+    ["GET", `${camp}/children/${childId}`, undefined, [...camps, "parent"]],
+    ["GET", `${camp}/attendance/2026-12-09`, undefined, camps],
+    ["GET", `/admin/shivirs/${shivirId}/team`, undefined, camps],
+    ["GET", `/admin/shivirs/${otherShivirId}/team`, undefined, top],
+    ["POST", `/admin/shivirs/${shivirId}/staff-roles`, role("shivir_admin"), top, "account_not_found"],
+    ["POST", `/admin/shivirs/${otherShivirId}/staff-roles`, role("shivir_admin"), top, "account_not_found"],
+    ["PATCH", `/admin/shivir-details/${shivirId}`, { name: "Camp", place: null, startsOn: null, endsOn: null }, camps],
+    ["GET", `/quiz-admin/${quiz.id}`, undefined, quizStaff],
+    ["GET", `/quiz-admin/${quiz.id}/results`, undefined, quizStaff],
+    ["GET", `/quiz-admin/${quiz.id}/export`, undefined, quizStaff],
+    ["GET", `/quiz-admin/${live.id}/export`, undefined, quizStaff],
+    ["GET", "/admin/activity", undefined, ["superAdmin"]],
+    ["POST", "/notices", notice(), camps],
+    ["POST", "/notices", notice({ shivirId: null }), top],
+    ["POST", "/notices", notice({ shivirId: otherShivirId }), top],
+    ["POST", "/library/youtube", { ...book, link: "https://youtu.be/abcdefghijk" }, camps],
+    ["GET", `/quiz-admin/${live.id}`, undefined, quizStaff],
+    ["GET", `/quiz-admin/${live.id}/results`, undefined, quizStaff],
+    ["POST", "/quiz-admin/suggest", { locale: "en", topic: "", count: 1 }, quizStaff],
     ["POST", "/live", { quizId: live.id }, []],
   ];
   for (const [method, url, payload, allowed, reached] of routes) {
@@ -150,7 +153,7 @@ test("roles: each staff route opens only for the roles that own it", () => withM
   assert.deepEqual((await call(parent, "GET", "/admin/shivirs")).data, { shivirs: [] });
 }));
 
-test("activity log: every change has a name, only its own Shivir is shown, and typed text is never kept", () => withModules(async ({ app, call, client }) => {
+test("activity log: every change has a name and an area, refused attempts are kept, and typed text never is", () => withModules(async ({ app, call, client }) => {
   await app.ready();
   const routes = [];
   const parents = [];
@@ -166,22 +169,76 @@ test("activity log: every change has a name, only its own Shivir is shown, and t
   const normal = (route) => route.replace(/:\w+/g, ":");
   const known = new Set(Object.keys(auditActions).map(normal));
   assert.deepEqual(routes.filter((route) => !known.has(normal(route))), [], "a route that changes something needs a name in auditActions");
+  assert.deepEqual(Object.values(auditActions).filter((action) => action && action !== "activity_open" && areaOf(action) === "other"), [], "every action belongs to a part of the app");
 
+  const log = async (query = "") => (await call(superAdmin, "GET", `/admin/activity${query}`, undefined, { status: 200 })).data;
+  const shown = (events) => events.map(({ action, outcome, target }) => [action, outcome, target]);
   const { data: { id } } = await call(quizAdmin, "POST", "/quiz-admin", draft({ title: "Secret title" }), { status: 201 });
   await call(quizAdmin, "GET", `/quiz-admin/${id}/export`, undefined, { status: 200 });
   await call(outsider, "GET", `/quiz-admin/${id}/export`, undefined, { status: 404 });
+  await call(outsider, "GET", `/quiz-admin/${id}/export`, undefined, { status: 404 });
   await call(superAdmin, "POST", "/notices", notice({ shivirId: null }), { status: 201 });
-  const { data: own } = await call(shivirAdminId, "GET", "/admin/activity", undefined, { status: 200 });
-  assert.deepEqual(own.events, [], "a quiz belongs to no Shivir, so it is not in a Shivir's log");
-  const { data: all } = await call(superAdmin, "GET", "/admin/activity", undefined, { status: 200 });
-  assert.deepEqual(all.events.map(({ action, subject }) => [action, subject]), [["notice_add", null], ["quiz_export", "Secret title"], ["quiz_add", null]]);
-  assert.equal(all.next, null);
+  await call(shivirAdminId, "GET", "/admin/activity", undefined, { status: 404 });
+  const all = await log();
+  assert.deepEqual(shown(all.events), [
+    ["activity_open", "denied", null], ["notice_add", "success", "Pravachan at 8"], ["quiz_export", "denied", "Secret title"],
+    ["quiz_export", "success", "Secret title"], ["quiz_add", "success", "Secret title"],
+  ], "a repeated refused attempt is written once, and a new item is named");
+  assert.deepEqual([all.total, all.page, all.pageSize], [5, 1, 25]);
+  assert.ok(all.options.actions.some(({ code, area }) => code === "quiz_add" && area === "quizzes"));
+
+  // Who was given which role. The address or number typed to find the person is never saved.
+  await client.query("INSERT INTO auth_email_identities (email, account_id, verified_at) VALUES ('friend@example.test', $1, now())", [outsider]);
+  await client.query("INSERT INTO auth_phone_identities (phone, account_id) VALUES ('+919812345678', $1)", [playerTwo]);
+  await call(superAdmin, "POST", "/admin/platform-roles", { email: "Friend@Example.test", role: "library_admin", action: "grant" }, { status: 200 });
+  await call(superAdmin, "POST", "/admin/platform-roles", { phone: "+919812345678", role: "library_admin", action: "grant" }, { status: 200 });
+  await call(superAdmin, "POST", `/admin/shivirs/${shivirId}/staff-roles`, { accountId: playerThree, role: "shivir_admin", action: "grant" }, { status: 200 });
+  const roleRows = (await log("?action=staff_change")).events;
+  assert.deepEqual(roleRows.map(({ detail, target, area }) => [detail, target, area]),
+    [["grant:shivir_admin", "Person 7", "people"], ["grant:library_admin", "Person 6", "people"], ["grant:library_admin", "Person 5", "people"]]);
+  assert.equal(roleRows[0].shivirName !== null && roleRows[1].shivirName === null, true);
+
   const { data: posted } = await call(organizer, "POST", "/notices", notice(), { status: 201 });
   await call(organizer, "POST", `/notices/${posted.id}/remove`, undefined, { status: 204 });
-  const { data: after } = await call(shivirAdminId, "GET", "/admin/activity", undefined, { status: 200 });
-  assert.deepEqual(after.events.slice(0, 2).map(({ action }) => action), ["notice_remove", "notice_add"], "a deleted notice keeps its Shivir");
+  const [removed] = (await log("?pageSize=10")).events.filter(({ action }) => action === "notice_remove");
+  assert.ok(removed.shivirName, "a deleted notice keeps its Shivir");
+
+  await call(shivirAdminId, "GET", `/shivirs/${shivirId}/children/${childId}`, undefined, { status: 200 });
+  const { rows: [{ display_name: childName }] } = await client.query("SELECT display_name FROM children WHERE id = $1", [childId]);
+  assert.equal((await log(`?action=child_open&q=${encodeURIComponent(childName)}`)).events[0].target, childName, "a child is found by name");
+
+  // Saving the same reminder again is not news. Turning it on and off is.
+  const device = { endpoint: "https://fcm.googleapis.com/fcm/send/audit", p256dh: "key", auth: "secret", locale: "en" };
+  for (let times = 0; times < 2; times++) await call(parent, "POST", "/reminders/subscribe", device, { status: 204 });
+  for (let times = 0; times < 2; times++) await call(parent, "POST", "/reminders/unsubscribe", { endpoint: device.endpoint }, { status: 204 });
+  assert.deepEqual((await log("?area=account")).events.map(({ action }) => action), ["reminder_unsubscribe", "reminder_subscribe"]);
+
+  // Search, filters, and pages.
+  const found = async (query) => (await log(query)).total;
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+  assert.equal(await found("?q=secret%20tit"), 3);
+  assert.equal(await found("?q=friend%40example"), 2, "what that person did, and what was done to them");
+  assert.equal(await found("?q=98123%2045678"), 1);
+  assert.equal(await found("?q=%25"), 0, "a percent sign is only a percent sign");
+  assert.ok(await found("?q=person%205&outcome=denied") >= 1);
+  assert.equal(await found("?area=quizzes&outcome=denied"), 1);
+  assert.equal(await found("?area=quizzes&action=notice_add"), 0);
+  assert.equal(await found("?to=2020-01-01"), 0);
+  assert.equal(await found(`?from=${today}&to=${today}`), await found(""));
+  for (const bad of ["?pageSize=11", "?page=0", "?action=nothing", "?from=2026-02-30", "?from=2026-03-02&to=2026-03-01"]) {
+    await call(superAdmin, "GET", `/admin/activity${bad}`, undefined, { status: 400 });
+  }
+  await client.query("INSERT INTO audit_events (action) SELECT 'sign_out' FROM generate_series(1, 25)");
+  const first = await log("?pageSize=10");
+  await client.query("INSERT INTO audit_events (action) VALUES ('sign_up')");
+  const second = await log(`?pageSize=10&page=2&until=${first.until}`);
+  assert.equal(second.total, first.total, "new entries do not move the pages");
+  assert.ok(BigInt(second.events[0].id) < BigInt(first.events.at(-1).id));
+  const last = await log(`?pageSize=10&page=999&until=${first.until}`);
+  assert.equal(last.page, Math.ceil(first.total / 10));
+
   const { rows } = await client.query("SELECT * FROM audit_events");
-  assert.doesNotMatch(JSON.stringify(rows), /Secret|Pravachan/);
+  assert.doesNotMatch(JSON.stringify(rows), /Secret|Pravachan|@|9812345678|fcm\.googleapis/i);
 }));
 
 test("notices: scope, schedule, and removal", () => withModules(async ({ call }) => {
@@ -286,43 +343,54 @@ test("quiz options and standings: own question order, score on finish, pass mark
 }));
 
 test("team list: names and hidden addresses, removal by id only for that team, and every change is recorded", () => withModules(async ({ call, client }) => {
-  await client.query("INSERT INTO auth_email_identities (account_id, email, verified_at) VALUES ($1, 'quizmaster@example.test', now())", [quizAdmin]);
+  await client.query("INSERT INTO auth_email_identities (account_id, email, verified_at) VALUES ($1, 'helper@example.test', now())", [playerThree]);
+  // The super admin also belongs to this team, to try a change to their own role.
+  await client.query("INSERT INTO memberships (shivir_id, account_id, role) VALUES ($1, $2, 'shivir_admin'), ($1, $3, 'shivir_admin')", [shivirId, playerThree, superAdmin]);
   const url = `/admin/shivirs/${shivirId}`;
   const change = (who, payload, status) => call(who, "POST", `${url}/staff-roles`, payload, { status });
+  const platform = (who, payload, status) => call(who, "POST", "/admin/platform-roles", payload, { status });
   const { data: team } = await call(superAdmin, "GET", `${url}/team`, undefined, { status: 200 });
-  const person = team.people.find(({ id }) => id === quizAdmin);
-  assert.deepEqual([person.email, person.roles, person.removable], ["qu***@example.test", ["quiz_admin"], ["quiz_admin"]]);
-  assert.ok(!team.people.some(({ id }) => id === parent), "parents are not listed as staff");
+  const person = team.people.find(({ id }) => id === playerThree);
+  assert.deepEqual([person.email, person.roles, person.removable], ["he***@example.test", ["shivir_admin"], ["shivir_admin"]]);
+  assert.ok(!team.people.some(({ id }) => [parent, quizAdmin, liveHost].includes(id)), "parents and quiz admins are not listed as staff");
   const { data: seen } = await call(shivirAdminId, "GET", `${url}/team`, undefined, { status: 200 });
-  assert.deepEqual(seen.people.find(({ id }) => id === quizAdmin).removable, ["quiz_admin"]);
-  assert.deepEqual(seen.people.find(({ self }) => self).removable, []);
+  assert.ok(seen.people.every(({ removable }) => !removable.length), "a Shivir manager sees the team and removes nobody");
 
-  await change(superAdmin, { accountId: outsider, role: "quiz_admin", action: "revoke" }, 404);
-  await change(superAdmin, { accountId: outsider, role: "quiz_admin", action: "grant" }, 404);
-  await change(superAdmin, { role: "quiz_admin", action: "revoke" }, 400);
-  await change(superAdmin, { accountId: quizAdmin, email: "quizmaster@example.test", role: "quiz_admin", action: "revoke" }, 400);
+  await change(superAdmin, { accountId: outsider, role: "shivir_admin", action: "revoke" }, 404);
+  await change(superAdmin, { role: "shivir_admin", action: "revoke" }, 400);
+  await change(superAdmin, { accountId: playerThree, email: "helper@example.test", role: "shivir_admin", action: "revoke" }, 400);
 
-  // A Shivir admin manages the workers, but not the admins, another Shivir, or their own roles.
-  await client.query(`INSERT INTO memberships (shivir_id, account_id, role) VALUES
-    ($1, $2, 'organizer'), ($1, $3, 'shivir_admin'), ($1, $3, 'organizer'), ($1, $4, 'organizer'), ($5, $6, 'live_host')`,
-  [shivirId, shivirAdminId, playerThree, superAdmin, otherShivirId, liveHost]);
-  const { data: peers } = await call(shivirAdminId, "GET", `${url}/team`);
-  assert.deepEqual(peers.people.find(({ id }) => id === playerThree).removable, ["organizer"], "another admin stays an admin");
+  // A Shivir manager changes nobody, here or in another Shivir, and gives no role.
+  await change(shivirAdminId, { accountId: outsider, role: "shivir_admin", action: "grant" }, 404);
   await change(shivirAdminId, { accountId: playerThree, role: "shivir_admin", action: "revoke" }, 404);
-  await change(shivirAdminId, { email: "quizmaster@example.test", role: "shivir_admin", action: "grant" }, 404);
-  await call(shivirAdminId, "POST", `/admin/shivirs/${otherShivirId}/staff-roles`, { accountId: liveHost, role: "live_host", action: "revoke" }, { status: 404 });
-  for (const who of [shivirAdminId, superAdmin]) {
-    assert.deepEqual((await change(who, { accountId: who, role: "organizer", action: "revoke" }, 403)).data, { error: "self_change" });
+  await call(shivirAdminId, "POST", `/admin/shivirs/${otherShivirId}/staff-roles`, { accountId: liveHost, role: "shivir_admin", action: "revoke" }, { status: 404 });
+  await platform(shivirAdminId, { accountId: outsider, role: "quiz_admin", action: "grant" }, 403);
+  for (const [who, action] of [[central, "grant"], [superAdmin, "revoke"]]) {
+    assert.deepEqual((await change(who, { accountId: who, role: "shivir_admin", action }, 403)).data, { error: "self_change" });
   }
-  await change(shivirAdminId, { accountId: quizAdmin, role: "quiz_admin", action: "revoke" }, 200);
-  await call(quizAdmin, "POST", "/quiz-admin", draft(), { status: 404 });
-  await change(shivirAdminId, { email: "quizmaster@example.test", role: "live_host", action: "grant" }, 200);
-  await call(quizAdmin, "POST", "/quiz-admin", liveDraft(), { status: 201 });
+  assert.deepEqual((await change(central, { accountId: superAdmin, role: "shivir_admin", action: "revoke" }, 403)).data, { error: "forbidden" });
+  await change(central, { accountId: playerThree, role: "shivir_admin", action: "revoke" }, 200);
+  await call(playerThree, "GET", `${url}/team`, undefined, { status: 404 });
+  await change(central, { email: "helper@example.test", role: "shivir_admin", action: "grant" }, 200);
+  await call(playerThree, "GET", `${url}/team`, undefined, { status: 200 });
   const { data: { changes } } = await call(superAdmin, "GET", `${url}/team`);
   assert.deepEqual(changes.map(({ role, action, person: name, by }) => [role, action, name, by]),
-    [["live_host", "grant", "Person 3", "Person 2"], ["quiz_admin", "revoke", "Person 3", "Person 2"]]);
-  const { data: log } = await call(shivirAdminId, "GET", "/admin/activity", undefined, { status: 200 });
-  assert.equal(log.events.filter(({ action, name }) => action === "staff_change" && name === "Person 2").length, 2);
+    [["shivir_admin", "grant", "Person 7", "Person 8"], ["shivir_admin", "revoke", "Person 7", "Person 8"]]);
+
+  await platform(superAdmin, { accountId: quizAdmin, role: "quiz_admin", action: "revoke" }, 200);
+  await call(quizAdmin, "POST", "/quiz-admin", draft(), { status: 404 });
+  await platform(superAdmin, { accountId: quizAdmin, role: "quiz_admin", action: "grant" }, 200);
+  await call(quizAdmin, "POST", "/quiz-admin", liveDraft(), { status: 201 });
+  assert.deepEqual((await client.query("SELECT role, action FROM platform_role_changes ORDER BY id")).rows,
+    [{ role: "quiz_admin", action: "revoke" }, { role: "quiz_admin", action: "grant" }]);
+  const { data: log } = await call(superAdmin, "GET", "/admin/activity?action=staff_change", undefined, { status: 200 });
+  const by = (who) => log.events.filter(({ name }) => name === who).map(({ outcome, detail, target }) => [outcome, detail, target]).reverse();
+  assert.deepEqual(by("Person 2"), [
+    ["denied", "grant:shivir_admin", "Person 5"], ["denied", "revoke:shivir_admin", "Person 7"],
+    ["denied", "revoke:shivir_admin", "Person 4"], ["denied", "grant:quiz_admin", "Person 5"],
+  ], "refused changes are kept");
+  assert.deepEqual(by("Person 8").filter(([outcome]) => outcome === "success"),
+    [["success", "revoke:shivir_admin", "Person 7"], ["success", "grant:shivir_admin", "Person 7"]], "a person found by email is named");
 }));
 
 test("languages, registration, and fair play", () => withModules(async ({ call, client }) => {
@@ -380,18 +448,17 @@ test("languages, registration, and fair play", () => withModules(async ({ call, 
   room = (await call(liveHost, "POST", "/live", { quizId: live.id }, { status: 201 })).data;
 
   // Another host of this Shivir takes over only when they say so.
-  await client.query("INSERT INTO memberships (shivir_id, account_id, role) VALUES ($1, $2, 'live_host')", [shivirId, organizer]);
+  await client.query("INSERT INTO platform_quiz_admins (account_id) VALUES ($1)", [organizer]);
   await call(organizer, "POST", "/live", { quizId: live.id }, { status: 409 });
   assert.equal((await call(organizer, "POST", "/live", { quizId: live.id, takeOver: true }, { status: 201 })).data.id, room.id);
   await call(liveHost, "GET", `/live/${room.id}`, undefined, { status: 404 });
-  await call(quizAdmin, "POST", "/live", { quizId: live.id, takeOver: true }, { status: 404 });
+  await call(shivirAdminId, "POST", "/live", { quizId: live.id, takeOver: true }, { status: 404 });
   await call(liveHost, "POST", "/live", { quizId: live.id, takeOver: true }, { status: 201 });
 
   // A host who loses the role also loses the room and the names in it.
-  const hostRole = [shivirId, liveHost];
-  await client.query("DELETE FROM memberships WHERE shivir_id = $1 AND account_id = $2 AND role = 'live_host'", hostRole);
+  await client.query("DELETE FROM platform_quiz_admins WHERE account_id = $1", [liveHost]);
   for (const path of ["", "/events", "/recap"]) await call(liveHost, "GET", `/live/${room.id}${path}`, undefined, { status: 404 });
-  await client.query("INSERT INTO memberships (shivir_id, account_id, role) VALUES ($1, $2, 'live_host')", hostRole);
+  await client.query("INSERT INTO platform_quiz_admins (account_id) VALUES ($1)", [liveHost]);
   assert.equal((await call(liveHost, "GET", `/live/${room.id}`, undefined, { status: 200 })).data.host, true);
 
   const code = await codeFor(parent);
@@ -440,7 +507,7 @@ test("Shivir lifecycle: create, edit, archive, and restore stay in scope, and an
   assert.deepEqual(own.shivirs.map((item) => item.id), [shivirId]);
   await call(shivirAdminId, "PATCH", `/admin/shivir-details/${shivirId}`, details, { status: 204 });
   await call(shivirAdminId, "PATCH", `/admin/shivir-details/${otherShivirId}`, details, { status: 404 });
-  await call(organizer, "PATCH", `/admin/shivir-details/${shivirId}`, details, { status: 404 });
+  await call(quizAdmin, "PATCH", `/admin/shivir-details/${shivirId}`, details, { status: 404 });
   await call(shivirAdminId, "POST", `/admin/shivir-details/${shivirId}/archive`, { archived: true }, { status: 404 });
 
   const attendance = `/shivirs/${shivirId}/attendance/2026-12-09`;
@@ -449,7 +516,8 @@ test("Shivir lifecycle: create, edit, archive, and restore stay in scope, and an
   await call(superAdmin, "POST", `/admin/shivir-details/${shivirId}/archive`, { archived: true }, { status: 204 });
   await call(organizer, "PATCH", attendance, marks(1, "absent"), { status: 404 });
   await call(organizer, "POST", `/shivirs/${shivirId}/children`, { displayName: "New", requestId: randomUUID(), parentPhone: "+12025550140", parentPhoneConfirmed: true }, { status: 404 });
-  await call(quizAdmin, "POST", "/quiz-admin", draft(), { status: 404 });
+  // Quiz admins belong to the whole app, so an archived Shivir does not stop them.
+  await call(quizAdmin, "POST", "/quiz-admin", draft(), { status: 201 });
   await call(organizer, "PATCH", `/shivirs/${shivirId}/children/${childId}/parent-phone`, { parentPhone: "+12025550140", parentPhoneConfirmed: true }, { status: 404 });
   assert.equal((await call(organizer, "GET", attendance)).data.children[0].status, "present", "history stays readable");
   await call(superAdmin, "POST", `/admin/shivir-details/${shivirId}/archive`, { archived: false }, { status: 204 });
@@ -491,8 +559,8 @@ test("library covers: small upright JPEGs only, set by whoever manages the book,
   assert.equal(shown.headers["cache-control"], "private, no-cache");
   await call(parent, "GET", cover, undefined, { status: 304, headers: { "if-none-match": shown.headers.etag } });
 
-  // The uploader cannot change the look of an approved book. An admin can.
-  await put(organizer, jpeg(360, 540), 404);
+  // Only an admin of the book can change an approved look.
+  await put(quizAdmin, jpeg(360, 540), 404);
   await put(shivirAdminId, jpeg(300, 450), 200);
   assert.notEqual((await listed(parent)).cover, first);
   await call(shivirAdminId, "POST", `/library/${id}/publish`, { published: false }, { status: 204 });
@@ -529,7 +597,7 @@ test("library: only real PDFs are stored, drafts stay private, and an admin publ
   assert.equal((await call(parent, "GET", "/library")).data.documents.length, 0);
   await call(parent, "GET", `/library/${id}/file`, undefined, { status: 404 });
   await call(organizer, "GET", `/library/${id}/file`, undefined, { status: 200 });
-  await call(organizer, "POST", `/library/${id}/publish`, { published: true }, { status: 404 });
+  await call(quizAdmin, "POST", `/library/${id}/publish`, { published: true }, { status: 404 });
   await call(shivirAdminId, "POST", `/library/${id}/publish`, { published: true }, { status: 204 });
   const { data: { documents: [document] } } = await call(parent, "GET", "/library", undefined, { status: 200 });
   assert.equal(document.title, "नवकार मंत्र");
@@ -538,14 +606,13 @@ test("library: only real PDFs are stored, drafts stay private, and an admin publ
   assert.deepEqual(file.raw, pdf);
   assert.equal(file.headers["content-type"], "application/pdf");
   assert.equal(file.headers["x-content-type-options"], "nosniff");
-  await call(organizer, "POST", `/library/${id}/remove`, undefined, { status: 404 });
+  await call(quizAdmin, "POST", `/library/${id}/remove`, undefined, { status: 404 });
   await call(shivirAdminId, "POST", `/library/${id}/remove`, undefined, { status: 204 });
   await call(parent, "GET", `/library/${id}/file`, undefined, { status: 404 });
 }));
 
-test("scheduled quiz: roles are separate, answers stay secret, and the server owns time and score", () => withModules(async ({ call, client }) => {
-  for (const who of [organizer, shivirAdminId, superAdmin, liveHost, parent]) await call(who, "POST", "/quiz-admin", draft(), { status: 404 });
-  await call(quizAdmin, "POST", "/quiz-admin", liveDraft(), { status: 404 });
+test("scheduled quiz: only quiz staff make them, answers stay secret, and the server owns time and score", () => withModules(async ({ call, client }) => {
+  for (const who of [organizer, shivirAdminId, parent]) await call(who, "POST", "/quiz-admin", draft(), { status: 404 });
   await call(quizAdmin, "GET", `/shivirs/${shivirId}/children`, undefined, { status: 404 });
   await call(quizAdmin, "POST", "/quiz-admin", draft({ closesAt: "2020-01-01T00:00:00Z" }), { status: 400 });
   await call(quizAdmin, "POST", "/quiz-admin", draft({ questions: [question("Same", 0, ["A", "A"])] }), { status: 400 });
@@ -555,7 +622,7 @@ test("scheduled quiz: roles are separate, answers stay secret, and the server ow
   const body = draft({ audience: "code" });
   await call(quizAdmin, "PATCH", `/quiz-admin/${id}`, { ...body, revision }, { status: 200 });
   await call(quizAdmin, "PATCH", `/quiz-admin/${id}`, { ...body, revision }, { status: 409 });
-  await call(liveHost, "GET", `/quiz-admin/${id}`, undefined, { status: 404 });
+  await call(shivirAdminId, "GET", `/quiz-admin/${id}`, undefined, { status: 404 });
   await call(parent, "POST", `/quizzes/${id}/start`, undefined, { status: 404 });
   await publish(call, quizAdmin, id, [parent, playerTwo, playerThree]);
   await call(quizAdmin, "PATCH", `/quiz-admin/${id}`, { ...body, revision: revision + 2 }, { status: 409 });
@@ -599,14 +666,14 @@ test("scheduled quiz: roles are separate, answers stay secret, and the server ow
 }));
 
 test("live quiz: elimination, a question nobody knew, reconnecting, and two API instances agree", () => withModules(async ({ app, second, call, client, pool, errors }) => {
-  await call(quizAdmin, "POST", "/quiz-admin", liveDraft(), { status: 404 });
+  await call(shivirAdminId, "POST", "/quiz-admin", liveDraft(), { status: 404 });
   await client.query("UPDATE accounts SET display_name = CASE id WHEN $1 THEN 'Asha Shah' ELSE 'Veer Jain' END WHERE id IN ($1, $2)", [parent, playerTwo]);
   const { data: quiz } = await call(liveHost, "POST", "/quiz-admin", liveDraft({
     secondsPerQuestion: 5, elimination: "wrong", questions: [question("L1"), question("L2"), question("L3")],
   }), { status: 201 });
   await call(liveHost, "POST", "/live", { quizId: quiz.id }, { status: 404 });
   await call(liveHost, "POST", `/quiz-admin/${quiz.id}/status`, { action: "publish" }, { status: 204 });
-  await call(quizAdmin, "POST", "/live", { quizId: quiz.id }, { status: 404 });
+  await call(shivirAdminId, "POST", "/live", { quizId: quiz.id }, { status: 404 });
   const { data: { id } } = await call(liveHost, "POST", "/live", { quizId: quiz.id }, { status: 201 });
   assert.equal((await call(liveHost, "POST", "/live", { quizId: quiz.id })).data.id, id, "opening twice keeps one room");
   const view = async (who, target) => (await call(who, "GET", `/live/${id}`, undefined, { status: 200, target })).data;
@@ -965,10 +1032,12 @@ test("reminders: opt-in, eligible people only, once each, and dead devices are r
 test("who may do what: a quiz belongs to its maker and colleagues, a code lets people in, and only staff see results", () => withModules(async ({ call, client }) => {
   const mate = randomUUID(), stranger = randomUUID();
   await client.query("INSERT INTO accounts (id, display_name) VALUES ($1, 'Mate One'), ($2, 'Stranger Two')", [mate, stranger]);
-  await client.query("INSERT INTO memberships (shivir_id, account_id, role) VALUES ($1, $2, 'quiz_admin'), ($3, $4, 'quiz_admin')", [shivirId, mate, otherShivirId, stranger]);
+  // The stranger runs another Shivir, which gives no say over quizzes.
+  await client.query("INSERT INTO platform_quiz_admins (account_id) VALUES ($1)", [mate]);
+  await client.query("INSERT INTO memberships (shivir_id, account_id, role) VALUES ($1, $2, 'shivir_admin')", [otherShivirId, stranger]);
   const { data: { id } } = await call(quizAdmin, "POST", "/quiz-admin", draft({ audience: "code" }), { status: 201 });
   assert.equal((await client.query("SELECT shivir_id FROM quizzes WHERE id = $1", [id])).rows[0].shivir_id, null);
-  assert.deepEqual((await call(quizAdmin, "GET", "/quiz-admin")).data.modes, ["scheduled"]);
+  assert.deepEqual((await call(quizAdmin, "GET", "/quiz-admin")).data.modes, ["scheduled", "live"]);
   const code = await publish(call, quizAdmin, id);
   for (const [who, status] of [[quizAdmin, 200], [mate, 200], [superAdmin, 200], [stranger, 404], [organizer, 404], [shivirAdminId, 404], [parent, 404]]) {
     for (const path of ["results", "export", "export?format=xlsx"]) await call(who, "GET", `/quiz-admin/${id}/${path}`, undefined, { status });
@@ -983,9 +1052,9 @@ test("who may do what: a quiz belongs to its maker and colleagues, a code lets p
   const { data: lobby } = await call(outsider, "GET", `/quizzes/${id}/lobby`, undefined, { status: 200 });
   assert.deepEqual([lobby.count, lobby.registered, lobby.joinCode], [1, true, null]);
   await call(outsider, "POST", `/quizzes/${id}/start`, undefined, { status: 200 });
-  // An archived Shivir takes away the right to make quizzes, never the results.
+  // An archived Shivir takes away neither a quiz admin's work nor the results.
   await client.query("UPDATE shivirs SET archived_at = now() WHERE id = $1", [shivirId]);
-  await call(quizAdmin, "POST", "/quiz-admin", draft(), { status: 404 });
+  await call(quizAdmin, "POST", "/quiz-admin", draft(), { status: 201 });
   await call(quizAdmin, "GET", `/quiz-admin/${id}/results`, undefined, { status: 200 });
   await client.query("UPDATE quizzes SET closes_at = now() - interval '1 second' WHERE id = $1", [id]);
   assert.deepEqual((await call(playerTwo, "POST", "/live/join", { code }, { status: 410 })).data, { error: "ended" });

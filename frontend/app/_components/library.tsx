@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { ExtraMessages } from "../_i18n/extra-messages";
 import type { LearningMessages } from "../_i18n/learning-messages";
 import type { Locale } from "../_i18n/messages";
@@ -22,6 +22,7 @@ import { coverOfFile, sendCover } from "./reader-pdf";
 import { fill, send, useResource } from "./resource";
 import { Empty, Loading } from "./placeholders";
 import { Sheet } from "./sheet";
+import { useShivirFilter } from "./shivir-filter";
 import { CouldNotLoad, Unsaved } from "./trouble";
 
 type Text = LearningMessages["library"];
@@ -31,6 +32,8 @@ export type Item = {
   id: string; title: string; description: string; language: Language; category: Category; kind: "pdf" | "video" | "youtube"; videoId: string | null; fileSize: number | null;
   // The version of its cover picture. Null when it has none.
   cover: string | null; published: boolean; shivirName: string; canPublish: boolean; canRemove: boolean;
+  // Null for an item that is for everyone. A book kept on the phone from before does not have it.
+  shivirId?: string | null;
 };
 export type Shelf = { documents: Item[]; uploadScopes: { id: string; name: string }[] };
 const kinds = ["all", "pdf", "video"] as const;
@@ -182,7 +185,8 @@ export function Library({ copy, extra, locale, accountId, active }: { copy: Lear
   const text = copy.library;
   const viewer = viewerMessages[locale];
   const words = search.trim().toLowerCase().split(/\s+/);
-  const shown = documents.filter((item) => (kind === "all" || (kind === "pdf") === (item.kind === "pdf"))
+  const byShivir = useShivirFilter(documents, copy);
+  const shown = documents.filter((item) => byShivir.matches(item) && (kind === "all" || (kind === "pdf") === (item.kind === "pdf"))
     && (filter === "all" || (filter === "saved" ? saved.includes(item.id) : item.category === filter))
     && words.every((word) => `${item.title} ${toHinglish(item.title)} ${item.description} ${item.shivirName}`.toLowerCase().includes(word)));
   const filters = ["all", "saved", ...(Object.keys(categoryTones) as Category[]).filter((category) => documents.some((item) => item.category === category))] as const;
@@ -259,7 +263,7 @@ export function Library({ copy, extra, locale, accountId, active }: { copy: Lear
     {feedback === "unavailable" ? <Unsaved>{copy.unavailable}</Unsaved> : text[feedback]}</p>;
 
   const managing = documents.find(({ id }) => id === managed);
-  const plain = kind === "all" && filter === "all" && !search.trim();
+  const plain = kind === "all" && filter === "all" && !byShivir.filtered && !search.trim();
   const reading = plain ? started(documents, accountId).slice(0, 3) : [];
   const offline = offlineMessages[locale];
 
@@ -296,6 +300,7 @@ export function Library({ copy, extra, locale, accountId, active }: { copy: Lear
           </div>
           <div className="search-field"><Icon name="search" />
             <input type="search" enterKeyHint="search" aria-label={extra.search} placeholder={extra.search} value={search} onChange={(event) => setSearch(event.target.value)} /></div>
+          {byShivir.control}
           <div className="choice-chips">
             {filters.map((value) => (
               <label key={value}><input type="radio" name="library-filter" checked={filter === value} onChange={() => setFilter(value)} />

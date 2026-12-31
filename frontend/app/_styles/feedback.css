@@ -6,15 +6,23 @@
 .field-foot [data-over] { color: var(--notice-text); font-weight: 600; }
 .feedback-sent { margin: 0; }
 
-/* The list for main admins */
+/* The list for super admins. The filters and page numbers are styled by audit.css. Here there is one filter more. */
+.audit-filters.feedback-filters { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
+.feedback-filters > .audit-search { grid-column: 1 / -1; }
+@media (width >= 64rem) { .feedback-filters > .audit-search { grid-column: span 2; } }
 .feedback-list { display: grid; width: 100%; margin: 0; padding: 0; list-style: none; }
-.feedback-list > li { display: flex; align-items: flex-start; gap: 0.75rem; padding-block: 1rem; }
+.feedback-list[aria-busy="true"] { opacity: 0.55; }
+.feedback-list > li { display: flex; min-width: 0; align-items: flex-start; gap: 0.75rem; padding-block: 1rem; }
 .feedback-list > li + li { border-top: 1px solid var(--line); }
 .feedback-list .feature-icon { width: 2.35rem; height: 2.35rem; flex: none; }
-.feedback-list li > div { display: grid; min-width: 0; flex: 1; gap: 0.35rem; }
-.feedback-list header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.75rem; }
-.feedback-list .card-badge:not([data-good]) { background: var(--accent-soft); }
-.feedback-list .feedback-text { overflow-wrap: anywhere; white-space: pre-wrap; }
-.feedback-list .form-actions { margin-block-start: 0.25rem; }
-.feedback-list .form-actions button { min-height: 44px; padding: 0.35rem 1rem; font-size: var(--text-small); }
-.feedback-list .form-actions .auth-link { padding-inline: 0; }
+.feedback-list li > div { display: grid; min-width: 0; flex: 1; justify-items: start; gap: 0.35rem; }
+.feedback-list header { display: flex; width: 100%; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 0.75rem; }
+.feedback-list :is(time, .feedback-facts) { color: var(--muted); font-size: var(--text-small); }
+.feedback-list .feedback-from { font-weight: 600; overflow-wrap: anywhere; }
+.feedback-list .feedback-text { max-width: 100%; overflow-wrap: anywhere; white-space: pre-wrap; }
+.feedback-list .feedback-text[data-clamped] { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
+.feedback-list .auth-link { min-height: 44px; padding-inline: 0; font-size: var(--text-small); }
+.feedback-facts { display: flex; flex-wrap: wrap; gap: 0.2rem 1.1rem; margin: 0; }
+.feedback-facts > div { display: flex; min-width: 0; flex-wrap: wrap; gap: 0 0.3rem; }
+.feedback-facts dt::after { content: ":"; }
+.feedback-facts dd { min-width: 0; margin: 0; color: var(--text); overflow-wrap: anywhere; }
